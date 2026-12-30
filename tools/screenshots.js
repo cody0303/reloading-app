@@ -1,4 +1,4 @@
-// Screenshots for docs/USER_MANUAL.md, taken at iPhone size from made-up demo data.
+// Screenshots for docs/USER_MANUAL.md, taken at iPad size (the device the app is used on most) from made-up demo data.
 //
 // 1. Start the app on an EMPTY database (this script adds the demo data to it):
 //      DB_PATH=/tmp/demo.db python app.py
@@ -62,9 +62,9 @@ async function seedDemo() {
 
 (async () => {
   const demo = await seedDemo();
-  const { defaultBrowserType, ...phone } = devices['iPhone 13'];
+  const { defaultBrowserType, ...tablet } = devices['iPad (gen 7)'];
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ ...phone, deviceScaleFactor: 2, colorScheme: 'light' });
+  const ctx = await browser.newContext({ ...tablet, deviceScaleFactor: 1.5, colorScheme: 'light' });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
