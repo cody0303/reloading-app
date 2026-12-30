@@ -297,6 +297,34 @@ function runTests(scripts) {
   check('course records: only fully scored matches count', nm.count === 2 && nm.best.matchName === 'M2' && Math.abs(nm.best.pct - 94.333) < 0.01, nm);
   check('course records: average and best X', Math.abs(nm.avgPct - ((270 / 300 * 100) + (283 / 300 * 100)) / 2) < 1e-9 && nm.avgX === 8, nm);
 
+  // 6. Linking sessions fills in the match form (the page's globals and form fields are stood in for)
+  const field = (v) => ({ value: v || '' });
+  const sync = (stages, perf, date, gun) => {
+    const fields = { 'mg-date': field(date), 'mg-firearm': field(gun) }, warns = [];
+    new Function('matchStages', 'allPerf', 'document', 'snack', grab('mgSyncFromSessions') + '\nmgSyncFromSessions();')(
+      stages, perf, { getElementById: (id) => fields[id] }, (msg, type) => warns.push(type));
+    return { date: fields['mg-date'].value, gun: fields['mg-firearm'].value, warns };
+  };
+  const mgSess = (id, date, gun) => ({ id, date, firearm_id: gun });
+  const link = (...ids) => ids.map((id) => ({ performance_id: id }));
+  let sy = sync(link(1), [mgSess(1, '2026-09-05', 7)], '', '');
+  check('linking a session fills the match date and rifle', sy.date === '2026-09-05' && sy.gun === '7' && !sy.warns.length, sy);
+  check('several sessions: the match takes the earliest date', sync(link(1, 2), [mgSess(1, '2026-09-06', 7), mgSess(2, '2026-09-05', 7)], '', '').date === '2026-09-05');
+  sy = sync(link(1), [mgSess(1, '2026-09-05', 7)], '2026-08-01', '3');
+  check('a date and rifle already on the match are kept', sy.date === '2026-08-01' && sy.gun === '3', sy);
+  sy = sync(link(1, 2), [mgSess(1, '2026-09-05', 7), mgSess(2, '2026-09-05', 8)], '', '');
+  check('sessions fired with different rifles leave the rifle empty and warn', sy.gun === '' && sy.warns.join() === 'warn', sy);
+  sy = sync([{ performance_id: null }, { performance_id: 99 }], [mgSess(1, '2026-09-05', 7)], '', '');
+  check('stages with no session, or a session that is not loaded, change nothing', sy.date === '' && sy.gun === '' && !sy.warns.length, sy);
+
+  // Sessions already used elsewhere are not offered again
+  const tk = (except, editId, matches, stages) => new Function('allMatches', 'matchEditId', 'matchStages',
+    grab('takenSessionIds') + '\nreturn takenSessionIds(' + except + ');')(matches, editId, stages);
+  const others = [{ id: 1, stages: link(11, 12) }, { id: 2, stages: link(21) }];
+  check('sessions in other matches are taken', [...tk(-1, 2, others, [])].sort().join() === '11,12');
+  check('the match being edited is read from the form, not its saved copy', [...tk(-1, 1, others, link(31))].sort().join() === '21,31');
+  check('the stage being picked for does not block its own session', [...tk(0, 2, others, link(31, 32))].sort().join() === '11,12,32');
+
   return { log, passed, failed, total: passed + failed };
 }
 
