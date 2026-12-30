@@ -329,6 +329,35 @@ call(ns["add_round_log"], {"rounds": 5}, spare)
 call(ns["delete_firearm"], None, spare)
 check("deleting a rifle clears its round log", con.execute("SELECT COUNT(*) FROM round_log WHERE firearm_id=?", (spare,)).fetchone()[0] == 0)
 
+# ── lands and jump ────────────────────────────────────────────
+request.method = "POST"
+lr = call(ns["create_firearm"], {"name": "Lands rifle"})["id"]
+call(ns["create_inventory"], {"category": "Bullets", "name": "ELD-M", "brand": "Hornady", "unit": "count", "weight_grains": 140})
+ll = call(ns["save_lands"], {"bullet_manufacturer": "Hornady", "bullet_type": "ELD-M", "bullet_weight": 140, "touch_cbto": 2.25, "touch_coal": 2.89}, lr)
+check("a lands entry is saved and found in inventory", len(ll) == 1 and ll[0]["touch_cbto"] == 2.25 and ll[0]["in_inventory"], ll)
+ll = call(ns["save_lands"], {"bullet_manufacturer": "hornady", "bullet_type": "eld-m", "bullet_weight": 140, "touch_cbto": 2.26}, lr)
+check("the same bullet again replaces its entry (one per bullet)", len(ll) == 1 and ll[0]["touch_cbto"] == 2.26 and ll[0]["touch_coal"] is None, ll)
+ll = call(ns["save_lands"], {"bullet_manufacturer": "Hornady", "bullet_type": "ELD-M", "bullet_weight": 147, "touch_cbto": 2.3}, lr)
+check("another weight is another bullet", len(ll) == 2, ll)
+ll = call(ns["save_lands"], {"bullet_manufacturer": "Berger", "bullet_type": "Hybrid", "touch_coal": 2.9}, lr)
+check("a bullet missing from inventory is flagged", [e["in_inventory"] for e in ll if e["bullet_type"] == "Hybrid"] == [False], ll)
+request.json = {"bullet_type": "X", "touch_cbto": None}
+check("a lands entry needs a measurement", ns["save_lands"](lr)[1] == 400)
+request.json = {"touch_cbto": 2.2}
+check("a lands entry needs a bullet", ns["save_lands"](lr)[1] == 400)
+
+call(ns["create_load"], {"lot_number": "J1", "bullet_manufacturer": "Hornady", "bullet_type": "ELD-M", "bullet_weight": 140, "base_to_ogive": 2.24})
+call(ns["create_load"], {"lot_number": "J2", "bullet_manufacturer": "Hornady", "bullet_type": "ELD-M", "bullet_weight": 140})
+pj = call(ns["create_performance"], {"lot_number": "J1", "firearm_id": lr})
+jj = [p for p in call(ns["list_performance"]) if p["id"] == pj["id"]][0]["jump"]
+check("a session shows its jump (touch CBTO - load BTO)", jj is not None and abs(jj - 0.02) < 1e-9, jj)
+call(ns["create_performance"], {"lot_number": "J2", "firearm_id": lr})
+pl = {p["lot_number"]: p for p in call(ns["list_performance"]) if p["firearm_id"] == lr}
+check("no jump without the load's BTO", pl["J2"]["jump"] is None, pl["J2"])
+check("no jump on a session with no rifle", all(p["jump"] is None for p in call(ns["list_performance"]) if not p["firearm_id"]))
+call(ns["delete_lands"], None, ll[0]["id"])
+check("deleting a lands entry", len(call(ns["list_lands"], None, lr)) == 2)
+
 # ── re-scoring on another target face ─────────────────────────
 import json, math, re as _re
 FACES = ns["FACES"]

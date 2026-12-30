@@ -167,6 +167,7 @@ tbody tr:hover td{background:var(--sfv)}
 td.c-id{font-family:'Roboto Mono',monospace;font-size:11px;color:var(--ol)}
 td.c-num{font-family:'Roboto Mono',monospace}
 td.c-act{text-align:right;white-space:nowrap;padding:6px 8px}
+td.c-act .icon-btn{display:inline-flex;vertical-align:middle}
 @media(min-width:701px){#loads-body td,#perf-body td,#firearms-body td{white-space:nowrap}}
 .no-data{display:none;flex-direction:column;align-items:center;justify-content:center;padding:60px 24px;gap:10px;color:var(--osv)}
 .no-data .mi{font-size:48px;opacity:.2;color:var(--p)}
@@ -966,6 +967,35 @@ td.c-act{text-align:right;white-space:nowrap;padding:6px 8px}
   </div>
   <div class="mbody single-col" id="rounds-body"></div>
   <div class="mfooter"><button class="btn btn-tonal" onclick="closeModal('rounds-overlay')">Close</button></div>
+</div>
+</div>
+
+<!-- Lands Modal -->
+<div class="overlay modal-sm" id="lands-overlay" onclick="overlayClick(event,'lands-overlay')">
+<div class="modal">
+  <div class="mhdr">
+    <div class="mhdr-icon"><span class="mi material-icons-round">straighten</span></div>
+    <div class="mtitle" id="lands-title">Lands</div>
+    <button class="icon-btn" onclick="closeModal('lands-overlay')"><span class="mi material-icons-round">close</span></button>
+  </div>
+  <div class="mbody single-col">
+    <div class="toggle-sub" style="margin:0">Where each bullet touches the lands. A session shows its jump (touch CBTO minus the load's base to ogive) when its load has a BTO and its bullet is listed here.</div>
+    <div>
+      <div class="fl" style="margin-bottom:6px" id="ld-form-title">Add a bullet</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+        <label class="sg-f" style="flex:1 1 100%"><span>From inventory</span><select class="sg-in" id="ld-inv" onchange="landsPickInv()"></select></label>
+        <label class="sg-f" style="flex:1 1 110px"><span>Maker</span><input class="sg-in" id="ld-maker"></label>
+        <label class="sg-f" style="flex:2 1 140px"><span>Bullet</span><input class="sg-in" id="ld-type"></label>
+        <label class="sg-f" style="flex:0 0 70px"><span>Weight gr</span><input class="sg-in" type="number" step=".1" id="ld-wt"></label>
+        <label class="sg-f" style="flex:1 1 100px"><span>CBTO at touch</span><input class="sg-in" type="number" step=".001" inputmode="decimal" id="ld-cbto"></label>
+        <label class="sg-f" style="flex:1 1 100px"><span>COAL at touch</span><input class="sg-in" type="number" step=".001" inputmode="decimal" id="ld-coal"></label>
+        <button class="btn btn-text btn-sm" id="ld-cancel" style="display:none" onclick="landsResetForm()">Cancel</button>
+        <button class="btn btn-filled btn-sm" onclick="saveLands()"><span class="mi material-icons-round">save</span>Save</button>
+      </div>
+    </div>
+    <div id="lands-list"></div>
+  </div>
+  <div class="mfooter"><button class="btn btn-tonal" onclick="closeModal('lands-overlay')">Close</button></div>
 </div>
 </div>
 
@@ -1984,6 +2014,7 @@ function renderFirearms(rows){
     tr.innerHTML=cols.map(c=>`<td${c.num?' class="c-num"':''}>${c.cell(row)}</td>`).join('')+`
       <td class="c-act">
         <button class="icon-btn" title="Rounds and barrel life" onclick="openRounds(${row.id})" style="color:var(--p)"><span class="mi material-icons-round" style="font-size:18px">donut_large</span></button>
+        <button class="icon-btn" title="Lands: where each bullet touches" onclick="openLands(${row.id})" style="color:var(--p)"><span class="mi material-icons-round" style="font-size:18px">straighten</span></button>
         <button class="icon-btn" title="Edit" onclick="editFirearm(${row.id})"><span class="mi material-icons-round" style="font-size:18px">edit</span></button>
         <button class="icon-btn" title="Delete" onclick="deleteFirearm(${row.id})" style="color:var(--err)"><span class="mi material-icons-round" style="font-size:18px">delete_outline</span></button>
       </td>`;
@@ -2171,6 +2202,7 @@ const PERF_COLS=[
       :escHtml(r.score_text));
     return dev+re;
   }},
+  {key:'jump',label:'Jump',num:true,cell:r=>r.jump==null?'—':`<span title="${r.jump<0?'Into the lands':'Off the lands'}: the rifle's touch CBTO for this bullet minus the load's base to ogive">${fmtJump(r.jump)}</span>`},
   {key:'position',label:'Position',cell:r=>r.position?escHtml(POSITION_ABBR[r.position]||r.position):'—'},
   {key:'notes',label:'Notes',cell:r=>r.notes?escHtml(r.notes):'—'},
 ];
@@ -3312,6 +3344,7 @@ function buildCmpCard(s,load,shots,i){
     load.powder_type&&load.powder_weight?`${load.powder_type} ${load.powder_weight}gr`:load.powder_type,
     load.cartridge_length?`COAL ${load.cartridge_length}`:null,
     load.base_to_ogive?`BTO ${load.base_to_ogive}`:null,
+    fmtJump(s.jump),
     load.primer,
   ].filter(Boolean).join(' · '):'';
   return `
@@ -4019,6 +4052,82 @@ async function addRoundLog(){
 async function deleteRoundLog(id){
   if(!confirm('Remove this entry?')) return;
   try{ renderRounds(await api('DELETE',`/api/round-log/${id}`)); fetchFirearms(); }
+  catch(e){ snack('Error','err'); }
+}
+
+// ── Lands ─────────────────────────────────────────────────────
+// One entry per bullet per rifle. The bullet is kept as text; the inventory list only fills the fields in.
+let landsFid=null, landsEditId=null, landsInv=[];
+function fmtJump(j){ return j==null?'':j<0?`Jam ${(-j).toFixed(3)}`:`Jump ${j.toFixed(3)}`; }
+function bulletText(b){ return [b.bullet_manufacturer,b.bullet_type,b.bullet_weight?b.bullet_weight+'gr':null].filter(Boolean).join(' '); }
+
+async function openLands(id){
+  landsFid=id;
+  const f=allFirearms.find(x=>x.id===id);
+  document.getElementById('lands-title').textContent='Lands · '+(f?f.name:'');
+  document.getElementById('lands-list').innerHTML='<div class="toggle-sub">Loading…</div>';
+  landsResetForm();
+  openModal('lands-overlay');
+  try{
+    const [list,inv]=await Promise.all([api('GET',`/api/firearms/${id}/lands`), api('GET','/api/inventory/names/Bullets').catch(()=>[])]);
+    landsInv=inv;
+    document.getElementById('ld-inv').innerHTML='<option value="">Pick a bullet, or type one below</option>'+
+      inv.map((b,i)=>`<option value="${i}">${escHtml([b.brand,b.name,b.weight_grains?b.weight_grains+'gr':null].filter(Boolean).join(' '))}</option>`).join('');
+    renderLands(list);
+  }catch(e){ document.getElementById('lands-list').innerHTML='<div class="toggle-sub">Could not load the lands.</div>'; }
+}
+
+function landsPickInv(){
+  const b=landsInv[document.getElementById('ld-inv').value]; if(!b) return;
+  document.getElementById('ld-maker').value=b.brand||'';
+  document.getElementById('ld-type').value=b.name||'';
+  document.getElementById('ld-wt').value=b.weight_grains||'';
+}
+
+function landsResetForm(){
+  landsEditId=null;
+  ['ld-inv','ld-maker','ld-type','ld-wt','ld-cbto','ld-coal'].forEach(k=>document.getElementById(k).value='');
+  document.getElementById('ld-form-title').textContent='Add a bullet';
+  document.getElementById('ld-cancel').style.display='none';
+}
+
+let landsRows=[];
+function renderLands(list){
+  landsRows=list;
+  document.getElementById('lands-list').innerHTML=list.length?list.map(l=>`
+    <div class="toggle-row"><div style="min-width:0">
+      <div class="toggle-label">${escHtml(bulletText(l))}${l.in_inventory?'':` <span style="font-size:11px;color:var(--warn);font-weight:500" title="No inventory bullet has this name, so check the spelling matches your loads">not in inventory</span>`}</div>
+      <div class="toggle-sub">${[l.touch_cbto?'CBTO '+l.touch_cbto.toFixed(3):null, l.touch_coal?'COAL '+l.touch_coal.toFixed(3):null].filter(Boolean).join(' · ')}</div></div>
+      <div style="display:flex">
+        <button class="icon-btn" title="Edit" onclick="editLands(${l.id})"><span class="mi material-icons-round" style="font-size:18px">edit</span></button>
+        <button class="icon-btn" title="Remove" onclick="deleteLands(${l.id})" style="color:var(--err)"><span class="mi material-icons-round" style="font-size:18px">delete_outline</span></button>
+      </div></div>`).join(''):'<div class="toggle-sub">No bullets measured yet.</div>';
+}
+
+function editLands(id){
+  const l=landsRows.find(x=>x.id===id); if(!l) return;
+  landsEditId=id;
+  document.getElementById('ld-inv').value='';
+  document.getElementById('ld-maker').value=l.bullet_manufacturer||'';
+  document.getElementById('ld-type').value=l.bullet_type||'';
+  document.getElementById('ld-wt').value=l.bullet_weight||'';
+  document.getElementById('ld-cbto').value=l.touch_cbto||'';
+  document.getElementById('ld-coal').value=l.touch_coal||'';
+  document.getElementById('ld-form-title').textContent='Edit '+bulletText(l);
+  document.getElementById('ld-cancel').style.display='';
+}
+
+async function saveLands(){
+  const v=k=>document.getElementById(k).value.trim();
+  try{
+    renderLands(await api('POST',`/api/firearms/${landsFid}/lands`,{id:landsEditId, bullet_manufacturer:v('ld-maker'), bullet_type:v('ld-type'),
+      bullet_weight:v('ld-wt'), touch_cbto:v('ld-cbto'), touch_coal:v('ld-coal')}));
+    snack('Saved','ok'); landsResetForm(); fetchPerformance();
+  }catch(e){ snack('Error: '+apiErr(e),'err'); }
+}
+async function deleteLands(id){
+  if(!confirm('Remove this bullet?')) return;
+  try{ renderLands(await api('DELETE',`/api/lands/${id}`)); fetchPerformance(); }
   catch(e){ snack('Error','err'); }
 }
 
@@ -4804,6 +4913,7 @@ async function smvShowLoadBar(perf){
       load.powder_type && load.powder_weight ? `${load.powder_type} ${load.powder_weight}gr` : load.powder_type,
       load.cartridge_length ? `COAL ${load.cartridge_length}` : null,
       load.base_to_ogive ? `BTO ${load.base_to_ogive}` : null,
+      fmtJump(perf.jump),
       load.primer,
     ].filter(Boolean);
     loadBar.innerHTML = fields.map(f=>

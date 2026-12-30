@@ -166,6 +166,13 @@ def init_db():
             note TEXT,
             FOREIGN KEY(firearm_id) REFERENCES firearms(id) ON DELETE CASCADE
         );
+        CREATE TABLE IF NOT EXISTS lands (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            firearm_id INTEGER NOT NULL,
+            bullet_manufacturer TEXT, bullet_type TEXT NOT NULL, bullet_weight REAL,
+            touch_cbto REAL, touch_coal REAL,
+            FOREIGN KEY(firearm_id) REFERENCES firearms(id) ON DELETE CASCADE
+        );
     """)
     # Courses of fire: seeded once, then yours to edit in Settings
     if not conn.execute("SELECT 1 FROM courses LIMIT 1").fetchone():
@@ -516,19 +523,27 @@ def _to_float(v):
     try: return float(v)
     except (TypeError, ValueError): return 0.0
 
+def _inv_find(conn, category, names):
+    """The inventory row named by the first of `names` that matches one (case doesn't matter), or None."""
+    for n in names:
+        if not n: continue
+        row = conn.execute(
+            "SELECT * FROM inventory WHERE category=? AND LOWER(name)=LOWER(?)",
+            (category, n)).fetchone()
+        if row: return row
+    return None
+
+def _bullet_names(rec):
+    """The names a bullet goes by, as a load's bullet is looked up in inventory: "maker type", then "type"."""
+    maker = str(rec.get("bullet_manufacturer") or "").strip()
+    btype = str(rec.get("bullet_type") or "").strip()
+    return [n for n in (f"{maker} {btype}".strip(), btype) if n]
+
 def _load_components(conn, data, rounds):
     """Resolve each component of a load to its inventory row and the amount
     this load consumes, in that row's own unit (row is None if not in inventory)."""
     def s(key): return str(data.get(key) or "").strip()
-
-    def find(category, names):
-        for n in names:
-            if not n: continue
-            row = conn.execute(
-                "SELECT * FROM inventory WHERE category=? AND LOWER(name)=LOWER(?)",
-                (category, n)).fetchone()
-            if row: return row
-        return None
+    def find(category, names): return _inv_find(conn, category, names)
 
     comps = []
     if s("bullet_type"):
@@ -813,6 +828,89 @@ def delete_round_log(lid):
     conn.close()
     return jsonify(out)
 
+# ── Lands ─────────────────────────────────────────────────────
+# Where each bullet touches the lands in a rifle, measured as CBTO and COAL. One entry per bullet; the bullet is
+# kept as text (maker, type, weight) like a load's, so it still reads right if the inventory item goes.
+# Jump = touch CBTO - the load's base to ogive (negative is a jam).
+def _same_bullet(a, b):
+    """Same bullet: they share a name (see _bullet_names), and their weights agree where both are given."""
+    if not {n.lower() for n in _bullet_names(a)} & {n.lower() for n in _bullet_names(b)}:
+        return False
+    wa, wb = _to_float(a.get("bullet_weight")), _to_float(b.get("bullet_weight"))
+    return not (wa and wb and abs(wa - wb) > 0.05)
+
+def _lands_list(conn, fid):
+    out = []
+    for r in conn.execute("SELECT * FROM lands WHERE firearm_id=? ORDER BY bullet_manufacturer, bullet_type, bullet_weight",
+                          (fid,)).fetchall():
+        d = dict(r)
+        d["in_inventory"] = _inv_find(conn, "Bullets", _bullet_names(d)) is not None
+        out.append(d)
+    return out
+
+@app.route("/api/firearms/<int:fid>/lands")
+def list_lands(fid):
+    conn = get_db()
+    out = _lands_list(conn, fid)
+    conn.close()
+    return jsonify(out)
+
+@app.route("/api/firearms/<int:fid>/lands", methods=["POST"])
+def save_lands(fid):
+    """Add a bullet's measurement, or replace it if that bullet is already listed for this rifle."""
+    data = request.json or {}
+    rec = {"bullet_manufacturer": str(data.get("bullet_manufacturer") or "").strip() or None,
+           "bullet_type": str(data.get("bullet_type") or "").strip(),
+           "bullet_weight": _to_float(data.get("bullet_weight")) or None,
+           "touch_cbto": _to_float(data.get("touch_cbto")) or None,
+           "touch_coal": _to_float(data.get("touch_coal")) or None}
+    if not rec["bullet_type"]:
+        return jsonify({"error": "enter the bullet"}), 400
+    if not (rec["touch_cbto"] or rec["touch_coal"]):
+        return jsonify({"error": "enter the CBTO or COAL at touch"}), 400
+    conn = get_db()
+    if not conn.execute("SELECT 1 FROM firearms WHERE id=?", (fid,)).fetchone():
+        conn.close()
+        return jsonify({"error": "firearm not found"}), 404
+    lid = _to_int(data.get("id"))
+    same = next((r for r in _lands_list(conn, fid) if r["id"] == lid or _same_bullet(r, rec)), None)
+    if same:
+        conn.execute("UPDATE lands SET bullet_manufacturer=?, bullet_type=?, bullet_weight=?, touch_cbto=?, touch_coal=? WHERE id=?",
+                     (*rec.values(), same["id"]))
+    else:
+        conn.execute("INSERT INTO lands (firearm_id, bullet_manufacturer, bullet_type, bullet_weight, touch_cbto, touch_coal) "
+                     "VALUES (?,?,?,?,?,?)", (fid, *rec.values()))
+    conn.commit()
+    out = _lands_list(conn, fid)
+    conn.close()
+    return jsonify(out)
+
+@app.route("/api/lands/<int:lid>", methods=["DELETE"])
+def delete_lands(lid):
+    conn = get_db()
+    row = conn.execute("SELECT firearm_id FROM lands WHERE id=?", (lid,)).fetchone()
+    if not row:
+        conn.close()
+        return jsonify({"error": "entry not found"}), 404
+    conn.execute("DELETE FROM lands WHERE id=?", (lid,))
+    conn.commit()
+    out = _lands_list(conn, row["firearm_id"])
+    conn.close()
+    return jsonify(out)
+
+def _jump(conn, fid, lot, cache):
+    """Jump for a session: its rifle's touch CBTO for its load's bullet, minus the load's base to ogive."""
+    if not fid or not lot: return None
+    if lot not in cache["loads"]:
+        r = conn.execute("SELECT * FROM loads WHERE lot_number=?", (lot,)).fetchone()
+        cache["loads"][lot] = dict(r) if r else None
+    if fid not in cache["lands"]:
+        cache["lands"][fid] = [dict(r) for r in conn.execute("SELECT * FROM lands WHERE firearm_id=?", (fid,)).fetchall()]
+    load = cache["loads"][lot]
+    if not load or not load.get("base_to_ogive"): return None
+    entry = next((e for e in cache["lands"][fid] if e["touch_cbto"] and _same_bullet(e, load)), None)
+    return round(entry["touch_cbto"] - load["base_to_ogive"], 4) if entry else None
+
 # ── Performance ───────────────────────────────────────────────
 # A timed stage can be shot as several strings (rapid fire: two strings with a magazine change between). In fast fire,
 # where the typical gap between shots is under STRING_FAST_S, a pause longer than STRING_GAP_S starts a new string. Slow
@@ -849,10 +947,11 @@ def _string_times(conn, pid):
 
 def _perf_dicts(conn, rows):
     """Performance rows as dicts; a session on a timed stage also gets its per-string times."""
-    out = []
+    out, cache = [], {"loads": {}, "lands": {}}
     for r in rows:
         d = dict(r)
         d["string_times"] = _string_times(conn, d["id"]) if d.get("stage_time_limit") else None
+        d["jump"] = _jump(conn, d.get("firearm_id"), d.get("lot_number"), cache)
         out.append(d)
     return out
 
@@ -1262,7 +1361,7 @@ def distinct_values(column):
 def inventory_names(category):
     conn = get_db()
     rows = conn.execute(
-        "SELECT name, brand FROM inventory WHERE category=? ORDER BY name", (category,)
+        "SELECT name, brand, weight_grains FROM inventory WHERE category=? ORDER BY name", (category,)
     ).fetchall()
     conn.close()
     return jsonify([dict(r) for r in rows])
