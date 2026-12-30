@@ -752,9 +752,16 @@ up1 = call(ns["shotmarker_upload"])
 k = next(i for i, x in enumerate(up1) if x["saved"] is None)
 last = up1[k]
 ps = call(ns["create_performance"], {"lot_number": "SAVED1", "distance": last["distance"]})["id"]
-call(ns["save_perf_shots"], {"shots": last["shots"], "face_id": last["face_id"], "distance": last["distance"]}, ps)
+half = len(last["shots"]) // 2
+call(ns["save_perf_shots"], {"shots": last["shots"][:half], "face_id": last["face_id"], "distance": last["distance"]}, ps)
 up2 = call(ns["shotmarker_upload"])
-check("an imported string is marked saved, with its session", up2[k]["saved"] and up2[k]["saved"]["id"] == ps and up2[k]["saved"]["lot_number"] == "SAVED1", up2[k]["saved"])
+sv = up2[k]["saved"]
+check("a string split between loads: part saved, with its session", sv and sv["shots"] == half and not sv["all"] and [x["lot_number"] for x in sv["sessions"]] == ["SAVED1"], sv)
+check("each shot says whether it is saved", [x["saved"] for x in up2[k]["shots"]] == [True] * half + [False] * (len(last["shots"]) - half))
+ps2 = call(ns["create_performance"], {"lot_number": "SAVED2", "distance": last["distance"]})["id"]
+call(ns["save_perf_shots"], {"shots": last["shots"][half:], "face_id": last["face_id"], "distance": last["distance"]}, ps2)
+sv = call(ns["shotmarker_upload"])[k]["saved"]
+check("both halves saved: the whole string is, in two sessions", sv["all"] and [x["lot_number"] for x in sv["sessions"]] == ["SAVED1", "SAVED2"], sv)
 check("the other strings keep their own status", [x["saved"] for i, x in enumerate(up2) if i != k] == [x["saved"] for i, x in enumerate(up1) if i != k])
 
 shutil.rmtree(TMP, ignore_errors=True)

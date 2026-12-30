@@ -1710,14 +1710,20 @@ def shotmarker_upload():
         return jsonify({"error": str(e)}), 400
     finally:
         os.unlink(tmp.name)
-    # Say which strings are already saved: a shot's timestamp (ms) is unique to it
+    # Say which shots are already saved, and in which sessions: a shot's timestamp (ms) is unique to it. A string
+    # split between loads has some shots saved; `saved` is None when none are.
     conn = get_db()
     for sess in sessions:
         stamps = [sh.get("ts") for sh in sess.get("shots", []) if sh.get("ts")]
-        row = conn.execute(
-            f"""SELECT p.id, p.lot_number, p.date FROM shotmarker_shots s JOIN performance p ON p.id = s.performance_id
-                WHERE s.ts IN ({','.join('?' * len(stamps))}) LIMIT 1""", stamps).fetchone() if stamps else None
-        sess["saved"] = dict(row) if row else None
+        rows = conn.execute(
+            f"""SELECT s.ts, p.id, p.lot_number, p.date FROM shotmarker_shots s JOIN performance p ON p.id = s.performance_id
+                WHERE s.ts IN ({','.join('?' * len(stamps))}) ORDER BY p.id""", stamps).fetchall() if stamps else []
+        done = {r["ts"] for r in rows}
+        for sh in sess.get("shots", []):
+            sh["saved"] = sh.get("ts") in done
+        in_sessions = list({r["id"]: {"id": r["id"], "lot_number": r["lot_number"], "date": r["date"]} for r in rows}.values())
+        n = sum(1 for sh in sess.get("shots", []) if sh["saved"])
+        sess["saved"] = {"shots": n, "all": n == len(sess.get("shots", [])), "sessions": in_sessions} if n else None
     conn.close()
     return jsonify(sessions)
 
