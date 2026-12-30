@@ -1710,6 +1710,15 @@ def shotmarker_upload():
         return jsonify({"error": str(e)}), 400
     finally:
         os.unlink(tmp.name)
+    # Say which strings are already saved: a shot's timestamp (ms) is unique to it
+    conn = get_db()
+    for sess in sessions:
+        stamps = [sh.get("ts") for sh in sess.get("shots", []) if sh.get("ts")]
+        row = conn.execute(
+            f"""SELECT p.id, p.lot_number, p.date FROM shotmarker_shots s JOIN performance p ON p.id = s.performance_id
+                WHERE s.ts IN ({','.join('?' * len(stamps))}) LIMIT 1""", stamps).fetchone() if stamps else None
+        sess["saved"] = dict(row) if row else None
+    conn.close()
     return jsonify(sessions)
 
 @app.route("/api/performance/<int:pid>/shots", methods=["GET"])
@@ -1809,9 +1818,23 @@ def delete_perf_shots(pid):
 
 
 # ── Chronograph (Garmin CSV) → muzzle velocity ────────────────
+def _clock24(t):
+    """A shot time as 24-hour "HH:MM:SS". The xlsx export writes "12:31:51 PM" (with a narrow space before PM)."""
+    t = (t or "").replace("\u202f", " ").replace("\u00a0", " ").strip()
+    m = re.match(r"^(\d{1,2}):(\d{2}):(\d{2})\s*([AaPp])\.?[Mm]\.?$", t)
+    if not m:
+        return t
+    h = int(m.group(1)) % 12 + (12 if m.group(4).upper() == "P" else 0)
+    return f"{h:02d}:{m.group(2)}:{m.group(3)}"
+
 def parse_garmin_csv(text):
     """Parse a Garmin Xero session export into shots (speeds stored as fps)."""
     rows = [[c.strip() for c in r] for r in csv.reader(io.StringIO(text.lstrip("﻿")), skipinitialspace=True)]
+    return parse_garmin_rows(rows)
+
+def parse_garmin_rows(rows):
+    """One Garmin session from its rows of cells (a CSV file, or one tab of the xlsx export)."""
+    rows = [[str(c if c is not None else "").strip() for c in r] for r in rows]
     title = rows[0][0] if rows and rows[0] else ""
     head_i = next((i for i, r in enumerate(rows) if r and r[0] == "#"), None)
     if head_i is None:
@@ -1848,7 +1871,7 @@ def parse_garmin_csv(text):
         if speed <= 0:
             continue
         shots.append({
-            "idx": int(r[0]), "speed_fps": round(speed, 1), "time": cell(r, "time"),
+            "idx": int(r[0]), "speed_fps": round(speed, 1), "time": _clock24(cell(r, "time")),
             "clean_bore": flag(cell(r, "clean")), "cold_bore": flag(cell(r, "cold")),
             "notes": cell(r, "notes"), "ke": num(cell(r, "ke")), "power_factor": num(cell(r, "pf")),
         })
@@ -1858,9 +1881,59 @@ def parse_garmin_csv(text):
     date = None
     for r in rows:
         if r and r[0].upper() == "DATE" and len(r) > 1:
-            try: date = datetime.datetime.strptime(r[1], "%B %d, %Y at %H:%M").date().isoformat()
-            except ValueError: pass
+            v = r[1].replace("\u202f", " ").replace("\u00a0", " ")
+            for fmt in ("%B %d, %Y at %H:%M", "%B %d, %Y at %I:%M %p"):
+                try: date = datetime.datetime.strptime(v, fmt).date().isoformat(); break
+                except ValueError: pass
     return {"title": title, "date": date, "shots": shots}
+
+XLSX_NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
+           "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+           "rel": "http://schemas.openxmlformats.org/package/2006/relationships"}
+
+def _xlsx_sheets(data):
+    """Each tab of an .xlsx file as (name, rows of cell text). Reads the file's XML directly, so no spreadsheet
+    library is needed; only plain values are read (the Garmin export has no formulas)."""
+    import zipfile, xml.etree.ElementTree as ET
+    z = zipfile.ZipFile(io.BytesIO(data))
+    names = set(z.namelist())
+    shared = []
+    if "xl/sharedStrings.xml" in names:
+        for si in ET.fromstring(z.read("xl/sharedStrings.xml")).findall("m:si", XLSX_NS):
+            shared.append("".join(t.text or "" for t in si.iter(f"{{{XLSX_NS['m']}}}t")))
+    rels = {r.get("Id"): r.get("Target") for r in ET.fromstring(z.read("xl/_rels/workbook.xml.rels")).findall("rel:Relationship", XLSX_NS)}
+    def col(ref):
+        n = 0
+        for ch in re.match(r"[A-Z]+", ref).group(0): n = n * 26 + ord(ch) - 64
+        return n - 1
+    out = []
+    for sh in ET.fromstring(z.read("xl/workbook.xml")).find("m:sheets", XLSX_NS):
+        target = rels[sh.get(f"{{{XLSX_NS['r']}}}id")].lstrip("/")
+        path = target if target.startswith("xl/") else "xl/" + target
+        rows = []
+        for row in ET.fromstring(z.read(path)).iter(f"{{{XLSX_NS['m']}}}row"):
+            cells = {}
+            for c in row.findall("m:c", XLSX_NS):
+                t, v = c.get("t"), c.find("m:v", XLSX_NS)
+                if t == "s" and v is not None:   val = shared[int(v.text)]
+                elif t == "inlineStr":           val = "".join(x.text or "" for x in c.iter(f"{{{XLSX_NS['m']}}}t"))
+                else:                            val = v.text if v is not None else ""
+                cells[col(c.get("r"))] = val
+            rows.append([cells.get(i, "") for i in range(max(cells) + 1)] if cells else [])
+        out.append((sh.get("name"), rows))
+    return out
+
+def parse_garmin_xlsx(data):
+    """A Garmin xlsx export: one tab per session. Tabs that aren't chronograph sessions are skipped."""
+    sessions = []
+    for name, rows in _xlsx_sheets(data):
+        try: g = parse_garmin_rows(rows)
+        except ValueError: continue
+        g["tab"] = name
+        sessions.append(g)
+    if not sessions:
+        raise ValueError("No Garmin sessions found in this file")
+    return sessions
 
 def _update_muzzle_stats(conn, pid):
     shots = [{"v_fps": r["speed_fps"]} for r in conn.execute(
@@ -1873,12 +1946,19 @@ def _update_muzzle_stats(conn, pid):
 
 @app.route("/api/chrono/upload", methods=["POST"])
 def chrono_upload():
-    """Read a Garmin CSV and return its shots (no DB write)."""
+    """Read a Garmin CSV and return its shots (no DB write). An xlsx export (several sessions, one per tab) comes
+    back as {"sessions": [...]}."""
     f = request.files.get("file")
     if not f:
         return jsonify({"error": "No file"}), 400
+    data = f.read()
     try:
-        return jsonify(parse_garmin_csv(f.read().decode("utf-8-sig", errors="replace")))
+        if data[:2] == b"PK":                    # xlsx is a zip file
+            try: return jsonify({"sessions": parse_garmin_xlsx(data)})
+            except ValueError: raise
+            except Exception as e:               # not a real xlsx: a bad zip, missing parts, broken XML
+                raise ValueError("Could not read this spreadsheet") from e
+        return jsonify(parse_garmin_csv(data.decode("utf-8-sig", errors="replace")))
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
 

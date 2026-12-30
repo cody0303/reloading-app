@@ -217,6 +217,23 @@ function runTests(scripts) {
   const rec2 = f.pfChronoRecommend(vel2, null, 26, 22);
   check('velocity recommendation plans with the counts passed in', rec2 && rec2.source === 'velocity' && JSON.stringify(rec2.plan.map) === JSON.stringify(f.pfPlanFromOffset(0, 26, 22).map), rec2 && rec2.source);
 
+  // Import sessions: which Garmin session goes with which string, when the clocks differ by a time zone
+  const fm = load(['hmsToSec', 'pfChronoTimeMatch', 'pfPlanFromOffset', 'pfChronoBestOffset', 'pfChronoRecommend', 'pearson', 'pfTimingDisagrees',
+                   'matchTabsToStrings', 'autoChronoPlan']);
+  const hms = (sec) => [Math.floor(sec / 3600) % 24, Math.floor(sec / 60) % 60, sec % 60].map((v) => String(v).padStart(2, '0')).join(':');
+  const T0 = Date.UTC(2026, 11, 19, 18, 20, 0);                              // 12:20 PM in a UTC-6 time zone
+  const mkString = (startSec, gaps) => { let t = startSec; return gaps.map((g, j) => ({ idx: j, v_fps: 2700 + j, ts: T0 + (t += g) * 1000 })); };
+  const mkTab = (str, drift, extra = []) => str.map((x) => ({ time: hms(Math.round((x.ts - T0) / 1000) + 12 * 3600 + 20 * 60 + drift), speed_fps: 2800 }))
+    .concat(extra.map((t) => ({ time: t, speed_fps: 2800 })));
+  const strA = mkString(0, [0, 20, 15, 15, 16]), strB = mkString(300, [0, 36, 24, 34, 13]), strC = mkString(600, [0, 27, 17, 13, 15]);
+  const tabs = [mkTab(strC, 1), mkTab(strA, 1), mkTab(strB, 2, ['13:30:00'])];  // listed out of order, a second or two of drift
+  const asg = fm.matchTabsToStrings([strA, strB, strC], tabs);
+  check('import: each Garmin session goes to its own string across a time zone', JSON.stringify(asg) === '[1,2,0]', asg);
+  check('import: a string with no Garmin session gets none', JSON.stringify(fm.matchTabsToStrings([strA, strB], [tabs[1]])) === '[0,-1]');
+  check('import: no Garmin sessions, no matches', JSON.stringify(fm.matchTabsToStrings([strA], [])) === '[-1]');
+  const ap = fm.autoChronoPlan(strB, tabs[2]);
+  check('import: a stray shot after the string is left out without asking', ap.plan.outside.has(5) && ap.plan.map.slice(0, 5).join() === '0,1,2,3,4' && ap.how === 'timing', ap);
+
   // 5. Matches: totals, session suggestions, automatic linking, personal bests
   const mt = load(['parseXCount', 'matchTotals', 'dayNum', 'sameDist', 'sessionSuggestions', 'autoAssignSessions', 'stageKey', 'stageRank', 'fmtScore', 'computeRecords', 'lifeStatus', 'fmtN',
                    'sessionMatchScore', 'sessionScoreText', 'shotScoreLabel']);

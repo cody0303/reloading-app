@@ -454,7 +454,8 @@ td.c-act .icon-btn{display:inline-flex;vertical-align:middle}
       <select class="fi" id="p-gun" onchange="perfSearch()"><option value="">Any</option></select>
     </div>
     <button class="btn btn-text btn-sm" onclick="clearPerfFilter()"><span class="mi material-icons-round">filter_alt_off</span>Clear</button>
-    <button class="btn btn-tonal btn-sm" style="margin-left:auto" onclick="openViewFile()" title="Look at a ShotMarker or Garmin file without saving it"><span class="mi material-icons-round">visibility</span>View file</button>
+    <button class="btn btn-tonal btn-sm" style="margin-left:auto" onclick="openMultiImport()" title="Import several strings from one ShotMarker export at once"><span class="mi material-icons-round">library_add</span>Import sessions</button>
+    <button class="btn btn-tonal btn-sm" onclick="openViewFile()" title="Look at a ShotMarker or Garmin file without saving it"><span class="mi material-icons-round">visibility</span>View file</button>
   </div>
   <div id="perf-sel-bar" style="display:none;background:var(--pc);border-bottom:1px solid var(--ol);padding:8px 16px;display:none;align-items:center;gap:10px;font-size:13px;color:var(--p)">
     <span class="mi material-icons-round" style="font-size:18px">check_circle</span>
@@ -1189,6 +1190,56 @@ td.c-act .icon-btn{display:inline-flex;vertical-align:middle}
     <button class="btn btn-filled" id="pf-save-btn" onclick="savePerformance()">
       <span class="mi material-icons-round">save</span><span id="pf-save-text">Save Session</span>
     </button>
+  </div>
+</div>
+</div>
+
+<!-- Import sessions: every string in a ShotMarker export at once, optionally with a Garmin xlsx -->
+<div class="overlay modal-lg" id="mi-overlay" onclick="overlayClick(event,'mi-overlay')">
+<div class="modal" style="max-width:760px;width:95vw">
+  <div class="mhdr">
+    <div class="mhdr-icon"><span class="mi material-icons-round">library_add</span></div>
+    <div class="mtitle">Import sessions</div>
+    <button class="icon-btn" onclick="closeModal('mi-overlay')"><span class="mi material-icons-round">close</span></button>
+  </div>
+  <div class="mbody single-col" style="padding:0;display:block;overflow-y:auto;-webkit-overflow-scrolling:touch">
+    <div style="padding:10px 16px;border-bottom:1px solid var(--olv);background:var(--sfv);display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <span class="mi material-icons-round" style="color:var(--p);font-size:20px">my_location</span>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:13px;font-weight:500">ShotMarker export</div>
+        <div style="font-size:11px;color:var(--osv)" id="mi-sm-status">A .tar export: every string in it is listed</div>
+      </div>
+      <label class="btn btn-tonal btn-sm" style="cursor:pointer;margin:0">
+        <span class="mi material-icons-round">upload_file</span>Choose archive…
+        <input type="file" accept=".tar" id="mi-sm-file" style="display:none" onchange="miLoadShotMarker(event)">
+      </label>
+    </div>
+    <div style="padding:10px 16px;border-bottom:1px solid var(--olv);background:var(--sfv);display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <span class="mi material-icons-round" style="color:var(--p);font-size:20px">speed</span>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:13px;font-weight:500">Garmin chronograph</div>
+        <div style="font-size:11px;color:var(--osv)" id="mi-ch-status">Optional: the .xlsx export (one tab per session), matched to the strings by time</div>
+      </div>
+      <label class="btn btn-tonal btn-sm" style="cursor:pointer;margin:0">
+        <span class="mi material-icons-round">upload_file</span>Choose xlsx…
+        <input type="file" accept=".xlsx" id="mi-ch-file" style="display:none" onchange="miLoadGarmin(event)">
+      </label>
+      <button class="btn btn-text btn-sm" id="mi-ch-clear" style="display:none" onclick="miClearGarmin()"><span class="mi material-icons-round">close</span>Clear</button>
+    </div>
+    <div id="mi-defaults" style="display:none;padding:10px 16px;border-bottom:1px solid var(--olv)">
+      <div class="fl" style="margin-bottom:6px">For every string (change any row below)</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <label class="sg-f" style="flex:1 1 140px"><span>Load</span><select class="sg-in" id="mi-lot" onchange="miRender()"></select></label>
+        <label class="sg-f" style="flex:1 1 140px"><span>Rifle</span><select class="sg-in" id="mi-gun" onchange="miRender()"></select></label>
+        <label class="sg-f" style="flex:1 1 160px"><span>Position</span><select class="sg-in" id="mi-pos" onchange="miRender()"></select></label>
+      </div>
+    </div>
+    <div id="mi-rows" style="padding:10px 16px;display:flex;flex-direction:column;gap:8px"></div>
+  </div>
+  <div class="mfooter">
+    <div id="mi-count" style="font-size:12px;color:var(--osv);flex:1"></div>
+    <button class="btn btn-tonal" onclick="closeModal('mi-overlay')">Close</button>
+    <button class="btn btn-filled" id="mi-save" disabled onclick="miSave()"><span class="mi material-icons-round">save</span>Import</button>
   </div>
 </div>
 </div>
@@ -2707,7 +2758,7 @@ function pfChronoTimeMatch(sm=pfSmSelected.shots,c=pfChrono.shots){
   // Strong = most shots matched, few near-duplicates, and clearly better than the best coincidental offset.
   const strong=best.n>=3 && best.n/denom>=0.8 && best.m.ambiguous<=0.2*c.length
     && (!rival||best.n-rival.n>=Math.max(3,0.3*best.n));
-  return {plan:{map,outside}, matched:best.n, insideUnmatched:insideUnmatched.length, outside:outside.size, strong};
+  return {plan:{map,outside}, matched:best.n, insideUnmatched:insideUnmatched.length, outside:outside.size, strong, offset:best.d};
 }
 
 // Pick the suggestion: timing if it is convincing, otherwise velocity if that is, otherwise
@@ -4992,6 +5043,178 @@ async function vfOpen(){
   closeModal('vf-overlay');
   const title=sess?`${sess.name||'String'} · ${sess.distance} ${sess.dist_unit==='y'?'yd':'m'}`:(vfChrono.title||vfChrono.fileName);
   await smvShow(title, null, null, shots, chrono, sess);
+}
+
+// ── Import sessions ───────────────────────────────────────────
+// Every string in one ShotMarker export, each a session of its own. The load, rifle and position are set once
+// and can be changed per string. A Garmin xlsx (one tab per session) is matched to the strings by time; each tab
+// is then paired shot by shot the same way a single import pairs them, without asking.
+let miStrings=[], miRows=[], miTabs=[];
+
+function openMultiImport(){
+  const opt=(v,t)=>`<option value="${escHtml(v)}">${escHtml(t)}</option>`;
+  document.getElementById('mi-lot').innerHTML=opt('','— pick a load —')+allLoads.filter(l=>l.lot_number).map(l=>opt(l.lot_number,[l.lot_number,l.cartridge,l.bullet_type].filter(Boolean).join(' · '))).join('');
+  document.getElementById('mi-gun').innerHTML=opt('','— no rifle —')+allFirearms.map(f=>opt(f.id,f.name)).join('');
+  document.getElementById('mi-pos').innerHTML=[...document.getElementById('pf-position').options].map(o=>opt(o.value,o.textContent)).join('');
+  miRender();
+  openModal('mi-overlay');
+}
+
+async function miLoadShotMarker(event){
+  const file=event.target.files[0]; event.target.value=''; if(!file) return;
+  document.getElementById('mi-sm-status').textContent='Decoding…';
+  try{
+    miStrings=(await vfUpload('/api/shotmarker/upload',file)).filter(s=>s.shots.length);
+    if(!miStrings.length) throw new Error('No shots found in this export');
+    miStrings.fileName=file.name;
+    // Strings already saved start unticked and can't be ticked
+    miRows=miStrings.map(s=>({on:!s.saved, lot:'', gun:'', pos:'', tab:-1}));
+    document.getElementById('mi-sm-status').textContent=`${file.name} · ${miStrings.length} string${miStrings.length===1?'':'s'}`;
+  }catch(e){ miStrings=[]; miRows=[]; snack(e.message,'err'); document.getElementById('mi-sm-status').textContent='A .tar export: every string in it is listed'; }
+  miAutoMatch(); miRender();
+}
+
+async function miLoadGarmin(event){
+  const file=event.target.files[0]; event.target.value=''; if(!file) return;
+  document.getElementById('mi-ch-status').textContent='Reading…';
+  try{
+    const d=await vfUpload('/api/chrono/upload',file);
+    miTabs=d.sessions||[{...d, tab:file.name}];      // a CSV is a single session
+    document.getElementById('mi-ch-status').textContent=`${file.name} · ${miTabs.length} session${miTabs.length===1?'':'s'}`;
+  }catch(e){ miTabs=[]; snack(e.message,'err'); document.getElementById('mi-ch-status').textContent='Optional: the .xlsx export (one tab per session), matched to the strings by time'; }
+  miAutoMatch(); miRender();
+}
+function miClearGarmin(){ miTabs=[]; miRows.forEach(r=>r.tab=-1); miRender();
+  document.getElementById('mi-ch-status').textContent='Optional: the .xlsx export (one tab per session), matched to the strings by time'; }
+
+function miAutoMatch(){
+  const m=matchTabsToStrings(miStrings.map(s=>s.shots), miTabs.map(t=>t.shots));
+  miRows.forEach((r,i)=>r.tab=m[i]);
+}
+
+// Which Garmin session goes with which string. The two devices' clocks differ by the same amount all day (time
+// zone and drift), so first find that difference from the pairs that line up, then give each string the session
+// that matches it best at that difference, each session used once. Returns a session index per string (-1: none).
+function matchTabsToStrings(strings, tabs){
+  const DAY=86400, circ=(a,b)=>{ const d=Math.abs(a-b)%DAY; return Math.min(d,DAY-d); };
+  const pairs=[];
+  strings.forEach((sm,i)=>tabs.forEach((c,k)=>{
+    const tm=pfChronoTimeMatch(sm,c);
+    if(tm) pairs.push({i,k,n:tm.matched,d:tm.offset});
+  }));
+  const out=strings.map(()=>-1);
+  if(!pairs.length) return out;
+  let bestD=pairs[0].d, bestScore=-1;
+  pairs.forEach(p=>{
+    const sc=pairs.filter(q=>circ(q.d,p.d)<=4).reduce((a,q)=>a+q.n,0);
+    if(sc>bestScore){ bestScore=sc; bestD=p.d; }
+  });
+  const used=new Set();
+  pairs.filter(p=>circ(p.d,bestD)<=4).sort((a,b)=>b.n-a.n).forEach(p=>{
+    if(out[p.i]===-1&&!used.has(p.k)){ out[p.i]=p.k; used.add(p.k); }
+  });
+  return out;
+}
+
+// Pair a Garmin session with a string without asking: what a single import would suggest.
+function autoChronoPlan(sm,c){
+  const nc=c.length, ns=sm.length, tm=pfChronoTimeMatch(sm,c);
+  if(nc===ns) return pfTimingDisagrees(tm)?{plan:tm.plan, how:'timing'}:{plan:pfPlanFromOffset(0,nc,ns), how:tm&&tm.strong?'timing':'shot order', weak:!(tm&&tm.strong)};
+  const rec=pfChronoRecommend(pfChronoBestOffset(sm,c),tm,nc,ns);
+  return rec?{plan:rec.plan, how:rec.source, weak:rec.weak}:{plan:pfPlanFromOffset(0,nc,ns), how:'shot order', weak:true};
+}
+
+function miTabLabel(t){
+  const times=t.shots.map(s=>s.time).filter(Boolean);
+  return `${times.length?times[0].slice(0,5)+'–'+times[times.length-1].slice(0,5):t.tab} · ${t.shots.length} shots`;
+}
+function localDate(ts){ const d=new Date(ts); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+
+function miRender(){
+  const n=miStrings.length;
+  document.getElementById('mi-defaults').style.display=n?'':'none';
+  document.getElementById('mi-ch-clear').style.display=miTabs.length?'':'none';
+  const top={lot:document.getElementById('mi-lot').value, gun:document.getElementById('mi-gun').value, pos:document.getElementById('mi-pos').value};
+  const sel=(opts,val,change)=>`<select class="sg-in" onchange="${change}">${opts.map(([v,t])=>`<option value="${escHtml(String(v))}"${String(v)===String(val)?' selected':''}>${escHtml(t)}</option>`).join('')}</select>`;
+  const lotName=v=>v||'none', gunName=v=>{ const f=allFirearms.find(x=>String(x.id)===String(v)); return f?f.name:'none'; };
+  const posName=v=>v||'none';
+  const lots=allLoads.filter(l=>l.lot_number).map(l=>[l.lot_number,l.lot_number]);
+  const guns=allFirearms.map(f=>[f.id,f.name]);
+  const poss=[...document.getElementById('pf-position').options].filter(o=>o.value).map(o=>[o.value,o.textContent]);
+  document.getElementById('mi-rows').innerHTML=miStrings.map((s,i)=>{
+    const r=miRows[i], rec=s.shots.filter(x=>!x.sighter).length, first=s.shots.find(x=>x.ts);
+    const when=first?new Date(first.ts).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+    const head=`<label style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;cursor:${s.saved?'default':'pointer'}">
+        <input type="checkbox" ${r.on?'checked':''} ${s.saved?'disabled':''} onchange="miRows[${i}].on=this.checked;miRender()">
+        <strong>${escHtml(s.name||'String '+(i+1))}</strong>
+        <span style="color:var(--osv);font-size:12px">${s.distance}${s.dist_unit==='y'?'yd':'m'} · ${rec} shots</span>
+        ${s.group_text?`<span style="color:var(--p);font-size:12px;font-weight:500">${escHtml(s.group_text)}</span>`:''}
+        <span style="color:var(--osv);font-size:11px;margin-left:auto">${escHtml(when)}</span></label>`;
+    if(s.saved) return `<div style="padding:8px 10px;border:1px solid var(--olv);border-radius:var(--rsm);opacity:.55;font-size:13px">${head}
+      <div style="font-size:12px;color:var(--osv);margin-top:4px">Already saved as ${escHtml(s.saved.lot_number||'a session')}${s.saved.date?' · '+escHtml(s.saved.date):''}</div></div>`;
+    let garmin='';
+    if(miTabs.length){
+      let note='';
+      if(r.tab>=0){
+        const c=miTabs[r.tab].shots, a=autoChronoPlan(s.shots,c), paired=a.plan.map.filter(j=>j!=null).length;
+        note=`<span style="font-size:11px;color:${a.weak?'var(--warn)':'var(--osv)'}">${paired} of ${c.length} paired by ${a.how}${a.weak?': check it in the viewer':''}</span>`;
+      }
+      garmin=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">
+        <label class="sg-f" style="flex:1 1 200px"><span>Garmin</span>${sel([[-1,'— none —'],...miTabs.map((t,k)=>{
+          const other=miRows.findIndex((x,j)=>j!==i&&x.tab===k);
+          return [k, miTabLabel(t)+(other>=0?` (now on ${miStrings[other].name||'string '+(other+1)})`:'')];
+        })],r.tab,`miPickTab(${i},+this.value)`)}</label>${note}</div>`;
+    }
+    return `<div style="padding:8px 10px;border:1px solid ${r.on?'var(--p)':'var(--olv)'};border-radius:var(--rsm);font-size:13px">${head}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px${r.on?'':';opacity:.5'}">
+        <label class="sg-f" style="flex:1 1 120px"><span>Load</span>${sel([['',`As above (${lotName(top.lot)})`],...lots],r.lot,`miRows[${i}].lot=this.value;miRender()`)}</label>
+        <label class="sg-f" style="flex:1 1 120px"><span>Rifle</span>${sel([['',`As above (${gunName(top.gun)})`],...guns],r.gun,`miRows[${i}].gun=this.value;miRender()`)}</label>
+        <label class="sg-f" style="flex:1 1 150px"><span>Position</span>${sel([['',`As above (${posName(top.pos)})`],...poss],r.pos,`miRows[${i}].pos=this.value;miRender()`)}</label>
+      </div>${garmin}</div>`;
+  }).join('');
+  const k=miRows.filter(r=>r.on).length;
+  document.getElementById('mi-count').textContent=n?`${k} of ${n} selected`:'';
+  document.getElementById('mi-save').disabled=!k;
+  document.getElementById('mi-save').innerHTML=`<span class="mi material-icons-round">save</span>Import${k?' '+k:''}`;
+}
+
+// A Garmin session goes with one string only: picking it here takes it off the other one
+function miPickTab(i,k){
+  if(k>=0) miRows.forEach((r,j)=>{ if(j!==i&&r.tab===k) r.tab=-1; });
+  miRows[i].tab=k; miRender();
+}
+
+async function miSave(){
+  const top={lot:document.getElementById('mi-lot').value, gun:document.getElementById('mi-gun').value, pos:document.getElementById('mi-pos').value};
+  const jobs=miStrings.map((s,i)=>({s, r:miRows[i], i})).filter(j=>j.r.on);
+  const noLot=jobs.find(j=>!(j.r.lot||top.lot));
+  if(noLot){ snack(`Pick a load for ${noLot.s.name||'string '+(noLot.i+1)} (or one for every string at the top)`,'err'); return; }
+  const btn=document.getElementById('mi-save'); btn.disabled=true;
+  let done=0;
+  try{
+    for(const {s,r} of jobs){
+      const first=s.shots.find(x=>x.ts);
+      const perf=await api('POST','/api/performance',{
+        lot_number:r.lot||top.lot, firearm_id:(r.gun||top.gun)||null, position:(r.pos||top.pos)||null,
+        date:first?localDate(first.ts):new Date().toISOString().slice(0,10),
+        distance:s.distance, distance_unit:s.dist_unit==='y'?'yd':'m', group_unit:settingsCache.perf_angle||'MOA'});
+      await api('POST',`/api/performance/${perf.id}/shots`,{shots:s.shots, face_id:s.face_id, distance:s.distance, dist_unit:s.dist_unit, bullet_d_mm:s.bullet_d_mm});
+      if(r.tab>=0){
+        const c=miTabs[r.tab].shots, a=autoChronoPlan(s.shots,c);
+        // Paired as a single import would pair them; shots outside the string (a warm-up, another string) are left out
+        const shots=c.map((x,k)=>({...x, sm_idx:a.plan.map[k]!=null?s.shots[a.plan.map[k]].idx:null})).filter((_,k)=>!a.plan.outside.has(k));
+        await api('POST',`/api/performance/${perf.id}/chrono`,{shots});
+      }
+      s.saved={id:perf.id, lot_number:perf.lot_number, date:perf.date}; r.on=false;   // so a retry after an error can't save it twice
+      done++;
+    }
+    snack(`Imported ${done} session${done===1?'':'s'}`,'ok');
+    closeModal('mi-overlay'); miStrings=[]; miRows=[]; miTabs=[];
+    document.getElementById('mi-sm-status').textContent='A .tar export: every string in it is listed';
+    miClearGarmin();
+  }catch(e){ snack(`Stopped after ${done} of ${jobs.length}: ${apiErr(e)}`,'err'); miRender(); }
+  btn.disabled=false;
+  await fetchPerformance();
 }
 
 // Load data strip under the viewer

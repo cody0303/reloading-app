@@ -172,6 +172,42 @@ request.files = {"file": F(b"not,a,garmin\nfile")}
 bad = ns["chrono_upload"]()
 check("non-Garmin file rejected (400)", isinstance(bad, tuple) and bad[1] == 400)
 
+# Garmin's xlsx export: one tab per session, 12-hour times with a narrow space before AM/PM
+def make_xlsx(tabs):
+    """A minimal .xlsx with inline-string cells, one sheet per (name, rows)."""
+    import zipfile
+    def colname(i): return chr(65 + i)
+    b = io.BytesIO(); z = zipfile.ZipFile(b, "w")
+    z.writestr("[Content_Types].xml", "<Types/>")
+    z.writestr("xl/workbook.xml", '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
+        + "".join(f'<sheet name="{n}" sheetId="{i+1}" r:id="rId{i+1}"/>' for i, (n, _) in enumerate(tabs)) + "</sheets></workbook>")
+    z.writestr("xl/_rels/workbook.xml.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        + "".join(f'<Relationship Id="rId{i+1}" Target="worksheets/sheet{i+1}.xml"/>' for i in range(len(tabs))) + "</Relationships>")
+    for i, (_, rows) in enumerate(tabs):
+        xml = "".join(f'<row r="{r+1}">' + "".join(f'<c r="{colname(c)}{r+1}" t="inlineStr"><is><t>{v}</t></is></c>'
+                      for c, v in enumerate(row) if v != "") + "</row>" for r, row in enumerate(rows))
+        z.writestr(f"xl/worksheets/sheet{i+1}.xml", '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + xml + "</sheetData></worksheet>")
+    z.close(); return b.getvalue()
+
+def tab(start, times, speeds):
+    rows = [[f"Rifle session started at {start}"], ["#", "Speed (FPS)", "\u0394 AVG (FPS)", "KE (FT-LB)", "Power Factor (kgr\u22c5ft/s)", "Time"]]
+    rows += [[str(i + 1), str(v), "", "", "", t] for i, (t, v) in enumerate(zip(times, speeds))]
+    return rows + [[], ["AVERAGE SPEED", "2800"], ["DATE", f"December 19, 2026 at {start}\u202fPM"]]
+
+xl = make_xlsx([("Rifle sessio_1", tab("12:31", ["12:31:51\u202fPM", "12:59:59\u202fPM", "1:02:03\u202fPM"], [2840.1, 2849.3, 2816.4])),
+                ("Notes", [["just a note"]]),
+                ("Rifle sessio_2", tab("11:58", ["11:58:01\u202fAM", "12:00:10\u202fPM"], [2791.0, 2756.3]))])
+request.files = {"file": F(xl)}
+gx = call(ns["chrono_upload"])
+check("xlsx: one session per chronograph tab, other tabs skipped", isinstance(gx, dict) and [g["tab"] for g in gx["sessions"]] == ["Rifle sessio_1", "Rifle sessio_2"], gx)
+g1 = gx["sessions"][0]
+check("xlsx: 12-hour times become 24-hour (1:02 PM is 13:02)", [s["time"] for s in g1["shots"]] == ["12:31:51", "12:59:59", "13:02:03"], g1["shots"])
+check("xlsx: 12 AM/PM edges", [s["time"] for s in gx["sessions"][1]["shots"]] == ["11:58:01", "12:00:10"] and ns["_clock24"]("12:05:01 AM") == "00:05:01")
+check("xlsx: speeds and the 12-hour date read", g1["shots"][0]["speed_fps"] == 2840.1 and g1["date"] == "2026-12-19", g1)
+request.files = {"file": F(b"PK\x03\x04 not really a zip")}
+check("a broken xlsx is refused (400)", ns["chrono_upload"]()[1] == 400)
+
 pc = call(ns["create_performance"], {"lot_number": "C1", "distance": 600})["id"]
 sel = up["shots"][:22]
 for k, s in enumerate(sel): s["sm_idx"] = k
@@ -707,6 +743,19 @@ request.method = "PUT"
 call(ns["update_course"], {"name": "Old course", "stages": [{"name": "Rapid Fire Prone", "distance": 300, "shots": 10}]}, oc["id"])
 call(ns["init_db"])
 check("a limit you cleared stays cleared on the next start", [c for c in call(ns["list_courses"]) if c["name"] == "Old course"][0]["stages"][0].get("time_limit") is None)
+
+# ShotMarker upload says which strings are already saved, so a multi-import can grey them out
+class FS(F):
+    def save(self, path): open(path, "wb").write(self.data)
+request.files = {"file": FS(open(os.path.join(FIX, "SM_export_Aug_27.tar"), "rb").read())}
+up1 = call(ns["shotmarker_upload"])
+k = next(i for i, x in enumerate(up1) if x["saved"] is None)
+last = up1[k]
+ps = call(ns["create_performance"], {"lot_number": "SAVED1", "distance": last["distance"]})["id"]
+call(ns["save_perf_shots"], {"shots": last["shots"], "face_id": last["face_id"], "distance": last["distance"]}, ps)
+up2 = call(ns["shotmarker_upload"])
+check("an imported string is marked saved, with its session", up2[k]["saved"] and up2[k]["saved"]["id"] == ps and up2[k]["saved"]["lot_number"] == "SAVED1", up2[k]["saved"])
+check("the other strings keep their own status", [x["saved"] for i, x in enumerate(up2) if i != k] == [x["saved"] for i, x in enumerate(up1) if i != k])
 
 shutil.rmtree(TMP, ignore_errors=True)
 print("\n%d/%d passed" % (sum(results), len(results)))
