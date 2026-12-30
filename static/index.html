@@ -5109,13 +5109,15 @@ function miAutoMatch(){
 
 // Which Garmin session goes with which string. The two devices' clocks differ by the same amount all day (time
 // zone and drift), so first find that difference from the pairs that line up, then give each string the session
-// that matches it best at that difference, each session used once. Returns a session index per string (-1: none).
+// that matches it best at that difference. A Garmin session left running across several strings goes to each of
+// them; what can't be shared is a Garmin shot, so a session is only given to a string whose shots it pairs with
+// different Garmin shots from those already taken. Returns a session index per string (-1: none).
 function matchTabsToStrings(strings, tabs){
   const DAY=86400, circ=(a,b)=>{ const d=Math.abs(a-b)%DAY; return Math.min(d,DAY-d); };
   const pairs=[];
   strings.forEach((sm,i)=>tabs.forEach((c,k)=>{
     const tm=pfChronoTimeMatch(sm,c);
-    if(tm) pairs.push({i,k,n:tm.matched,d:tm.offset});
+    if(tm) pairs.push({i,k,n:tm.matched,d:tm.offset,shots:tm.plan.map.map((j,x)=>j!=null?x:null).filter(x=>x!=null)});
   }));
   const out=strings.map(()=>-1);
   if(!pairs.length) return out;
@@ -5124,9 +5126,9 @@ function matchTabsToStrings(strings, tabs){
     const sc=pairs.filter(q=>circ(q.d,p.d)<=4).reduce((a,q)=>a+q.n,0);
     if(sc>bestScore){ bestScore=sc; bestD=p.d; }
   });
-  const used=new Set();
+  const taken=tabs.map(()=>new Set());                 // Garmin shots already given to a string, per session
   pairs.filter(p=>circ(p.d,bestD)<=4).sort((a,b)=>b.n-a.n).forEach(p=>{
-    if(out[p.i]===-1&&!used.has(p.k)){ out[p.i]=p.k; used.add(p.k); }
+    if(out[p.i]===-1&&!p.shots.some(x=>taken[p.k].has(x))){ out[p.i]=p.k; p.shots.forEach(x=>taken[p.k].add(x)); }
   });
   return out;
 }
@@ -5175,13 +5177,19 @@ function miRender(){
       let note='';
       if(r.tab>=0){
         const c=miTabs[r.tab].shots, a=autoChronoPlan(shots,c), paired=a.plan.map.filter(j=>j!=null).length;
-        note=`<span style="font-size:11px;color:${a.weak?'var(--warn)':'var(--osv)'}">${paired} of ${c.length} paired by ${a.how}${a.weak?': check it in the viewer':''}</span>`;
+        // Another string on the same Garmin session: fine, unless they would both take some of the same shots
+        const mine=miChronoTakes(i), shared=miRows.map((x,j)=>j!==i&&x.on&&x.tab===r.tab?j:-1).filter(j=>j>=0);
+        const clash=shared.filter(j=>[...miChronoTakes(j)].some(k=>mine.has(k)));
+        const nm=j=>miStrings[j].name||'string '+(j+1);
+        note=`<span style="font-size:11px;color:${a.weak||clash.length?'var(--warn)':'var(--osv)'}">${paired} of ${c.length} paired by ${a.how}`+
+          (clash.length?`: some of the same Garmin shots go to ${clash.map(nm).join(', ')}, pick the right session for each`
+          :a.weak?': check it in the viewer':shared.length?' (the rest belong to other strings)':'')+`</span>`;
       }
       garmin=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">
         <label class="sg-f" style="flex:1 1 200px"><span>Garmin</span>${sel([[-1,'— none —'],...miTabs.map((t,k)=>{
-          const other=miRows.findIndex((x,j)=>j!==i&&x.tab===k);
-          return [k, miTabLabel(t)+(other>=0?` (now on ${miStrings[other].name||'string '+(other+1)})`:'')];
-        })],r.tab,`miPickTab(${i},+this.value)`)}</label>${note}</div>`;
+          const others=miRows.map((x,j)=>j!==i&&x.tab===k?miStrings[j].name||'string '+(j+1):null).filter(Boolean);
+          return [k, miTabLabel(t)+(others.length?` (also on ${others.join(', ')})`:'')];
+        })],r.tab,`miRows[${i}].tab=+this.value;miRender()`)}</label>${note}</div>`;
     }
     return `<div style="padding:8px 10px;border:1px solid ${r.on?'var(--p)':'var(--olv)'};border-radius:var(--rsm);font-size:13px">${head}${part}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px${r.on?'':';opacity:.5'}">
@@ -5196,10 +5204,12 @@ function miRender(){
   document.getElementById('mi-save').innerHTML=`<span class="mi material-icons-round">save</span>Import${k?' '+k:''}`;
 }
 
-// A Garmin session goes with one string only: picking it here takes it off the other one
-function miPickTab(i,k){
-  if(k>=0) miRows.forEach((r,j)=>{ if(j!==i&&r.tab===k) r.tab=-1; });
-  miRows[i].tab=k; miRender();
+// Garmin shots a string would take from its session (paired, or inside its time span), for spotting two strings
+// that would both take the same shots
+function miChronoTakes(i){
+  const r=miRows[i]; if(r.tab<0) return new Set();
+  const a=autoChronoPlan(miShots(miStrings[i]),miTabs[r.tab].shots);
+  return new Set(miTabs[r.tab].shots.map((_,k)=>k).filter(k=>!a.plan.outside.has(k)));
 }
 
 async function miSave(){

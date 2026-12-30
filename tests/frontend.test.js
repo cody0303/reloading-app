@@ -231,6 +231,13 @@ function runTests(scripts) {
   check('import: each Garmin session goes to its own string across a time zone', JSON.stringify(asg) === '[1,2,0]', asg);
   check('import: a string with no Garmin session gets none', JSON.stringify(fm.matchTabsToStrings([strA, strB], [tabs[1]])) === '[0,-1]');
   check('import: no Garmin sessions, no matches', JSON.stringify(fm.matchTabsToStrings([strA], [])) === '[-1]');
+  // One Garmin session left running across all three strings (warm-up shots between them)
+  const long = mkTab(strA, 1).concat([{ time: '12:23:00', speed_fps: 2800 }], mkTab(strB, 1), mkTab(strC, 2));
+  check('import: one long Garmin session goes to every string it covers', JSON.stringify(fm.matchTabsToStrings([strA, strB, strC], [long])) === '[0,0,0]',
+    fm.matchTabsToStrings([strA, strB, strC], [long]));
+  const pa = fm.autoChronoPlan(strB, long);
+  check('import: each string takes only its own stretch of the long session', pa.plan.map.filter((j) => j != null).length === 5 && pa.plan.outside.size === 11, pa.plan);
+  check('import: two strings can\'t both take the same Garmin shots', JSON.stringify(fm.matchTabsToStrings([strA, strA.map((x) => ({ ...x }))], [tabs[1]])) === '[0,-1]');
   const ap = fm.autoChronoPlan(strB, tabs[2]);
   check('import: a stray shot after the string is left out without asking', ap.plan.outside.has(5) && ap.plan.map.slice(0, 5).join() === '0,1,2,3,4' && ap.how === 'timing', ap);
 
