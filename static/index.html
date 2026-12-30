@@ -1492,7 +1492,7 @@ function resetCols(table){
 function fillColPicker(p,table){
   const on=new Set(visibleCols(table).map(c=>c.key));
   p.innerHTML=`
-    <div class="cp-title">${narrowMQ.matches?'Fields<span>on the phone cards</span>':'Columns<span>wide screens</span>'}</div>
+    <div class="cp-title">${narrowMQ.matches?'Fields':'Columns'}</div>
     ${COL_TABLES[table].defs.map(c=>`
       <label><input type="checkbox" ${on.has(c.key)?'checked':''} onchange="setColVisible('${table}','${c.key}',this.checked)">${c.key==='id'?'# (ID)':c.label}</label>`).join('')}
     <button class="btn btn-tonal btn-sm" style="margin-top:8px" onclick="resetCols('${table}')">Reset to default</button>`;
