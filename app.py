@@ -521,6 +521,25 @@ def create_load():
     conn.close()
     return jsonify(dict(row)), 201
 
+@app.route("/api/loads/backfill-cost", methods=["POST"])
+def backfill_load_costs():
+    """Work out cost per round for loads that have none (built before cost tracking), from today's average costs
+    and today's choice of components. A load that already has a cost is never changed."""
+    conn = get_db()
+    s = get_settings()
+    rows = conn.execute("SELECT * FROM loads WHERE cost_per_round IS NULL").fetchall()
+    filled = partial = 0
+    for r in rows:
+        cost, missing = _load_cost(conn, dict(r), s)
+        if cost is None:
+            continue
+        conn.execute("UPDATE loads SET cost_per_round=?, cost_missing=? WHERE id=?", (cost, missing, r["id"]))
+        filled += 1
+        partial += 1 if missing else 0
+    conn.commit()
+    conn.close()
+    return jsonify({"checked": len(rows), "filled": filled, "partial": partial, "left": len(rows) - filled})
+
 @app.route("/api/loads/<int:lid>", methods=["PUT"])
 def update_load(lid):
     data = request.json or {}

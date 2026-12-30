@@ -28,8 +28,9 @@ The tabs across the top are **Loads**, **Inventory**, **Firearms**, **Performanc
 
 - **Help:** the **?** button at the top right opens this manual inside the app. Its links jump to the sections; the arrow button at the top goes back to the contents.
 
-- **Tables** (Loads, Firearms, Performance) can be wider than a phone or tablet screen. Swipe the table sideways to reach the columns and buttons on the right.
-- **Columns:** the column button at the top right of a table chooses which columns show. Phones and wider screens each keep their own choice.
+- **Tables** (Loads, Firearms, Performance) on an iPad or computer: when a table is wider than the screen, swipe its middle sideways. The first column (the lot, or the rifle's name) stays on the left and the row's buttons stay on the right.
+- **On a phone** the same rows show as cards: the lot (or name) on top, the chosen columns as label and value, and the buttons along the bottom. Above the cards, **Sort** picks the order and the arrow next to it reverses it.
+- **Columns:** the column button (at the top right of a table, or above the cards) chooses which columns show. Phones and wider screens each keep their own choice.
 - **Buttons at the end of a row** (edit, delete and others) act on that row.
 - **Notes behind a value:** a few values carry an explanation, for example a cost marked `*` or "Jump ?". On a computer, hover over the value; on a phone or tablet, tap it.
 - **Refreshing** the page keeps you on the tab you were on.
@@ -111,8 +112,18 @@ Things to know:
 - The cost is **kept with the load**. Later purchases at other prices, and edits to the load, don't change it.
 - **Settings → Inventory → Cost per round includes** chooses which parts count. Brass is off by default because it is reused; when it's on, each round carries the brass's full price.
 - A counted part with no cost (not in inventory, or no cost entered) is left out, and the cost shows with `*`. Tap or hover the cost to see which part.
-- Loads built before cost tracking show `—`.
+- Loads built before cost tracking show `—` until you fill them in: see [Cost for older loads](#cost-for-older-loads).
 - The cost shows in the **Cost/rd** column of the Loads table.
+
+### Cost for older loads
+
+Loads built before cost tracking have no cost per round. To fill them in once:
+
+1. Enter the **Average cost per unit** on each inventory item you use.
+2. Settings → Inventory → **Cost for older loads** → **Work out costs**.
+3. A message says how many loads got a cost, how many are missing a part (marked `*`), and how many had nothing to cost.
+
+It uses today's average costs and today's choice of counted parts, so old loads get today's prices, not what you paid then. It only fills in loads with no cost, so it never changes one that has a cost, and running it again is safe.
 
 ### Print a label
 
@@ -262,7 +273,7 @@ For a friend's string, or a look before importing:
 ### Compare sessions
 
 1. Select two or more sessions:
-   - **Phone or tablet:** press and hold a row, then tap the others.
+   - **Phone or tablet:** press and hold a row (or a card on a phone), then tap the others.
    - **Computer:** shift-click rows.
 2. Tap **Compare** in the bar that appears.
 

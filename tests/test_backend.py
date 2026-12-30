@@ -447,6 +447,17 @@ call(ns["save_settings"], {"cost_brass": "1", "cost_powder": "0"})
 cl = call(ns["create_load"], dict(load, lot_number="K2", primer="Unknown primer"))
 check("settings choose the parts; a counted part with no cost is named", abs(cl["cost_per_round"] - (avg_b + 1.20)) < 1e-4 and cl["cost_missing"] == "Unknown primer", (cl["cost_per_round"], cl["cost_missing"]))
 call(ns["save_settings"], {"cost_brass": "0", "cost_powder": "1"})
+# Loads built before cost tracking: fill in once from today's averages, never touching a load that has a cost
+con.execute("UPDATE loads SET cost_per_round=NULL, cost_missing=NULL WHERE lot_number='K1'")
+con.execute("INSERT INTO loads (lot_number, bullet_type) VALUES ('K0', 'Nothing in stock')")
+con.commit()
+k2_before = con.execute("SELECT cost_per_round FROM loads WHERE lot_number='K2'").fetchone()[0]
+bf = call(ns["backfill_load_costs"])
+k1 = con.execute("SELECT cost_per_round, cost_missing FROM loads WHERE lot_number='K1'").fetchone()
+check("backfill: a load with no cost gets one from today's averages", abs(k1[0] - (avg_b + 0.09 + 42 / 7000 * 49)) < 1e-4 and k1[1] is None, (tuple(k1), bf))
+check("backfill: a load that already has a cost is left alone", con.execute("SELECT cost_per_round FROM loads WHERE lot_number='K2'").fetchone()[0] == k2_before)
+check("backfill: a load with nothing to cost stays blank, and is counted", con.execute("SELECT cost_per_round FROM loads WHERE lot_number='K0'").fetchone()[0] is None and bf["left"] >= 1, bf)
+check("backfill: running it again changes nothing", call(ns["backfill_load_costs"])["filled"] == 0)
 request.method = "PUT"
 up = call(ns["update_inventory"], {"category": "Bullets", "name": "Cost bullet", "unit": "count", "quantity": 500}, cb["id"])
 check("editing an item without a cost field keeps its cost", abs(up["avg_cost"] - avg_b) < 1e-9, up)

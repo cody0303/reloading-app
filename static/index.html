@@ -154,7 +154,7 @@ body{font-family:'Roboto',sans-serif;background:var(--bg);color:var(--os);min-he
 @keyframes rowflash{0%,55%{background:var(--pc)}100%{background:transparent}}
 tr.flash td{animation:rowflash 2.6s}
 table{width:100%;border-collapse:collapse;font-size:13px}
-thead{position:sticky;top:0;z-index:10;background:var(--sf)}
+thead th{position:sticky;top:0;z-index:3;background:var(--sf)}
 th{padding:10px 14px;text-align:left;font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.8px;color:var(--osv);cursor:pointer;user-select:none;border-bottom:2px solid var(--olv);white-space:nowrap;transition:background .15s,color .15s}
 th:hover{background:var(--sfv);color:var(--p)}
 th.sorted{color:var(--p);background:var(--pc)}
@@ -168,6 +168,34 @@ td.c-id{font-family:'Roboto Mono',monospace;font-size:11px;color:var(--ol)}
 td.c-num{font-family:'Roboto Mono',monospace}
 td.c-act{text-align:right;white-space:nowrap;padding:6px 8px}
 td.c-act .icon-btn{display:inline-flex;vertical-align:middle}
+/* Wide tables (Loads, Firearms, Performance): the first column(s) and the buttons stay put while the middle slides,
+   so on an iPad the lot and the buttons are always in reach. The pinned cells need their own background. */
+.table-wrap td.pin,.table-wrap th.pin,.table-wrap td.c-act,.table-wrap th.c-act-h{position:sticky;z-index:2;background:var(--sf)}
+.table-wrap th.pin,.table-wrap th.c-act-h{z-index:4}
+.table-wrap td.c-act,.table-wrap th.c-act-h{right:0;box-shadow:-7px 0 7px -7px rgba(0,0,0,.22)}
+.table-wrap .pin-end{box-shadow:7px 0 7px -7px rgba(0,0,0,.22)}
+tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
+/* Phones: the same rows as cards, like Matches */
+.row-cards{display:none}
+@media(max-width:700px){
+  .table-wrap.cardable{background:none;box-shadow:none;border:none;overflow:visible;max-height:none;margin:8px 0}
+  .table-wrap.cardable>table{display:none}
+  .row-cards{display:flex;flex-direction:column;gap:10px}
+}
+.rc-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--osv)}
+.rc-bar .rc-n{flex:1}
+.rc-bar select{font:inherit;font-size:12px;color:var(--os);background:var(--sf);border:1px solid var(--olv);border-radius:var(--rsm);padding:5px 6px}
+.rc{background:var(--sf);border:1px solid var(--olv);border-radius:var(--rlg);box-shadow:var(--s1);display:flex;flex-direction:column}
+.rc.sel{border-color:var(--p);background:color-mix(in srgb,var(--p) 7%,var(--sf))}
+.rc-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px 4px;font-size:14px;color:var(--os);font-weight:500}
+.rc-top .rc-right{margin-left:auto;font-size:12px;font-weight:400;color:var(--osv);font-family:'Roboto Mono',monospace}
+.rc-kv{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;padding:4px 12px 10px}
+.rc-kv div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12.5px;border-bottom:1px dashed var(--olv);padding-bottom:3px;min-width:0}
+.rc-kv span:first-child{color:var(--osv);white-space:nowrap}
+.rc-kv span:last-child{color:var(--os);text-align:right;min-width:0;overflow-wrap:anywhere}
+.rc-kv [data-tip]{cursor:help}
+.rc-foot{display:flex;justify-content:flex-end;border-top:1px solid var(--olv);padding:2px 6px}
+@media(max-width:360px){.rc-kv{grid-template-columns:1fr}}
 .manual{font-size:14px;line-height:1.55;color:var(--os)}
 .manual h1{font-size:22px;margin:4px 0 12px} .manual h2{font-size:18px;margin:26px 0 8px;padding-top:12px;border-top:1px solid var(--olv)}
 .manual h3{font-size:15px;margin:18px 0 6px} .manual h4{font-size:14px;margin:14px 0 4px}
@@ -409,7 +437,8 @@ td.c-act .icon-btn{display:inline-flex;vertical-align:middle}
     <button class="btn btn-text btn-sm" onclick="clearLoadsFilter()"><span class="mi material-icons-round">filter_alt_off</span>Clear</button>
   </div>
   <div style="margin:12px;padding-bottom:80px">
-    <div class="card table-wrap">
+    <div class="card table-wrap cardable">
+      <div class="row-cards" id="loads-cards"></div>
       <table><thead><tr id="loads-head"></tr></thead><tbody id="loads-body"></tbody></table>
       <div class="no-data" id="loads-empty"><span class="mi material-icons-round">inventory_2</span><p>No loads found</p></div>
     </div>
@@ -444,7 +473,8 @@ td.c-act .icon-btn{display:inline-flex;vertical-align:middle}
     </div>
   </div>
   <div style="margin:0 12px 80px">
-    <div class="card table-wrap">
+    <div class="card table-wrap cardable">
+      <div class="row-cards" id="firearms-cards"></div>
       <table>
         <thead><tr id="firearms-head"></tr></thead>
         <tbody id="firearms-body"></tbody>
@@ -474,7 +504,8 @@ td.c-act .icon-btn{display:inline-flex;vertical-align:middle}
     <button class="btn btn-text btn-sm" onclick="clearPerfSelection()"><span class="mi material-icons-round">close</span>Cancel</button>
   </div>
   <div style="margin:12px;padding-bottom:80px">
-    <div class="card table-wrap">
+    <div class="card table-wrap cardable">
+      <div class="row-cards" id="perf-cards"></div>
       <table>
         <thead><tr id="perf-head"></tr></thead>
         <tbody id="perf-body"></tbody>
@@ -651,6 +682,13 @@ td.c-act .icon-btn{display:inline-flex;vertical-align:middle}
           <label><input type="checkbox" id="s-cost-powder"> Powder</label>
           <label><input type="checkbox" id="s-cost-brass"> Brass</label>
         </div>
+      </div>
+      <div class="toggle-row" style="flex-wrap:wrap;gap:8px">
+        <div style="flex:1 1 240px">
+          <div class="toggle-label">Cost for older loads</div>
+          <div class="toggle-sub">Loads built before cost tracking have no cost per round. This works one out for each, from today's average costs and the parts ticked above. Enter your inventory costs first. Loads that already have a cost are not changed, so it is safe to run again.</div>
+        </div>
+        <button class="btn btn-tonal btn-sm" onclick="backfillCosts()"><span class="mi material-icons-round">calculate</span>Work out costs</button>
       </div>
     </div>
 
@@ -1512,9 +1550,52 @@ function shotShort(s,i){
 // Full form, used wherever a record shot reads "Shot 3": sighters read "Sighter 1".
 function shotName(s,i){ return s.sighter?'Sighter '+shotShort(s,i).replace(/^s/i,''):'Shot '+shotShort(s,i); }
 
+// Pin the first n columns of a table (the lot or name) so they stay on screen while the middle slides
+function pinLead(tbodyId,n){
+  requestAnimationFrame(()=>{
+    const table=document.getElementById(tbodyId).closest('table');
+    const rows=[...table.rows];
+    let left=0;
+    for(let c=0;c<n;c++){
+      const w=rows[0]&&rows[0].cells[c]?rows[0].cells[c].offsetWidth:0;
+      rows.forEach(r=>{ const cell=r.cells[c]; if(!cell||cell.classList.contains('c-act')||cell.classList.contains('c-act-h')) return;
+        cell.classList.add('pin'); cell.classList.toggle('pin-end',c===n-1); cell.style.left=left+'px'; });
+      left+=w;
+    }
+  });
+}
+
+// The same rows as cards for phones, built from the table's own cells so both always show the same thing.
+// head: column keys joined into the card's title line; right: a key shown on the right of it (the date); skip: keys
+// left out. The rest of the visible columns become label / value pairs, and the row's buttons go along the bottom.
+function rowCards(table,tbodyId,cols,{head=[],right=null,skip=[],noun,sort}={}){
+  const box=document.getElementById(table+'-cards');
+  const trs=[...document.getElementById(tbodyId).rows];
+  const idx=k=>cols.findIndex(c=>c.key===k);
+  const val=(tr,k)=>{ const i=idx(k); return i<0?'':tr.cells[i].innerHTML; };
+  const tip=td=>td.title?` data-tip="${escHtml(td.title)}"`:'';
+  let bar=`<div class="rc-bar"><span class="rc-n">${trs.length} ${noun}${trs.length===1?'':'s'}</span>`;
+  if(sort){
+    bar+=`<label>Sort <select onchange="${sort.fn}(this.value)">${cols.map(c=>`<option value="${c.key}"${c.key===sort.state.col?' selected':''}>${escHtml(c.label)}</option>`).join('')}${cols.some(c=>c.key===sort.state.col)?'':`<option selected disabled>—</option>`}</select></label>
+      <button class="icon-btn" style="width:30px;height:30px" title="Reverse the order" data-col="${escHtml(sort.state.col)}" onclick="${sort.fn}(this.dataset.col)"><span class="mi material-icons-round" style="font-size:18px">${sort.state.dir==='asc'?'arrow_upward':'arrow_downward'}</span></button>`;
+  }
+  bar+=`<button class="icon-btn" style="width:30px;height:30px" title="Choose what the cards show" onclick="toggleColPicker(event,'${table}')"><span class="mi material-icons-round" style="font-size:18px">view_column</span></button></div>`;
+  box.innerHTML=bar+trs.map(tr=>{
+    const title=head.map(k=>val(tr,k)).filter(v=>v&&v!=='—').join('<span style="color:var(--osv)">·</span>');
+    const kv=cols.map((c,i)=>head.includes(c.key)||c.key===right||skip.includes(c.key)?'':
+      `<div><span>${escHtml(c.label)}</span><span${tip(tr.cells[i])}>${tr.cells[i].innerHTML}</span></div>`).join('');
+    const act=tr.querySelector('td.c-act');
+    return `<div class="rc" data-id="${tr.dataset.id||''}"><div class="rc-top">${title}${right&&idx(right)>=0?`<span class="rc-right">${val(tr,right)}</span>`:''}</div>
+      ${kv?`<div class="rc-kv">${kv}</div>`:''}<div class="rc-foot">${act?act.innerHTML:''}</div></div>`;
+  }).join('');
+}
+// A note behind a card value (a cost marked *, say): tap it, since there is no hover on a phone
+document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('.rc [data-tip]'); if(t){ e.stopPropagation(); snack(t.dataset.tip); } });
+
 function colPickerTh(table){
   const th=document.createElement('th');
   th.style.cssText='width:110px;text-align:right;cursor:default';
+  th.className='c-act-h';
   th.innerHTML=`<button class="icon-btn col-picker-btn" title="Choose columns" onclick="toggleColPicker(event,'${table}')"><span class="mi material-icons-round" style="font-size:20px">view_column</span></button>`;
   return th;
 }
@@ -1609,6 +1690,9 @@ function renderLoads(rows){
     tr.appendChild(atd);
     tbody.appendChild(tr);
   });
+  const lotAt=cols.findIndex(c=>c.key==='lot_number');
+  pinLead('loads-body',lotAt>=0&&lotAt<=1?lotAt+1:1);
+  rowCards('loads','loads-body',cols,{head:['lot_number','cartridge'],right:'date',skip:['id'],noun:'load',sort:{fn:'sortLoads',state:loadsSort}});
 }
 
 function viewLotPerf(lot){
@@ -2182,6 +2266,8 @@ function renderFirearms(rows){
       </td>`;
     tbody.appendChild(tr);
   });
+  pinLead('firearms-body',1);
+  rowCards('firearms','firearms-body',cols,{head:['name','caliber'],noun:'firearm'});
 }
 
 // Twist is stored as "1:x"; its unit is the firearm's barrel length unit.
@@ -2314,9 +2400,10 @@ function updatePerfSelUI(){
   if(cnt) cnt.textContent=n;
   if(addFab) addFab.style.display=n>0?'none':'flex';
   if(cmpFab) cmpFab.style.display=n>0?'flex':'none';
+  document.querySelectorAll('#perf-cards .rc[data-id]').forEach(el=>el.classList.toggle('sel',perfSelected.has(+el.dataset.id)));
   document.querySelectorAll('#perf-body tr').forEach(tr=>{
     const id=parseInt(tr.dataset.id);
-    tr.style.background=perfSelected.has(id)?'rgba(21,101,192,0.08)':'';
+    tr.classList.toggle('sel',perfSelected.has(id));
     tr.style.userSelect=n>0?'none':'';  // prevent text selection during row selection
   });
 }
@@ -2405,32 +2492,38 @@ function renderPerf(rows){
         <button class="icon-btn" title="Edit" onclick="event.stopPropagation();editPerformance(${row.id})"><span class="mi material-icons-round" style="font-size:18px">edit</span></button>
         <button class="icon-btn" title="Delete" onclick="event.stopPropagation();deletePerformance(${row.id})" style="color:var(--err)"><span class="mi material-icons-round" style="font-size:18px">delete_outline</span></button>
       </td>`;
-    // Desktop: shift-click OR plain click in selection mode to toggle
-    tr.onclick=ev=>{
-      if(ev.shiftKey||perfSelMode){
-        ev.preventDefault();
-        window.getSelection()?.removeAllRanges(); // prevent text highlight
-        perfToggleRow(row.id);
-      }
-    };
-    // Mobile: long-press to enter selection mode; tap to toggle once in mode
-    let touchMoved=false;
-    tr.addEventListener('touchstart',e=>{
-      touchMoved=false;
-      if(perfSelMode){
-        // Already in selection mode — tap toggles immediately
-        perfLongPressTimer=setTimeout(()=>{ if(!touchMoved) perfToggleRow(row.id); },80);
-      } else {
-        perfLongPressTimer=setTimeout(()=>{
-          if(!touchMoved){ perfSelMode=true; perfToggleRow(row.id); snack('Tap to select sessions, tap again to deselect','ok'); }
-        },500);
-      }
-    },{passive:true});
-    tr.addEventListener('touchend',()=>clearTimeout(perfLongPressTimer),{passive:true});
-    tr.addEventListener('touchmove',()=>{ touchMoved=true; clearTimeout(perfLongPressTimer); },{passive:true});
+    perfSelectable(tr,row.id);
     tbody.appendChild(tr);
   });
+  pinLead('perf-body',1);
+  rowCards('perf','perf-body',cols,{head:['lot_number','firearm_name','distance'],right:'date',noun:'session',sort:{fn:'perfSort',state:perfSort_}});
+  document.querySelectorAll('#perf-cards .rc[data-id]').forEach(el=>perfSelectable(el,+el.dataset.id));
   updatePerfSelUI();
+}
+
+// Selecting sessions to compare, on a row or a card. Desktop: shift-click, or a plain click once selecting.
+// Touch: press and hold to start selecting, then tap to add or remove.
+function perfSelectable(el,id){
+  el.onclick=ev=>{
+    if(ev.shiftKey||perfSelMode){
+      ev.preventDefault();
+      window.getSelection()?.removeAllRanges(); // prevent text highlight
+      perfToggleRow(id);
+    }
+  };
+  let touchMoved=false;
+  el.addEventListener('touchstart',e=>{
+    touchMoved=false;
+    if(perfSelMode){
+      perfLongPressTimer=setTimeout(()=>{ if(!touchMoved) perfToggleRow(id); },80);
+    } else {
+      perfLongPressTimer=setTimeout(()=>{
+        if(!touchMoved){ perfSelMode=true; perfToggleRow(id); snack('Tap to select sessions, tap again to deselect','ok'); }
+      },500);
+    }
+  },{passive:true});
+  el.addEventListener('touchend',()=>clearTimeout(perfLongPressTimer),{passive:true});
+  el.addEventListener('touchmove',()=>{ touchMoved=true; clearTimeout(perfLongPressTimer); },{passive:true});
 }
 
 function viewLotLoads(lot){
@@ -3169,6 +3262,17 @@ const LABEL_FIELDS=[
 ];
 
 const COST_PARTS=[['bullets','1'],['primers','1'],['powder','1'],['brass','0']];
+async function backfillCosts(){
+  try{
+    await saveSettings();                       // so the ticked parts are the ones used
+    const r=await api('POST','/api/loads/backfill-cost');
+    if(!r.checked){ snack('Every load already has a cost','ok'); return; }
+    snack(`Worked out a cost for ${r.filled} of ${r.checked} load${r.checked===1?'':'s'}`+
+      (r.partial?`; ${r.partial} with a part missing (marked *)`:'')+
+      (r.left?`; ${r.left} had no parts with a cost`:''),'ok');
+    fetchLoads();
+  }catch(e){ snack('Error: '+apiErr(e),'err'); }
+}
 async function loadSettings(){
   try{
     settingsCache=await api('GET','/api/settings');
