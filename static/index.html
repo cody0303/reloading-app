@@ -2202,7 +2202,8 @@ const PERF_COLS=[
       :escHtml(r.score_text));
     return dev+re;
   }},
-  {key:'jump',label:'Jump',num:true,cell:r=>r.jump==null?'—':`<span title="${r.jump<0?'Into the lands':'Off the lands'}: the rifle's touch CBTO for this bullet minus the load's base to ogive">${fmtJump(r.jump)}</span>`},
+  {key:'jump',label:'Jump',num:true,cell:r=>r.jump_ambiguous?`<span style="color:var(--warn)" title="${JUMP_AMBIG}">Jump ?</span>`
+    :r.jump==null?'—':`<span title="${r.jump<0?'Into the lands':'Off the lands'}: the rifle's touch CBTO for this bullet minus the load's base to ogive">${fmtJump(r.jump)}</span>`},
   {key:'position',label:'Position',cell:r=>r.position?escHtml(POSITION_ABBR[r.position]||r.position):'—'},
   {key:'notes',label:'Notes',cell:r=>r.notes?escHtml(r.notes):'—'},
 ];
@@ -3344,7 +3345,7 @@ function buildCmpCard(s,load,shots,i){
     load.powder_type&&load.powder_weight?`${load.powder_type} ${load.powder_weight}gr`:load.powder_type,
     load.cartridge_length?`COAL ${load.cartridge_length}`:null,
     load.base_to_ogive?`BTO ${load.base_to_ogive}`:null,
-    fmtJump(s.jump),
+    jumpText(s),
     load.primer,
   ].filter(Boolean).join(' · '):'';
   return `
@@ -4059,6 +4060,9 @@ async function deleteRoundLog(id){
 // One entry per bullet per rifle. The bullet is kept as text; the inventory list only fills the fields in.
 let landsFid=null, landsEditId=null, landsInv=[];
 function fmtJump(j){ return j==null?'':j<0?`Jam ${(-j).toFixed(3)}`:`Jump ${j.toFixed(3)}`; }
+// A session's jump as text; "Jump ?" when the rifle lists more than one bullet its load could be
+function jumpText(r){ return r.jump_ambiguous?'Jump ?':fmtJump(r.jump); }
+const JUMP_AMBIG='More than one bullet in this rifle\'s lands list fits this load. Add the bullet weight (or maker) to the load.';
 function bulletText(b){ return [b.bullet_manufacturer,b.bullet_type,b.bullet_weight?b.bullet_weight+'gr':null].filter(Boolean).join(' '); }
 
 async function openLands(id){
@@ -4096,8 +4100,9 @@ function renderLands(list){
   landsRows=list;
   document.getElementById('lands-list').innerHTML=list.length?list.map(l=>`
     <div class="toggle-row"><div style="min-width:0">
-      <div class="toggle-label">${escHtml(bulletText(l))}${l.in_inventory?'':` <span style="font-size:11px;color:var(--warn);font-weight:500" title="No inventory bullet has this name, so check the spelling matches your loads">not in inventory</span>`}</div>
-      <div class="toggle-sub">${[l.touch_cbto?'CBTO '+l.touch_cbto.toFixed(3):null, l.touch_coal?'COAL '+l.touch_coal.toFixed(3):null].filter(Boolean).join(' · ')}</div></div>
+      <div class="toggle-label">${escHtml(bulletText(l))}${l.in_inventory?'':` <span style="font-size:11px;color:var(--warn);font-weight:500" title="No inventory bullet has this name, maker and weight">not in inventory</span>`}</div>
+      <div class="toggle-sub">${[l.touch_cbto?'CBTO '+l.touch_cbto.toFixed(3):null, l.touch_coal?'COAL '+l.touch_coal.toFixed(3):null].filter(Boolean).join(' · ')}</div>
+      <div class="toggle-sub"${l.loads?'':' style="color:var(--warn)"'}>${l.loads?`Used by ${l.loads} load${l.loads===1?'':'s'}`:'No load uses this bullet: check the spelling matches your loads'}</div></div>
       <div style="display:flex">
         <button class="icon-btn" title="Edit" onclick="editLands(${l.id})"><span class="mi material-icons-round" style="font-size:18px">edit</span></button>
         <button class="icon-btn" title="Remove" onclick="deleteLands(${l.id})" style="color:var(--err)"><span class="mi material-icons-round" style="font-size:18px">delete_outline</span></button>
@@ -4913,7 +4918,7 @@ async function smvShowLoadBar(perf){
       load.powder_type && load.powder_weight ? `${load.powder_type} ${load.powder_weight}gr` : load.powder_type,
       load.cartridge_length ? `COAL ${load.cartridge_length}` : null,
       load.base_to_ogive ? `BTO ${load.base_to_ogive}` : null,
-      fmtJump(perf.jump),
+      jumpText(perf),
       load.primer,
     ].filter(Boolean);
     loadBar.innerHTML = fields.map(f=>

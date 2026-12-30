@@ -355,8 +355,29 @@ call(ns["create_performance"], {"lot_number": "J2", "firearm_id": lr})
 pl = {p["lot_number"]: p for p in call(ns["list_performance"]) if p["firearm_id"] == lr}
 check("no jump without the load's BTO", pl["J2"]["jump"] is None, pl["J2"])
 check("no jump on a session with no rifle", all(p["jump"] is None for p in call(ns["list_performance"]) if not p["firearm_id"]))
+inv147 = [e for e in call(ns["list_lands"], None, lr) if e["bullet_weight"] == 147][0]
+check("the inventory flag checks weight (only the 140 gr is stocked)", not inv147["in_inventory"], inv147)
+byw = {e["bullet_weight"]: e for e in call(ns["list_lands"], None, lr) if e["bullet_type"].lower() == "eld-m"}
+check("each entry counts the loads that use its bullet (J1 and J2 are 140 gr)", byw[140]["loads"] == 2 and byw[147]["loads"] == 0, byw)
+
+# A different maker is a different bullet, even with the same bullet name
+call(ns["save_lands"], {"bullet_manufacturer": "Nosler", "bullet_type": "HPBT", "bullet_weight": 175, "touch_cbto": 2.4}, lr)
+call(ns["create_load"], {"lot_number": "J3", "bullet_manufacturer": "Sierra", "bullet_type": "HPBT", "bullet_weight": 175, "base_to_ogive": 2.3})
+call(ns["create_performance"], {"lot_number": "J3", "firearm_id": lr})
+# A load with no weight could be the 140 or the 147: no guess
+call(ns["create_load"], {"lot_number": "J4", "bullet_manufacturer": "Hornady", "bullet_type": "ELD-M", "base_to_ogive": 2.2})
+call(ns["create_performance"], {"lot_number": "J4", "firearm_id": lr})
+# A blank maker on the load still matches by bullet name
+call(ns["create_load"], {"lot_number": "J5", "bullet_type": "Hornady ELD-M", "bullet_weight": 147, "base_to_ogive": 2.29})
+call(ns["create_performance"], {"lot_number": "J5", "firearm_id": lr})
+pl = {p["lot_number"]: p for p in call(ns["list_performance"]) if p["firearm_id"] == lr}
+check("Sierra HPBT doesn't take Nosler HPBT's lands", pl["J3"]["jump"] is None and not pl["J3"]["jump_ambiguous"], pl["J3"])
+check("a load that could be either weight shows no jump and is flagged", pl["J4"]["jump"] is None and pl["J4"]["jump_ambiguous"], pl["J4"])
+check("maker typed into the bullet name still matches", pl["J5"]["jump"] is not None and abs(pl["J5"]["jump"] - 0.01) < 1e-9, pl["J5"])
+check("spelling must match exactly", not ns["_same_bullet"]({"bullet_type": "ELD-M"}, {"bullet_type": "ELDM"}))
+
 call(ns["delete_lands"], None, ll[0]["id"])
-check("deleting a lands entry", len(call(ns["list_lands"], None, lr)) == 2)
+check("deleting a lands entry", len(call(ns["list_lands"], None, lr)) == 3)
 
 # ── re-scoring on another target face ─────────────────────────
 import json, math, re as _re

@@ -833,18 +833,31 @@ def delete_round_log(lid):
 # kept as text (maker, type, weight) like a load's, so it still reads right if the inventory item goes.
 # Jump = touch CBTO - the load's base to ogive (negative is a jam).
 def _same_bullet(a, b):
-    """Same bullet: they share a name (see _bullet_names), and their weights agree where both are given."""
+    """Same bullet: they share a name (see _bullet_names), and their makers and weights agree where both are given.
+    Spelling must match exactly (case aside): a near miss is a different bullet."""
     if not {n.lower() for n in _bullet_names(a)} & {n.lower() for n in _bullet_names(b)}:
+        return False
+    ma, mb = (str(x.get("bullet_manufacturer") or "").strip().lower() for x in (a, b))
+    if ma and mb and ma != mb:
         return False
     wa, wb = _to_float(a.get("bullet_weight")), _to_float(b.get("bullet_weight"))
     return not (wa and wb and abs(wa - wb) > 0.05)
 
+def _inv_bullet(row):
+    """An inventory bullet in the shape _same_bullet compares."""
+    return {"bullet_manufacturer": row["brand"], "bullet_type": row["name"], "bullet_weight": row["weight_grains"]}
+
 def _lands_list(conn, fid):
+    """The rifle's entries, each flagged if no inventory bullet matches it and counted against the loads that use it
+    (none usually means the bullet is spelled differently in the loads)."""
+    inv = [_inv_bullet(r) for r in conn.execute("SELECT brand, name, weight_grains FROM inventory WHERE category='Bullets'")]
+    loads = [dict(r) for r in conn.execute("SELECT bullet_manufacturer, bullet_type, bullet_weight FROM loads WHERE bullet_type IS NOT NULL")]
     out = []
     for r in conn.execute("SELECT * FROM lands WHERE firearm_id=? ORDER BY bullet_manufacturer, bullet_type, bullet_weight",
                           (fid,)).fetchall():
         d = dict(r)
-        d["in_inventory"] = _inv_find(conn, "Bullets", _bullet_names(d)) is not None
+        d["in_inventory"] = any(_same_bullet(d, b) for b in inv)
+        d["loads"] = sum(1 for l in loads if _same_bullet(d, l))
         out.append(d)
     return out
 
@@ -899,17 +912,20 @@ def delete_lands(lid):
     return jsonify(out)
 
 def _jump(conn, fid, lot, cache):
-    """Jump for a session: its rifle's touch CBTO for its load's bullet, minus the load's base to ogive."""
-    if not fid or not lot: return None
+    """Jump for a session: its rifle's touch CBTO for its load's bullet, minus the load's base to ogive.
+    Returns (jump, ambiguous): when entries with different CBTOs could all be the load's bullet (say the load has no
+    weight and the rifle lists 140 and 147 gr), it doesn't guess: (None, True)."""
+    if not fid or not lot: return None, False
     if lot not in cache["loads"]:
         r = conn.execute("SELECT * FROM loads WHERE lot_number=?", (lot,)).fetchone()
         cache["loads"][lot] = dict(r) if r else None
     if fid not in cache["lands"]:
         cache["lands"][fid] = [dict(r) for r in conn.execute("SELECT * FROM lands WHERE firearm_id=?", (fid,)).fetchall()]
     load = cache["loads"][lot]
-    if not load or not load.get("base_to_ogive"): return None
-    entry = next((e for e in cache["lands"][fid] if e["touch_cbto"] and _same_bullet(e, load)), None)
-    return round(entry["touch_cbto"] - load["base_to_ogive"], 4) if entry else None
+    if not load or not load.get("base_to_ogive"): return None, False
+    touches = {e["touch_cbto"] for e in cache["lands"][fid] if e["touch_cbto"] and _same_bullet(e, load)}
+    if len(touches) != 1: return None, len(touches) > 1
+    return round(touches.pop() - load["base_to_ogive"], 4), False
 
 # ── Performance ───────────────────────────────────────────────
 # A timed stage can be shot as several strings (rapid fire: two strings with a magazine change between). In fast fire,
@@ -951,7 +967,7 @@ def _perf_dicts(conn, rows):
     for r in rows:
         d = dict(r)
         d["string_times"] = _string_times(conn, d["id"]) if d.get("stage_time_limit") else None
-        d["jump"] = _jump(conn, d.get("firearm_id"), d.get("lot_number"), cache)
+        d["jump"], d["jump_ambiguous"] = _jump(conn, d.get("firearm_id"), d.get("lot_number"), cache)
         out.append(d)
     return out
 
