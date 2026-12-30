@@ -728,6 +728,12 @@ def update_firearm(fid):
 @app.route("/api/firearms/<int:fid>", methods=["DELETE"])
 def delete_firearm(fid):
     conn = get_db()
+    # Sessions keep their rifle (the link has no ON DELETE), so say why instead of failing on the constraint
+    n = conn.execute("SELECT COUNT(*) FROM performance WHERE firearm_id=?", (fid,)).fetchone()[0]
+    if n:
+        conn.close()
+        return jsonify({"error": f"{n} performance session{'s' if n != 1 else ''} use{'' if n != 1 else 's'} this firearm. "
+                                 "Move them to another firearm or delete them first."}), 409
     conn.execute("DELETE FROM firearms WHERE id=?", (fid,))
     conn.commit()
     conn.close()

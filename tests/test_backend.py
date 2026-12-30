@@ -308,6 +308,10 @@ check("deleting a log entry takes it off the total", ns["firearm_rounds"](gid)["
 fl = {f["id"]: f for f in call(ns["list_firearms"])}
 check("the firearms list carries each rifle's total", fl[gid]["rounds_total"] == 578 and fl[other]["rounds_total"] == 99, (fl[gid]["rounds_total"], fl[other]["rounds_total"]))
 
+r = ns["delete_firearm"](gid)
+check("a firearm with sessions can't be deleted, and says why", r[1] == 409 and "session" in r[0]["error"], r)
+check("the refused delete keeps the firearm", con.execute("SELECT 1 FROM firearms WHERE id=?", (gid,)).fetchone())
+
 request.method = "PUT"
 up = call(ns["update_firearm"], {"name": "Rounds test AR", "start_rounds": 0, "life_rounds": 2500}, gid)
 check("start rounds and life can be changed", up["life_rounds"] == 2500 and ns["firearm_rounds"](gid)["total"] == 78, ns["firearm_rounds"](gid))

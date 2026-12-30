@@ -208,6 +208,15 @@ function runTests(scripts) {
   const plan = f.pfPlanFromOffset(3);                                   // 26 chronograph shots, 22 ShotMarker shots
   check('start/end plan: shifted pairing and outside shots', plan.map[3] === 0 && plan.map[24] === 21 && plan.map[25] == null && [...plan.outside].join() === '0,1,2,25', [plan.map[3], plan.map[24], [...plan.outside]]);
 
+  // The same pairing on strings passed in, with no import form open (View file uses it this way)
+  f.set(null, null);
+  tm = f.pfChronoTimeMatch(sm(all22).shots, garmin(26).shots);
+  check('timing on strings passed in: same result as the import form', tm && tm.matched === 22 && tm.outside === 4 && tm.strong, tm && [tm.matched, tm.outside]);
+  const vel2 = f.pfChronoBestOffset(sm(all22).shots, garmin(26).shots);
+  check('velocity pattern on strings passed in finds offset 0', vel2 && vel2.offset === 0, vel2);
+  const rec2 = f.pfChronoRecommend(vel2, null, 26, 22);
+  check('velocity recommendation plans with the counts passed in', rec2 && rec2.source === 'velocity' && JSON.stringify(rec2.plan.map) === JSON.stringify(f.pfPlanFromOffset(0, 26, 22).map), rec2 && rec2.source);
+
   // 5. Matches: totals, session suggestions, automatic linking, personal bests
   const mt = load(['parseXCount', 'matchTotals', 'dayNum', 'sameDist', 'sessionSuggestions', 'autoAssignSessions', 'stageKey', 'stageRank', 'fmtScore', 'computeRecords', 'lifeStatus', 'fmtN',
                    'sessionMatchScore', 'sessionScoreText', 'shotScoreLabel']);

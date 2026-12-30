@@ -453,6 +453,7 @@ td.c-act{text-align:right;white-space:nowrap;padding:6px 8px}
       <select class="fi" id="p-gun" onchange="perfSearch()"><option value="">Any</option></select>
     </div>
     <button class="btn btn-text btn-sm" onclick="clearPerfFilter()"><span class="mi material-icons-round">filter_alt_off</span>Clear</button>
+    <button class="btn btn-tonal btn-sm" style="margin-left:auto" onclick="openViewFile()" title="Look at a ShotMarker or Garmin file without saving it"><span class="mi material-icons-round">visibility</span>View file</button>
   </div>
   <div id="perf-sel-bar" style="display:none;background:var(--pc);border-bottom:1px solid var(--ol);padding:8px 16px;display:none;align-items:center;gap:10px;font-size:13px;color:var(--p)">
     <span class="mi material-icons-round" style="font-size:18px">check_circle</span>
@@ -1122,6 +1123,49 @@ td.c-act{text-align:right;white-space:nowrap;padding:6px 8px}
     <button class="btn btn-filled" id="pf-save-btn" onclick="savePerformance()">
       <span class="mi material-icons-round">save</span><span id="pf-save-text">Save Session</span>
     </button>
+  </div>
+</div>
+</div>
+
+<!-- View a file without saving: a friend's string, or a look before importing -->
+<div class="overlay modal-sm" id="vf-overlay" onclick="overlayClick(event,'vf-overlay')">
+<div class="modal">
+  <div class="mhdr">
+    <div class="mhdr-icon"><span class="mi material-icons-round">visibility</span></div>
+    <div class="mtitle">View file</div>
+    <button class="icon-btn" onclick="closeModal('vf-overlay')"><span class="mi material-icons-round">close</span></button>
+  </div>
+  <div class="mbody single-col" style="padding:0;display:block">
+    <div style="padding:10px 16px;font-size:12px;color:var(--osv)">Opens the shot viewer on a file. Nothing is saved: no session, load or rifle is needed.</div>
+  <div style="padding:10px 16px;border-bottom:1px solid var(--olv);background:var(--sfv);display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+    <span class="mi material-icons-round" style="color:var(--p);font-size:20px">my_location</span>
+    <div style="flex:1;min-width:0">
+      <div style="font-size:13px;font-weight:500">ShotMarker export</div>
+      <div style="font-size:11px;color:var(--osv)" id="vf-sm-status">Optional: a .tar export</div>
+    </div>
+    <label class="btn btn-tonal btn-sm" style="cursor:pointer;margin:0">
+      <span class="mi material-icons-round">upload_file</span>Choose archive…
+      <input type="file" accept=".tar" id="vf-sm-file" style="display:none" onchange="vfLoadShotMarker(event)">
+    </label>
+    <button class="btn btn-text btn-sm" onclick="vfClear('sm')"><span class="mi material-icons-round">close</span>Clear</button>
+  </div>
+  <div style="padding:10px 16px;border-bottom:1px solid var(--olv);background:var(--sfv);display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+    <span class="mi material-icons-round" style="color:var(--p);font-size:20px">speed</span>
+    <div style="flex:1;min-width:0">
+      <div style="font-size:13px;font-weight:500">Garmin chronograph</div>
+      <div style="font-size:11px;color:var(--osv)" id="vf-ch-status">Optional: a Garmin CSV</div>
+    </div>
+    <label class="btn btn-tonal btn-sm" style="cursor:pointer;margin:0">
+      <span class="mi material-icons-round">upload_file</span>Choose CSV…
+      <input type="file" accept=".csv,text/csv" id="vf-ch-file" style="display:none" onchange="vfLoadChrono(event)">
+    </label>
+    <button class="btn btn-text btn-sm" onclick="vfClear('ch')"><span class="mi material-icons-round">close</span>Clear</button>
+  </div>
+    <div id="vf-strings" style="display:none;padding:10px 16px;flex-direction:column;gap:6px"></div>
+  </div>
+  <div class="mfooter">
+    <button class="btn btn-tonal" onclick="closeModal('vf-overlay')">Close</button>
+    <button class="btn btn-filled" id="vf-open" disabled onclick="vfOpen()"><span class="mi material-icons-round">visibility</span>View</button>
   </div>
 </div>
 </div>
@@ -2024,7 +2068,7 @@ async function saveFirearm(){
 async function deleteFirearm(id){
   if(!confirm('Delete this firearm?')) return;
   try{await api('DELETE',`/api/firearms/${id}`);snack('Deleted','ok');await fetchFirearms();}
-  catch(e){snack('Error','err')}
+  catch(e){snack(apiErr(e),'err')}
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -2478,8 +2522,7 @@ function pfChronoPair(){
 }
 
 // Plan for a contiguous alignment: the shorter string sits inside the longer one at `off`.
-function pfPlanFromOffset(off){
-  const nc=pfChrono.shots.length, ns=pfSmSelected.shots.length;
+function pfPlanFromOffset(off,nc=pfChrono.shots.length,ns=pfSmSelected.shots.length){
   const map=Array(nc).fill(null), outside=new Set();
   for(let i=0;i<nc;i++){
     const k=nc<=ns?i+off:i-off;
@@ -2493,9 +2536,8 @@ function pfPlanFromOffset(off){
 // offset that lines up the most shots, then pair shots that agree within a few seconds. Unlike a
 // start/end shift this also copes with shots one device missed in the middle.
 function hmsToSec(t){ const m=/^(\d+):(\d+):(\d+)/.exec(t||''); return m?(+m[1])*3600+(+m[2])*60+(+m[3]):null; }
-function pfChronoTimeMatch(){
+function pfChronoTimeMatch(sm=pfSmSelected.shots,c=pfChrono.shots){
   const TOL=2, DAY=86400;
-  const sm=pfSmSelected.shots, c=pfChrono.shots;
   let prev=null, wrap=0;
   const tg=c.map(s=>{
     let v=hmsToSec(s.time); if(v==null) return null;
@@ -2549,9 +2591,9 @@ function pfChronoTimeMatch(){
 
 // Pick the suggestion: timing if it is convincing, otherwise velocity if that is, otherwise
 // whichever exists (flagged weak).
-function pfChronoRecommend(vel,tm){
+function pfChronoRecommend(vel,tm,nc,ns){
   if(tm&&(tm.strong||!vel||vel.weak)) return {source:'timing',plan:tm.plan,weak:!tm.strong};
-  if(vel) return {source:'velocity',plan:pfPlanFromOffset(vel.offset),weak:vel.weak};
+  if(vel) return {source:'velocity',plan:pfPlanFromOffset(vel.offset,nc,ns),weak:vel.weak};
   return null;
 }
 
@@ -2565,8 +2607,8 @@ function pearson(xs,ys){
 
 // Try every way the shorter string can sit inside the longer one and pick the shift where
 // the muzzle and target velocity patterns line up best (needs at least 3 shots with both).
-function pfChronoBestOffset(){
-  const c=pfChrono.shots.map(s=>s.speed_fps), sm=pfSmSelected.shots.map(s=>s.v_fps);
+function pfChronoBestOffset(smShots=pfSmSelected.shots,cShots=pfChrono.shots){
+  const c=cShots.map(s=>s.speed_fps), sm=smShots.map(s=>s.v_fps);
   const nc=c.length, ns=sm.length, len=Math.min(nc,ns), results=[];
   for(let o=0;o<=Math.abs(nc-ns);o++){
     const xs=[], ys=[];
@@ -2599,7 +2641,7 @@ function askChronoAlign(nc,ns,ev){
     lines.push(`<strong>Timing:</strong> ${tm.matched} of ${ns} ShotMarker shots matched${extra?'; '+extra:''}${tm.strong?'':weak}.`);
   }
   if(vel) lines.push(`<strong>Velocity pattern:</strong> shifted by ${vel.offset} shot${vel.offset===1?'':'s'} (correlation ${vel.r.toFixed(2)})${vel.weak?weak:''}.`);
-  if(tm&&tm.strong&&vel&&!vel.weak&&JSON.stringify(tm.plan.map)!==JSON.stringify(pfPlanFromOffset(vel.offset).map))
+  if(tm&&tm.strong&&vel&&!vel.weak&&JSON.stringify(tm.plan.map)!==JSON.stringify(pfPlanFromOffset(vel.offset,nc,ns).map))
     lines.push(`<span style="color:var(--warn)">The two methods disagree — Best match uses timing.</span>`);
   const hint=rec
     ?`<div style="font-size:13px;margin:8px 0;padding:8px 10px;border-radius:var(--rsm);background:var(--sfv);display:flex;flex-direction:column;gap:4px">${lines.join('')?lines.map(l=>`<div>${l}</div>`).join(''):''}</div>`
@@ -2629,33 +2671,36 @@ function pfTimingDisagrees(tm){
 
 async function pfChronoCheck(){
   if(!pfChrono) return true;
-  const nc=pfChrono.shots.length, ns=pfSmSelected?pfSmSelected.shots.length:0;
-  pfChronoAlign=null; pfChronoPlan=null;
-  if(ns){
-    if(nc!==ns){
-      const vel=pfChronoBestOffset(), tm=pfChronoTimeMatch();
-      const rec=pfChronoRecommend(vel,tm);
-      const choice=await askChronoAlign(nc,ns,{vel,tm,rec});
-      if(!choice) return false;
-      pfChronoAlign=choice;
-      pfChronoPlan=choice==='best'?rec.plan:pfPlanFromOffset(choice==='end'?Math.abs(nc-ns):0);
-      if(choice==='best') pfChronoAlign='best match by '+rec.source;
-    }else{
-      pfChronoPlan=pfPlanFromOffset(0);
-      // Same count usually means shot i pairs with shot i, but confirm with timing when it is convincing
-      const tm=pfChronoTimeMatch();
-      if(pfTimingDisagrees(tm)){
-        const n=tm.plan.map.filter((j,i)=>j!==i).length;
-        if(confirm(`Both files have ${nc} shots, but their timing pairs ${n} of them differently than shot order does.\n\nOK = pair by timing (recommended)\nCancel = pair by shot order`)){
-          pfChronoPlan=tm.plan; pfChronoAlign='best match by timing';
-        }
-      }
-    }
-  }
+  const how=await chronoPlan(pfSmSelected?pfSmSelected.shots:[], pfChrono.shots);
+  if(how===false) return false;
+  pfChronoPlan=how&&how.plan; pfChronoAlign=how&&how.align;
   pfChronoPair();
   pfChronoSel=new Set(pfChrono.shots.map((s,i)=>i).filter(i=>!pfChrono.shots[i].unpaired));
   pfChronoBuildList(); pfChronoRefresh();
   return true;
+}
+
+// How a chronograph string pairs with a ShotMarker string, asking when the counts or timing disagree.
+// Returns {plan, align}, null when there is no ShotMarker string to pair with, or false if the user cancelled.
+async function chronoPlan(sm,c){
+  const nc=c.length, ns=sm.length;
+  if(!ns) return null;
+  if(nc!==ns){
+    const vel=pfChronoBestOffset(sm,c), tm=pfChronoTimeMatch(sm,c);
+    const rec=pfChronoRecommend(vel,tm,nc,ns);
+    const choice=await askChronoAlign(nc,ns,{vel,tm,rec});
+    if(!choice) return false;
+    if(choice==='best') return {plan:rec.plan, align:'best match by '+rec.source};
+    return {plan:pfPlanFromOffset(choice==='end'?Math.abs(nc-ns):0,nc,ns), align:choice};
+  }
+  // Same count usually means shot i pairs with shot i, but confirm with timing when it is convincing
+  const tm=pfChronoTimeMatch(sm,c);
+  if(pfTimingDisagrees(tm)){
+    const n=tm.plan.map.filter((j,i)=>j!==i).length;
+    if(confirm(`Both files have ${nc} shots, but their timing pairs ${n} of them differently than shot order does.\n\nOK = pair by timing (recommended)\nCancel = pair by shot order`))
+      return {plan:tm.plan, align:'best match by timing'};
+  }
+  return {plan:pfPlanFromOffset(0,nc,ns), align:null};
 }
 
 async function pfImportChrono(event){
@@ -4118,7 +4163,9 @@ Promise.all([fetchLoads(),fetchFirearms(),fetchAC(),fetchAppSettings(),fetchCour
   </div>
   <div class="mfooter" style="flex-wrap:wrap;gap:6px">
     <div id="smv-info" style="font-size:12px;color:var(--osv);flex:1;min-width:80px"></div>
-    <button class="btn btn-tonal" onclick="smvUploadNew()"><span class="mi material-icons-round">upload</span>Replace</button>
+    <button class="btn btn-tonal" onclick="smvExportImage()" title="Save the target and its numbers as a picture"><span class="mi material-icons-round">image</span>Image</button>
+    <button class="btn btn-tonal" onclick="smvExportReport()" title="A printable page: save it as a PDF from the print dialog"><span class="mi material-icons-round">print</span>Report</button>
+    <button class="btn btn-tonal" id="smv-replace" onclick="smvUploadNew()"><span class="mi material-icons-round">upload</span>Replace</button>
     <button class="btn btn-tonal" onclick="closeModal('sm-view-overlay')">Close</button>
   </div>
 </div>
@@ -4533,38 +4580,197 @@ async function smSaveShots(){
 
 // ── Viewer (saved shots) ──────────────────────────────────────
 async function openShotViewer(perfId){
-  smvPerfId=perfId;
   const perf=allPerf.find(p=>p.id===perfId);
-  document.getElementById('sm-view-title').textContent=
-    perf?(perf.lot_number||'Session')+' · '+(perf.distance||'')+' '+(perf.distance_unit||''):'Shot Group';
   setLoading(true);
   try{
     const shots=await api('GET',`/api/performance/${perfId}/shots`);
-    smvChrono=await api('GET',`/api/performance/${perfId}/chrono`).catch(()=>[]);
-    if(!shots.length){
-      if(!smvChrono.length){ smvOpenUpload(perfId); setLoading(false); return; }
-      smvOpenChronoOnly(perf);                 // Garmin data but no ShotMarker string: speed scatter instead of a target
-      setLoading(false); return;
-    }
-    smvSetMode('sm');
-    smvPinned=-1; smvHoverIdx=-1; smvNear=[]; smvRenderCard();
-    smvShots=shots;
-    smvSession={face_id:shots[0].face_id||'NRA_MR1',distance:shots[0].distance||600,dist_unit:shots[0].dist_unit||'y',bullet_d_mm:shots[0].bullet_d_mm||7.82};
-    smvSelected=new Set(shots.map((_,i)=>i).filter(i=>!shots[i].sighter));
-    openModal('sm-view-overlay');
-    smvResetView();
-    requestAnimationFrame(()=>smvInitCanvas());
-    const both=smvChrono.length>0;
-    document.getElementById('smv-view-toggle').style.display=both?'flex':'none';
-    document.querySelectorAll('#smv-view-toggle button').forEach(b=>b.classList.toggle('on',b.dataset.kind==='target'));
-    const rec=shots.filter(s=>!s.sighter);
-    document.getElementById('smv-info').textContent=`${rec.length} record · ${shots[0].face_id||''} · ${shots[0].distance||''}${shots[0].dist_unit||''}`;
-    smvBuildShotList();
-    smvUpdateStats();
-
-    await smvShowLoadBar(perf);
+    const chrono=await api('GET',`/api/performance/${perfId}/chrono`).catch(()=>[]);
+    if(!shots.length&&!chrono.length){ smvOpenUpload(perfId); setLoading(false); return; }
+    await smvShow(perf?(perf.lot_number||'Session')+' · '+(perf.distance||'')+' '+(perf.distance_unit||''):'Shot Group',
+      perfId, perf, shots, chrono);
   }catch(e){snack('Error loading shots','err')}
   setLoading(false);
+}
+
+// Show shots in the viewer. perfId is null for a file being viewed without saving (see vfOpen); its shots carry no
+// face or distance of their own, so `session` supplies them.
+async function smvShow(title, perfId, perf, shots, chrono, session){
+  smvPerfId=perfId; smvChrono=chrono;
+  document.getElementById('sm-view-title').textContent=title;
+  document.getElementById('smv-replace').style.display=perfId==null?'none':'';
+  if(!shots.length){ await smvOpenChronoOnly(perf); return; }   // Garmin data but no ShotMarker string: speed scatter instead of a target
+  smvSetMode('sm');
+  smvPinned=-1; smvHoverIdx=-1; smvNear=[]; smvRenderCard();
+  smvShots=shots;
+  const f=session||shots[0];
+  smvSession={face_id:f.face_id||'NRA_MR1',distance:f.distance||600,dist_unit:f.dist_unit||'y',bullet_d_mm:f.bullet_d_mm||7.82};
+  smvSelected=new Set(shots.map((_,i)=>i).filter(i=>!shots[i].sighter));
+  openModal('sm-view-overlay');
+  smvResetView();
+  requestAnimationFrame(()=>smvInitCanvas());
+  const both=smvChrono.length>0;
+  document.getElementById('smv-view-toggle').style.display=both?'flex':'none';
+  document.querySelectorAll('#smv-view-toggle button').forEach(b=>b.classList.toggle('on',b.dataset.kind==='target'));
+  const rec=shots.filter(s=>!s.sighter);
+  document.getElementById('smv-info').textContent=`${rec.length} record · ${smvSession.face_id} · ${smvSession.distance}${smvSession.dist_unit}`+(perfId==null?' · not saved':'');
+  smvBuildShotList();
+  smvUpdateStats();
+
+  await smvShowLoadBar(perf);
+}
+
+// ── Export: a picture of the viewer, or a printable report ──────
+// Both take the target (or speed plot) exactly as it is on screen, so zoom in first for a close-up, and the
+// numbers from the stats bar, which already follow the ticked shots.
+function smvExportParts(){
+  const title=document.getElementById('sm-view-title').textContent;
+  const stats=document.getElementById('smv-stats-bar').innerText.split('\n').map(l=>l.trim()).filter(Boolean);
+  const load=document.getElementById('smv-load-bar');
+  const loadText=load.style.display==='none'?'':load.innerText.replace(/fiber_manual_record/g,'').replace(/\s*\n\s*/g,' · ').trim();
+  const p=allPerf.find(x=>x.id===smvPerfId);
+  const first=smvShots.find(x=>x.ts);
+  const date=p&&p.date?p.date:first?new Date(first.ts).toLocaleDateString():'';
+  const rifle=p&&p.firearm_name||'';
+  return {title, stats, loadText, sub:[date, rifle].filter(Boolean).join(' · '), img:document.getElementById('smv-canvas')};
+}
+function smvFileName(ext){
+  return (document.getElementById('sm-view-title').textContent||'session').replace(/[^\w.-]+/g,'_').replace(/^_+|_+$/g,'')+'.'+ext;
+}
+
+function smvExportImage(){
+  const x=smvExportParts(), src=x.img;
+  if(!src.width) return snack('Nothing to export yet','err');
+  const W=src.width, pad=Math.round(W*0.03), fs=Math.max(14,Math.round(W/45));
+  const lines=[x.loadText, ...x.stats].filter(Boolean);
+  const head=pad+fs*1.4+(x.sub?fs*1.1:0)+pad/2, foot=pad+lines.length*fs*1.35+pad/2;
+  const C=document.createElement('canvas'); C.width=W; C.height=Math.round(head+src.height+foot);
+  const ctx=C.getContext('2d');
+  ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,C.width,C.height);
+  ctx.fillStyle='#1b1b1f'; ctx.textBaseline='top';
+  ctx.font=`600 ${Math.round(fs*1.2)}px system-ui,sans-serif`; ctx.fillText(x.title,pad,pad);
+  ctx.fillStyle='#5f5f66'; ctx.font=`${fs}px system-ui,sans-serif`;
+  if(x.sub) ctx.fillText(x.sub,pad,pad+fs*1.4);
+  ctx.drawImage(src,0,head);
+  ctx.fillStyle='#1b1b1f';
+  lines.forEach((l,i)=>ctx.fillText(l,pad,head+src.height+pad/2+i*fs*1.35,W-2*pad));
+  const a=document.createElement('a'); a.download=smvFileName('png'); a.href=C.toDataURL('image/png'); a.click();
+}
+
+function smvExportReport(){
+  const x=smvExportParts();
+  if(!x.img.width) return snack('Nothing to export yet','err');
+  const e=escHtml, img=x.img.toDataURL('image/png');
+  let head, rows;
+  if(smvMode==='chrono'){
+    head=['#','Speed','Time','Notes','Counted'];
+    rows=smvChrono.map((c,i)=>[c.idx, fmtVel(c.speed_fps), c.time||'', c.notes||'', smvChronoOn(i)?'✓':'']);
+  }else{
+    head=['Shot','Score','Across','Up','Velocity','Garmin','Time','Counted'];
+    rows=smvShots.map((s,i)=>{
+      const c=smvChrono.find(k=>k.sm_idx===s.idx);
+      return [shotShort(s,i), smvScoreText(s), s.x_mm!=null?smvLen(s.x_mm):'', s.y_mm!=null?smvLen(s.y_mm):'',
+        s.v_fps!=null?fmtVel(s.v_fps):'', c?fmtVel(c.speed_fps):'', s.ts?new Date(s.ts).toLocaleTimeString():'', smvSelected.has(i)?'✓':''];
+    });
+  }
+  const w=window.open('','_blank');
+  if(!w) return snack('Allow pop-ups for this site to open the report','err');
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${e(x.title)}</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  body{font-family:system-ui,sans-serif;color:#1b1b1f;background:#fff;margin:24px auto;max-width:800px;padding:0 16px}
+  h1{font-size:20px;margin:0 0 2px} .sub{color:#5f5f66;font-size:13px;margin-bottom:12px}
+  img{display:block;max-width:100%;max-height:60vh;margin:0 auto 12px;border:1px solid #ddd}
+  .stats div{font-size:13px;margin:2px 0} .load{font-size:12px;color:#5f5f66;margin:6px 0 14px}
+  table{border-collapse:collapse;width:100%;font-size:12px} th,td{border-bottom:1px solid #e3e3e8;padding:4px 6px;text-align:left}
+  th{background:#f4f4f7} .bar{margin-bottom:16px} button{font:inherit;padding:6px 14px;cursor:pointer}
+  @media print{.bar{display:none} body{margin:0} img{max-height:none;width:70%}}
+</style></head><body>
+<div class="bar"><button onclick="print()">Print / save as PDF</button></div>
+<h1>${e(x.title)}</h1><div class="sub">${e(x.sub)}</div>
+<img src="${img}" alt="Target">
+<div class="stats">${x.stats.map(l=>`<div>${e(l)}</div>`).join('')}</div>
+${x.loadText?`<div class="load">${e(x.loadText)}</div>`:''}
+<table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
+<tbody>${rows.map(r=>`<tr>${r.map(v=>`<td>${e(String(v))}</td>`).join('')}</tr>`).join('')}</tbody></table>
+</body></html>`);
+  w.document.close();
+}
+
+// ── View a file without saving ────────────────────────────────
+// A friend's string, or a look before importing: the same viewer as a saved session, fed straight from the
+// parse-only upload endpoints, so nothing reaches the database. The files stay loaded until cleared, so another
+// string from the same archive is one click away.
+let vfSessions=[], vfPick=-1, vfChrono=null;
+
+function openViewFile(){ vfRender(); openModal('vf-overlay'); }
+
+async function vfUpload(path,file){
+  const form=new FormData(); form.append('file',file);
+  const r=await fetch(path,{method:'POST',body:form});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(d.error||'Could not read this file');
+  return d;
+}
+
+async function vfLoadShotMarker(event){
+  const file=event.target.files[0]; event.target.value=''; if(!file) return;
+  document.getElementById('vf-sm-status').textContent='Decoding…';
+  try{
+    vfSessions=(await vfUpload('/api/shotmarker/upload',file)).filter(s=>s.shots.length);
+    if(!vfSessions.length) throw new Error('No shots found in this export');
+    vfSessions.fileName=file.name; vfPick=vfSessions.length===1?0:-1;
+  }catch(e){ vfSessions=[]; vfPick=-1; snack(e.message,'err'); }
+  vfRender();
+}
+
+async function vfLoadChrono(event){
+  const file=event.target.files[0]; event.target.value=''; if(!file) return;
+  document.getElementById('vf-ch-status').textContent='Reading…';
+  try{ vfChrono=await vfUpload('/api/chrono/upload',file); vfChrono.fileName=file.name; }
+  catch(e){ vfChrono=null; snack(e.message,'err'); }
+  vfRender();
+}
+
+function vfClear(which){
+  if(which==='sm'){ vfSessions=[]; vfPick=-1; } else vfChrono=null;
+  vfRender();
+}
+
+function vfRender(){
+  const n=vfSessions.length;
+  document.getElementById('vf-sm-status').textContent=n
+    ?`${vfSessions.fileName} · ${n} string${n===1?'':'s'}${n>1?' — pick one below':''}`:'Optional: a .tar export';
+  document.getElementById('vf-ch-status').textContent=vfChrono
+    ?`${vfChrono.fileName} · ${vfChrono.shots.length} shots${vfChrono.date?' · '+vfChrono.date:''}`:'Optional: a Garmin CSV';
+  const list=document.getElementById('vf-strings');
+  list.style.display=n>1?'flex':'none';
+  list.innerHTML=n>1?vfSessions.map((s,i)=>{
+    const rec=s.shots.filter(sh=>!sh.sighter).length, first=s.shots.find(sh=>sh.ts);
+    const when=first?new Date(first.ts).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+    return `<label style="display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid ${i===vfPick?'var(--p)':'var(--olv)'};border-radius:var(--rsm);cursor:pointer;font-size:13px;flex-wrap:wrap">
+      <input type="radio" name="vf-pick" ${i===vfPick?'checked':''} onchange="vfPick=${i};vfRender()">
+      <strong>${escHtml(s.name||'String '+(i+1))}</strong>
+      <span style="color:var(--osv);font-size:12px">${s.distance}${s.dist_unit==='y'?'yd':'m'} · ${rec} shots</span>
+      ${s.group_text?`<span style="color:var(--p);font-size:12px;font-weight:500">${escHtml(s.group_text)}</span>`:''}
+      <span style="color:var(--osv);font-size:11px;margin-left:auto">${escHtml(when)}</span>
+    </label>`;
+  }).join(''):'';
+  document.getElementById('vf-open').disabled=!(vfPick>=0||(!n&&vfChrono));
+}
+
+async function vfOpen(){
+  const sess=vfPick>=0?vfSessions[vfPick]:null;
+  const shots=sess?sess.shots.map(s=>({...s})):[];
+  let chrono=vfChrono?vfChrono.shots.map(s=>({...s,sm_idx:null})):[];
+  if(sess&&chrono.length){
+    const how=await chronoPlan(shots,chrono);
+    if(how===false) return;                  // cancelled: stay on the file picker
+    // Pair as an import would, and leave out chronograph shots that fall outside the string
+    chrono=chrono.filter((c,i)=>{ const j=how.plan.map[i]; if(j!=null) c.sm_idx=shots[j].idx; return !how.plan.outside.has(i); });
+  }
+  closeModal('vf-overlay');
+  const title=sess?`${sess.name||'String'} · ${sess.distance} ${sess.dist_unit==='y'?'yd':'m'}`:(vfChrono.title||vfChrono.fileName);
+  await smvShow(title, null, null, shots, chrono, sess);
 }
 
 // Load data strip under the viewer
@@ -4648,7 +4854,7 @@ async function smvOpenChronoOnly(perf){
   smvShots=[]; smvSession=null; smvPinned=-1; smvHoverIdx=-1; smvNear=[]; smvRenderCard();
   smvCSel=new Set(smvChrono.map((_,i)=>i));
   smvSetMode('chrono');
-  document.getElementById('smv-info').textContent=`${smvChrono.length} Garmin shots · no ShotMarker string yet (use Replace to add one)`;
+  document.getElementById('smv-info').textContent=`${smvChrono.length} Garmin shots · `+(smvPerfId==null?'not saved':'no ShotMarker string yet (use Replace to add one)');
   openModal('sm-view-overlay');
   const C=document.getElementById('smv-canvas');
   if(C._icTeardown) C._icTeardown();
