@@ -39,7 +39,9 @@ reloading-app/
 ├── requirements.txt               # flask, gunicorn, reportlab
 ├── LICENSE                        # GNU GPL v3
 ├── DEPLOYING.md                   # How this repo's releases reach the server
-├── docs/USER_MANUAL.md            # How to use the app, task by task
+├── docs/USER_MANUAL.md            # How to use the app, task by task (also the in-app Help page)
+├── docs/images/                   # Its screenshots, from tools/screenshots.js (made-up demo data)
+├── tools/screenshots.js           # Retakes those screenshots (needs Playwright)
 ├── Dockerfile                     # python:3.12-slim image; APP_VERSION build arg
 ├── docker-compose.yml             # Full stack: app + Cloudflare Tunnel (built from source)
 ├── docker-compose.portainer.yml   # App only, pulls a pinned image from GHCR (used by Portainer)

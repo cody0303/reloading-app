@@ -2,6 +2,8 @@
 
 How to use the app, task by task. For installing and running it, see the [README](../README.md); for releases, see [DEPLOYING.md](../DEPLOYING.md).
 
+The screenshots are from an iPhone, with made-up demo data. To retake them, see `tools/screenshots.js`.
+
 ## Contents
 
 1. [Getting around](#1-getting-around)
@@ -21,6 +23,10 @@ How to use the app, task by task. For installing and running it, see the [README
 ## 1. Getting around
 
 The tabs across the top are **Loads**, **Inventory**, **Firearms**, **Performance**, **Matches** and **Settings**. On a phone they shrink to icons, in that order.
+
+<img src="images/loads.png" alt="The Loads tab on a phone" width="300">
+
+- **Help:** the **?** button at the top right opens this manual inside the app. Its links jump to the sections; the arrow button at the top goes back to the contents.
 
 - **Tables** (Loads, Firearms, Performance) can be wider than a phone or tablet screen. Swipe the table sideways to reach the columns and buttons on the right.
 - **Columns:** the column button at the top right of a table chooses which columns show. Phones and wider screens each keep their own choice.
@@ -50,6 +56,8 @@ This order saves going back and forth:
 5. Optional: the **Average cost per unit**, for example `0.55` per bullet or `49` per lb.
 6. Save.
 
+<img src="images/inventory.png" alt="Inventory cards with average costs" width="300">
+
 > **Name it the way your loads will.** A load finds its components in inventory by name. A load bullet of `ELD-M` or `Hornady ELD-M` finds an item named `ELD-M`; `ELDM` does not. Capitals don't matter; spelling does.
 
 ### Add a purchase (and keep the average cost)
@@ -58,6 +66,8 @@ This order saves going back and forth:
 2. Enter the **amount** bought and, optionally, the **total price paid**.
 3. The dialog shows this purchase's cost per unit and the new average before you save.
 4. Tap **Add**.
+
+<img src="images/add-stock.png" alt="The Add stock dialog showing the new average" width="300">
 
 How the average works:
 
@@ -143,6 +153,8 @@ To add a measurement:
 1. Pick the bullet from **From inventory** (this fills in maker, bullet and weight), or type them.
 2. Enter the **CBTO at touch** and/or **COAL at touch**.
 3. Save. Saving the same bullet again replaces its measurement: there is one entry per bullet.
+
+<img src="images/lands.png" alt="A rifle's lands list" width="300">
 
 Each entry also says:
 
@@ -263,6 +275,8 @@ The row buttons open the shot viewer, the edit form, or delete the session. In t
 ## 7. The shot viewer
 
 Open it with the **target** button on a session's row.
+
+<img src="images/viewer.png" alt="The shot viewer with a 600 yard string" width="300">
 
 ### Moving around
 

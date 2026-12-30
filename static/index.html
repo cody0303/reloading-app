@@ -168,6 +168,15 @@ td.c-id{font-family:'Roboto Mono',monospace;font-size:11px;color:var(--ol)}
 td.c-num{font-family:'Roboto Mono',monospace}
 td.c-act{text-align:right;white-space:nowrap;padding:6px 8px}
 td.c-act .icon-btn{display:inline-flex;vertical-align:middle}
+.manual{font-size:14px;line-height:1.55;color:var(--os)}
+.manual h1{font-size:22px;margin:4px 0 12px} .manual h2{font-size:18px;margin:26px 0 8px;padding-top:12px;border-top:1px solid var(--olv)}
+.manual h3{font-size:15px;margin:18px 0 6px} .manual h4{font-size:14px;margin:14px 0 4px}
+.manual p,.manual ul,.manual ol,.manual blockquote{margin:0 0 10px} .manual ul,.manual ol{padding-left:22px} .manual li{margin:2px 0}
+.manual li>ul,.manual li>ol{margin:4px 0}
+.manual blockquote{border-left:3px solid var(--p);background:var(--sfv);padding:8px 12px;border-radius:var(--rsm)} .manual blockquote p{margin:0}
+.manual code{font-family:'Roboto Mono',monospace;font-size:12.5px;background:var(--sfv);padding:1px 4px;border-radius:4px}
+.manual hr{border:none;border-top:1px solid var(--olv);margin:16px 0} .manual hr+h2{border-top:none;padding-top:0} .manual a{color:var(--p)}
+.manual img{display:block;max-width:min(100%,320px);height:auto;margin:8px 0 14px;border:1px solid var(--olv);border-radius:12px}
 @media(min-width:701px){#loads-body td,#perf-body td,#firearms-body td{white-space:nowrap}}
 .no-data{display:none;flex-direction:column;align-items:center;justify-content:center;padding:60px 24px;gap:10px;color:var(--osv)}
 .no-data .mi{font-size:48px;opacity:.2;color:var(--p)}
@@ -374,6 +383,7 @@ td.c-act .icon-btn{display:inline-flex;vertical-align:middle}
     </button>
   </div>
   <div class="nav-end">
+    <button class="icon-btn" onclick="openHelp()" title="Help: the user manual"><span class="mi material-icons-round">help_outline</span></button>
     <button class="icon-btn" onclick="exportCSV()" title="Export CSV"><span class="mi material-icons-round">download</span></button>
     <label class="icon-btn" title="Import CSV" style="cursor:pointer">
       <span class="mi material-icons-round">upload</span>
@@ -1191,6 +1201,19 @@ td.c-act .icon-btn{display:inline-flex;vertical-align:middle}
       <span class="mi material-icons-round">save</span><span id="pf-save-text">Save Session</span>
     </button>
   </div>
+</div>
+</div>
+
+<!-- Help: the user manual, the same Markdown file GitHub shows -->
+<div class="overlay modal-lg" id="help-overlay" onclick="overlayClick(event,'help-overlay')">
+<div class="modal" style="max-width:760px;width:95vw">
+  <div class="mhdr">
+    <div class="mhdr-icon"><span class="mi material-icons-round">help_outline</span></div>
+    <div class="mtitle">User manual</div>
+    <button class="icon-btn" id="help-top" style="display:none" title="Back to the contents" onclick="helpScrollTo('contents')"><span class="mi material-icons-round">vertical_align_top</span></button>
+    <button class="icon-btn" onclick="closeModal('help-overlay')"><span class="mi material-icons-round">close</span></button>
+  </div>
+  <div class="mbody single-col manual" id="help-body" style="display:block;overflow-y:auto;-webkit-overflow-scrolling:touch" onscroll="document.getElementById('help-top').style.display=this.scrollTop>400?'':'none'"></div>
 </div>
 </div>
 
@@ -5055,6 +5078,90 @@ async function vfOpen(){
   closeModal('vf-overlay');
   const title=sess?`${sess.name||'String'} · ${sess.distance} ${sess.dist_unit==='y'?'yd':'m'}`:(vfChrono.title||vfChrono.fileName);
   await smvShow(title, null, null, shots, chrono, sess);
+}
+
+// ── Help: the user manual ─────────────────────────────────────
+// docs/USER_MANUAL.md is written for GitHub; this shows the same file in the app, so there is one copy.
+let helpLoaded=false;
+async function openHelp(){
+  openModal('help-overlay');
+  if(helpLoaded) return;
+  const body=document.getElementById('help-body');
+  body.innerHTML='<div class="toggle-sub">Loading…</div>';
+  try{
+    const r=await fetch('/api/manual');
+    if(!r.ok) throw new Error();
+    body.innerHTML=mdToHtml(await r.text());
+    helpLoaded=true;
+  }catch(e){ body.innerHTML='<div class="toggle-sub">Could not load the manual.</div>'; }
+}
+function helpScrollTo(id){
+  const el=document.getElementById('help-body').querySelector('#'+CSS.escape(id));
+  if(el) el.scrollIntoView({behavior:'smooth',block:'start'});
+}
+// Links inside the manual: #anchors scroll the dialog (the page's own #hash picks the tab), the rest open a new tab
+document.addEventListener('click',e=>{
+  const a=e.target.closest&&e.target.closest('#help-body a[href^="#"]'); if(!a) return;
+  e.preventDefault(); helpScrollTo(decodeURIComponent(a.getAttribute('href').slice(1)));
+});
+
+// Heading ids the way GitHub makes them, so the manual's #links work in both places
+function mdSlug(t){ return t.toLowerCase().replace(/<[^>]+>/g,'').replace(/[^\w\- ]/g,'').replace(/ /g,'-'); }
+
+// Markdown to HTML, for the parts of Markdown the manual uses: headings, paragraphs, nested - and 1. lists, > notes,
+// ---, **bold**, `code`, [links](...) and <img src alt width> lines. Text is escaped first, so the file can't add
+// any other HTML.
+function mdToHtml(md){
+  const REPO='https://github.com/cody0303/reloading-app/blob/main/';
+  const inline=t=>{
+    const codes=[];
+    t=escHtml(t).replace(/`([^`]+)`/g,(_,c)=>{ codes.push(c); return '\u0000'+(codes.length-1)+'\u0000'; });
+    t=t.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
+    t=t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,(_,txt,url)=>{
+      url=url.replace(/&amp;/g,'&');
+      if(url.startsWith('#')) return `<a href="${escHtml(url)}">${txt}</a>`;
+      if(/^\.\.\//.test(url)) url=REPO+url.slice(3);
+      else if(!/^https?:\/\//.test(url)) url=REPO+'docs/'+url;
+      return `<a href="${escHtml(url)}" target="_blank" rel="noopener">${txt}</a>`;
+    });
+    return t.replace(/\u0000(\d+)\u0000/g,(_,i)=>`<code>${codes[i]}</code>`);
+  };
+  const out=[], lists=[]; let para=[], quote=[];
+  const flushPara=()=>{ if(para.length){ out.push(`<p>${inline(para.join(' '))}</p>`); para=[]; } };
+  const flushQuote=()=>{ if(quote.length){ out.push(`<blockquote><p>${inline(quote.join(' '))}</p></blockquote>`); quote=[]; } };
+  const closeList=()=>{ const l=lists.pop(); out.push((l.li?'</li>':'')+`</${l.type}>`); };
+  const closeAll=()=>{ flushPara(); flushQuote(); while(lists.length) closeList(); };
+  for(const raw of md.replace(/\r/g,'').split('\n')){
+    const line=raw.replace(/\s+$/,'');
+    let m;
+    if(!line.trim()){ closeAll(); continue; }
+    if((m=/^(#{1,4})\s+(.*)$/.exec(line))){ closeAll(); const h=m[1].length, html=inline(m[2]); out.push(`<h${h} id="${mdSlug(html)}">${html}</h${h}>`); continue; }
+    if(/^-{3,}$/.test(line)){ closeAll(); out.push('<hr>'); continue; }
+    if((m=/^>\s?(.*)$/.exec(line))){ flushPara(); while(lists.length) closeList(); quote.push(m[1]); continue; }
+    if((m=/^\s*<img\s+([^>]*)>\s*$/.exec(line))){
+      closeAll();
+      const attr=k=>{ const a=new RegExp(k+'="([^"]*)"').exec(m[1]); return a?a[1]:''; };
+      const src=attr('src');
+      if(/^images\/[\w.\-]+$/.test(src)) out.push(`<img src="/docs/${escHtml(src)}" alt="${escHtml(attr('alt'))}" loading="lazy">`);
+      continue;
+    }
+    if((m=/^(\s*)([-*]|\d+\.)\s+(.*)$/.exec(line))){
+      flushPara(); flushQuote();
+      const indent=m[1].length, type=/\d/.test(m[2])?'ol':'ul';
+      while(lists.length&&lists[lists.length-1].indent>indent) closeList();
+      let top=lists[lists.length-1];
+      if(top&&top.indent===indent&&top.type!==type){ closeList(); top=lists[lists.length-1]; }
+      if(!top||top.indent<indent){ out.push(`<${type}>`); lists.push(top={type,indent,li:false}); }
+      if(top.li) out.push('</li>');
+      out.push('<li>'+inline(m[3])); top.li=true;
+      continue;
+    }
+    if(lists.length&&/^\s/.test(line)){ out.push(' '+inline(line.trim())); continue; }   // a list item carried on
+    flushQuote(); while(lists.length) closeList();
+    para.push(line.trim());
+  }
+  closeAll();
+  return out.join('\n');
 }
 
 // ── Import sessions ───────────────────────────────────────────

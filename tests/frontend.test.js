@@ -241,6 +241,20 @@ function runTests(scripts) {
   const ap = fm.autoChronoPlan(strB, tabs[2]);
   check('import: a stray shot after the string is left out without asking', ap.plan.outside.has(5) && ap.plan.map.slice(0, 5).join() === '0,1,2,3,4' && ap.how === 'timing', ap);
 
+  // Help: the manual's Markdown, read by the page's own small reader
+  const md = load(['escHtml', 'mdSlug', 'mdToHtml']);
+  const h = md.mdToHtml([
+    '# Title', '', '## 1. Getting around', '', 'A **bold** `code` [here](#1-getting-around) and [readme](../README.md).', '',
+    '1. First', '   - nested a', '   - nested b', '2. Second', '', '> **Note.** a quote', '', '---',
+    '<img src="images/loads.png" alt="Loads" width="300">', '<img src="https://evil.example/x.png" alt="x">', '<script>alert(1)</script>',
+  ].join('\n'));
+  check('help: headings get GitHub-style ids', h.includes('<h2 id="1-getting-around">1. Getting around</h2>') && h.includes('<h1 id="title">'), h);
+  check('help: bold, code and links', h.includes('<strong>bold</strong>') && h.includes('<code>code</code>') && h.includes('<a href="#1-getting-around">here</a>')
+    && h.includes('href="https://github.com/cody0303/reloading-app/blob/main/README.md" target="_blank"'), h);
+  check('help: a numbered list with a list inside an item', /<ol>\n<li>First\n<ul>\n<li>nested a\n<\/li>\n<li>nested b\n<\/li><\/ul>\n<\/li>\n<li>Second\n<\/li><\/ol>/.test(h), h);
+  check('help: a > note and a rule', h.includes('<blockquote><p><strong>Note.</strong> a quote</p></blockquote>') && h.includes('<hr>'));
+  check('help: screenshots load from the app, other images and HTML do not', h.includes('<img src="/docs/images/loads.png" alt="Loads"') && !h.includes('evil.example') && !h.includes('<script>') && h.includes('&lt;script&gt;'), h);
+
   // 5. Matches: totals, session suggestions, automatic linking, personal bests
   const mt = load(['parseXCount', 'matchTotals', 'dayNum', 'sameDist', 'sessionSuggestions', 'autoAssignSessions', 'stageKey', 'stageRank', 'fmtScore', 'computeRecords', 'lifeStatus', 'fmtN',
                    'sessionMatchScore', 'sessionScoreText', 'shotScoreLabel']);

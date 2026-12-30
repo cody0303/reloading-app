@@ -764,6 +764,12 @@ sv = call(ns["shotmarker_upload"])[k]["saved"]
 check("both halves saved: the whole string is, in two sessions", sv["all"] and [x["lot_number"] for x in sv["sessions"]] == ["SAVED1", "SAVED2"], sv)
 check("the other strings keep their own status", [x["saved"] for i, x in enumerate(up2) if i != k] == [x["saved"] for i, x in enumerate(up1) if i != k])
 
+# The Help page reads the same manual GitHub shows
+real_response, ns["Response"] = ns["Response"], lambda body, **k: body
+mt = ns["user_manual"]()
+ns["Response"] = real_response
+check("the user manual is served from docs/", isinstance(mt, str) and mt.startswith("# Reloading Log user manual"), str(mt)[:60])
+
 shutil.rmtree(TMP, ignore_errors=True)
 print("\n%d/%d passed" % (sum(results), len(results)))
 sys.exit(0 if all(results) else 1)

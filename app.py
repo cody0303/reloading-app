@@ -442,6 +442,22 @@ def generate_lot_number(conn):
 def index(page=None):
     return send_from_directory("static", "index.html")
 
+# The user manual (docs/USER_MANUAL.md, the same file GitHub shows) and its screenshots, for the Help page
+DOCS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs")
+
+@app.route("/api/manual")
+def user_manual():
+    try:
+        with open(os.path.join(DOCS_DIR, "USER_MANUAL.md"), encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        return jsonify({"error": "The user manual isn't installed"}), 404
+    return Response(text, mimetype="text/markdown")
+
+@app.route("/docs/images/<path:name>")
+def manual_image(name):
+    return send_from_directory(os.path.join(DOCS_DIR, "images"), name)
+
 # ── Loads ─────────────────────────────────────────────────────
 @app.route("/api/loads")
 def list_loads():
