@@ -30,7 +30,7 @@ The tabs across the top are **Loads**, **Inventory**, **Firearms**, **Performanc
 
 - **Tables** (Loads, Firearms, Performance) on an iPad or computer: when a table is wider than the screen, swipe its middle sideways. The first column (the lot, or the rifle's name) stays on the left and the row's buttons stay on the right.
 - **On a phone** the same rows show as cards: the lot (or name) on top, the chosen columns as label and value, and the buttons along the bottom. Above the cards, **Sort** picks the order and the arrow next to it reverses it.
-- **Columns:** the column button (at the top right of a table, or above the cards) chooses which columns show. Phones and wider screens each keep their own choice.
+- **Columns and fields:** the column button at the top right of a table chooses its columns. On a phone, the checklist button above the cards chooses the fields each card shows. The phone keeps its own choice, separate from the iPad and computer.
 - **Buttons at the end of a row** (edit, delete and others) act on that row.
 - **Notes behind a value:** a few values carry an explanation, for example a cost marked `*` or "Jump ?". On a computer, hover over the value; on a phone or tablet, tap it.
 - **Refreshing** the page keeps you on the tab you were on.

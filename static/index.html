@@ -1492,7 +1492,7 @@ function resetCols(table){
 function fillColPicker(p,table){
   const on=new Set(visibleCols(table).map(c=>c.key));
   p.innerHTML=`
-    <div class="cp-title">Columns<span>${narrowMQ.matches?'narrow':'wide'} screens</span></div>
+    <div class="cp-title">${narrowMQ.matches?'Fields<span>on the phone cards</span>':'Columns<span>wide screens</span>'}</div>
     ${COL_TABLES[table].defs.map(c=>`
       <label><input type="checkbox" ${on.has(c.key)?'checked':''} onchange="setColVisible('${table}','${c.key}',this.checked)">${c.key==='id'?'# (ID)':c.label}</label>`).join('')}
     <button class="btn btn-tonal btn-sm" style="margin-top:8px" onclick="resetCols('${table}')">Reset to default</button>`;
@@ -1579,7 +1579,7 @@ function rowCards(table,tbodyId,cols,{head=[],right=null,skip=[],noun,sort}={}){
     bar+=`<label>Sort <select onchange="${sort.fn}(this.value)">${cols.map(c=>`<option value="${c.key}"${c.key===sort.state.col?' selected':''}>${escHtml(c.label)}</option>`).join('')}${cols.some(c=>c.key===sort.state.col)?'':`<option selected disabled>—</option>`}</select></label>
       <button class="icon-btn" style="width:30px;height:30px" title="Reverse the order" data-col="${escHtml(sort.state.col)}" onclick="${sort.fn}(this.dataset.col)"><span class="mi material-icons-round" style="font-size:18px">${sort.state.dir==='asc'?'arrow_upward':'arrow_downward'}</span></button>`;
   }
-  bar+=`<button class="icon-btn" style="width:30px;height:30px" title="Choose what the cards show" onclick="toggleColPicker(event,'${table}')"><span class="mi material-icons-round" style="font-size:18px">view_column</span></button></div>`;
+  bar+=`<button class="icon-btn" style="width:30px;height:30px" title="Choose the fields on the cards" onclick="toggleColPicker(event,'${table}')"><span class="mi material-icons-round" style="font-size:18px">checklist</span></button></div>`;
   box.innerHTML=bar+trs.map(tr=>{
     const title=head.map(k=>val(tr,k)).filter(v=>v&&v!=='—').join('<span style="color:var(--osv)">·</span>');
     const kv=cols.map((c,i)=>head.includes(c.key)||c.key===right||skip.includes(c.key)?'':
