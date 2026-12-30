@@ -733,7 +733,7 @@ def delete_firearm(fid):
     if n:
         conn.close()
         return jsonify({"error": f"{n} performance session{'s' if n != 1 else ''} use{'' if n != 1 else 's'} this firearm. "
-                                 "Move them to another firearm or delete them first."}), 409
+                                 f"Move {'them' if n != 1 else 'it'} to another firearm or delete {'them' if n != 1 else 'it'} first."}), 409
     conn.execute("DELETE FROM firearms WHERE id=?", (fid,))
     conn.commit()
     conn.close()

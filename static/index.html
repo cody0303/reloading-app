@@ -4624,7 +4624,13 @@ async function smvShow(title, perfId, perf, shots, chrono, session){
 // numbers from the stats bar, which already follow the ticked shots.
 function smvExportParts(){
   const title=document.getElementById('sm-view-title').textContent;
-  const stats=document.getElementById('smv-stats-bar').innerText.split('\n').map(l=>l.trim()).filter(Boolean);
+  // One line per row of the stats bar: its loose items share the first line, each labelled row (Muzzle, Target, ...) gets its own
+  const stats=[], loose=[], txt=el=>el.innerText.replace(/\s+/g,' ').trim();
+  for(const el of document.getElementById('smv-stats-bar').children){
+    if(el.tagName==='DIV') stats.push([...el.children].map(txt).filter(Boolean).join('   '));
+    else loose.push(txt(el));
+  }
+  if(loose.length) stats.unshift(loose.filter(Boolean).join('   '));
   const load=document.getElementById('smv-load-bar');
   const loadText=load.style.display==='none'?'':load.innerText.replace(/fiber_manual_record/g,'').replace(/\s*\n\s*/g,' · ').trim();
   const p=allPerf.find(x=>x.id===smvPerfId);
@@ -4641,10 +4647,20 @@ function smvExportImage(){
   const x=smvExportParts(), src=x.img;
   if(!src.width) return snack('Nothing to export yet','err');
   const W=src.width, pad=Math.round(W*0.03), fs=Math.max(14,Math.round(W/45));
-  const lines=[x.loadText, ...x.stats].filter(Boolean);
+  const C=document.createElement('canvas'), ctx=C.getContext('2d');
+  // Wrap each line between its items (never inside one) so a long row stays readable on a narrow target
+  ctx.font=`${fs}px system-ui,sans-serif`;
+  const lines=[];
+  [x.loadText, ...x.stats].filter(Boolean).forEach(l=>{
+    const parts=l.split(/(   | · )/); let cur=parts[0];
+    for(let k=1;k<parts.length;k+=2){
+      if(ctx.measureText(cur+parts[k]+parts[k+1]).width>W-2*pad){ lines.push(cur); cur=parts[k+1]; }
+      else cur+=parts[k]+parts[k+1];
+    }
+    lines.push(cur);
+  });
   const head=pad+fs*1.4+(x.sub?fs*1.1:0)+pad/2, foot=pad+lines.length*fs*1.35+pad/2;
-  const C=document.createElement('canvas'); C.width=W; C.height=Math.round(head+src.height+foot);
-  const ctx=C.getContext('2d');
+  C.width=W; C.height=Math.round(head+src.height+foot);
   ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,C.width,C.height);
   ctx.fillStyle='#1b1b1f'; ctx.textBaseline='top';
   ctx.font=`600 ${Math.round(fs*1.2)}px system-ui,sans-serif`; ctx.fillText(x.title,pad,pad);
