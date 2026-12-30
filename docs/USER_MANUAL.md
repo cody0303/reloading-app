@@ -1,0 +1,365 @@
+# Reloading Log user manual
+
+How to use the app, task by task. For installing and running it, see the [README](../README.md); for releases, see [DEPLOYING.md](../DEPLOYING.md).
+
+## Contents
+
+1. [Getting around](#1-getting-around)
+2. [First-time setup](#2-first-time-setup)
+3. [Inventory](#3-inventory)
+4. [Loads](#4-loads)
+5. [Firearms](#5-firearms)
+6. [Performance sessions](#6-performance-sessions)
+7. [The shot viewer](#7-the-shot-viewer)
+8. [Matches and records](#8-matches-and-records)
+9. [Settings](#9-settings)
+10. [Questions and fixes](#10-questions-and-fixes)
+11. [Terms](#11-terms)
+
+---
+
+## 1. Getting around
+
+The tabs across the top are **Loads**, **Inventory**, **Firearms**, **Performance**, **Matches** and **Settings**. On a phone they shrink to icons, in that order.
+
+- **Tables** (Loads, Firearms, Performance) can be wider than a phone or tablet screen. Swipe the table sideways to reach the columns and buttons on the right.
+- **Columns:** the column button at the top right of a table chooses which columns show. Phones and wider screens each keep their own choice.
+- **Buttons at the end of a row** (edit, delete and others) act on that row.
+- **Notes behind a value:** a few values carry an explanation, for example a cost marked `*` or "Jump ?". On a computer, hover over the value; on a phone or tablet, tap it.
+- **Refreshing** the page keeps you on the tab you were on.
+
+## 2. First-time setup
+
+This order saves going back and forth:
+
+1. **Settings → Label Generation:** your name for the load labels, and which fields print.
+2. **Settings → Inventory:** whether building a load takes components out of inventory, and which components count toward cost per round.
+3. **Firearms:** add each rifle (one entry per barrel).
+4. **Inventory:** add your bullets, primers, powder and brass, with what you paid.
+5. **Loads:** build your first load.
+6. **Performance:** add range sessions against those loads.
+
+## 3. Inventory
+
+### Add an item
+
+1. Inventory tab → **Add Item**.
+2. Pick the **Category** (Bullets, Brass/Cases, Primers, Powder). The fields change to suit it, for example weight and caliber for bullets.
+3. Enter the **Name**, for example `ELD-M`, and the **Brand**, for example `Hornady`.
+4. Enter the **Quantity** and **Unit**: `count` for bullets, primers and brass; `lb`, `oz` or `g` for powder.
+5. Optional: the **Average cost per unit**, for example `0.55` per bullet or `49` per lb.
+6. Save.
+
+> **Name it the way your loads will.** A load finds its components in inventory by name. A load bullet of `ELD-M` or `Hornady ELD-M` finds an item named `ELD-M`; `ELDM` does not. Capitals don't matter; spelling does.
+
+### Add a purchase (and keep the average cost)
+
+1. On the item's card, tap the **cart** button (Add stock).
+2. Enter the **amount** bought and, optionally, the **total price paid**.
+3. The dialog shows this purchase's cost per unit and the new average before you save.
+4. Tap **Add**.
+
+How the average works:
+
+- It is weighted by quantity. Example: 200 bullets on hand at $0.60, plus 100 bought for $70 ($0.70 each), gives (200 × 0.60 + 70) ÷ 300 = **$0.633** each.
+- With no price entered, the quantity goes up and the cost stays as it is.
+- If the stock on hand has no cost yet, the new price becomes the cost.
+- Using stock (building loads) doesn't change the average.
+- To correct a cost, edit the item and change **Average cost per unit**.
+
+### Running low
+
+An item at zero shows **Low / Out of Stock** on its card. Building a load that needs more than you have brings up a prompt to add stock on the spot (see [Build a load](#build-a-load)).
+
+## 4. Loads
+
+### Build a load
+
+1. Loads tab → **New Load**.
+2. **Lot number** fills itself in from the date. You can type your own instead.
+3. Enter the recipe: cartridge, bullet (manufacturer, type, weight), case, powder and charge, primer, COAL, base to ogive (BTO), brass length, times brass fired, annealed.
+   - The bullet, case, primer and powder fields suggest names from your inventory as you type.
+4. **Rounds Made** is how many you loaded in this batch.
+5. Save.
+
+What happens on save:
+
+- **Components not in inventory:** for each one, you can add it to inventory now or skip it.
+- **Not enough in inventory:** for each short item, you can add the stock you actually have (with the price, if you like) or skip it.
+- **Inventory is drawn down** by the batch, if that's switched on in Settings → Inventory.
+- **Cost per round** is worked out (below).
+
+### Cost per round
+
+When a load is built, the app adds up one round's worth of each counted component at its current average cost:
+
+- Bullet, primer and brass: one each.
+- Powder: the charge in grains, converted to the item's unit. Example: 41.5 gr at $45/lb is 41.5 ÷ 7000 × 45 = $0.267.
+
+Things to know:
+
+- The cost is **kept with the load**. Later purchases at other prices, and edits to the load, don't change it.
+- **Settings → Inventory → Cost per round includes** chooses which parts count. Brass is off by default because it is reused; when it's on, each round carries the brass's full price.
+- A counted part with no cost (not in inventory, or no cost entered) is left out, and the cost shows with `*`. Tap or hover the cost to see which part.
+- Loads built before cost tracking show `—`.
+- The cost shows in the **Cost/rd** column of the Loads table.
+
+### Print a label
+
+The **label** button on a load's row makes a 50 × 30 mm PDF label (sized for a Niimbot printer). Settings → Label Generation chooses what prints on it.
+
+### Find, sort, export
+
+- Type in the search boxes above the table to filter; tap a column heading to sort.
+- The download and upload buttons at the top right of the screen export the loads table as CSV and import one.
+- The **target** button on a load's row lists that lot's performance sessions.
+
+## 5. Firearms
+
+### Add a rifle
+
+1. Firearms tab → **Add Firearm**.
+2. Name, caliber, manufacturer, barrel length and unit, twist as one turn per so many inches (entered as `1:x`), notes.
+3. **Rounds before tracking:** rounds the barrel already had.
+4. **Expected barrel life (rounds):** optional. The Rounds column turns amber at 80% and red at 100%.
+
+> **One entry per barrel.** When you rebarrel, add a new firearm entry, so the round count and lands measurements start fresh.
+
+### Round count and barrel life
+
+The **ring** button on a rifle's row shows its total rounds and where they came from:
+
+- Rounds before tracking.
+- Performance sessions: for each session, the largest of the typed shot count, the saved ShotMarker shots (sighters included) and the Garmin shots.
+- Match stages scored by hand with no linked session.
+- **Rounds fired elsewhere:** add a date, a count and a note (for example "load development") for anything not recorded in a session.
+
+### Lands and jump
+
+The **ruler** button on a rifle's row opens its lands list: where each bullet touches the lands in that rifle.
+
+To add a measurement:
+
+1. Pick the bullet from **From inventory** (this fills in maker, bullet and weight), or type them.
+2. Enter the **CBTO at touch** and/or **COAL at touch**.
+3. Save. Saving the same bullet again replaces its measurement: there is one entry per bullet.
+
+Each entry also says:
+
+- **not in inventory** when no inventory bullet has that name, maker and weight.
+- **Used by N loads**, or **No load uses this bullet**, which usually means the spelling differs from your loads.
+
+**Jump** is the rifle's touch CBTO for the load's bullet minus the load's BTO. Example: touch 2.250, BTO 2.230, gives **Jump 0.020**. A negative jump shows as **Jam**.
+
+A session shows its jump when:
+
+1. its load has a BTO, and
+2. its rifle's lands list has that bullet.
+
+The bullet match follows the inventory rule: the same name (maker + bullet, or the bullet alone; capitals don't matter, spelling does), and the same maker and weight wherever both are filled in.
+
+Jump appears:
+
+- in the shot viewer's load strip,
+- on the comparison cards,
+- in the Performance table's **Jump** column (switch it on with the column button).
+
+If more than one lands entry could be the load's bullet (for example the load has no weight and the rifle lists both 140 gr and 147 gr), it shows **Jump ?** instead of guessing. Add the weight (or maker) to the load to fix it.
+
+### Delete a rifle
+
+A rifle that still has performance sessions can't be deleted: the message says how many. Move those sessions to another rifle, or delete them, first. Its round log and lands list go with it.
+
+## 6. Performance sessions
+
+A session is one string, or one set of shots, fired with one load in one rifle at one distance. There are three ways in:
+
+- **Add Session** for one string, typed by hand or imported.
+- **Import sessions** for every string in a ShotMarker export at once.
+- **View file** to look at a file without saving anything.
+
+### Add a session by hand
+
+1. Performance tab → **Add Session**.
+2. Pick the **lot number** (the load), the **firearm**, the date, distance, position.
+3. Type whatever numbers you have: velocity average, SD and ES; group size and its X and Y; number of shots; notes.
+4. Save.
+
+### Import one ShotMarker string
+
+1. **Add Session** → choose the ShotMarker `.tar` export.
+2. Pick the string from the list.
+3. The date and distance fill in, and the shot list appears with every shot ticked (sighters included).
+4. Untick any shot to leave it out. The stats update as you go.
+5. Pick the lot and firearm, then save. The ticked shots are saved with the session.
+
+#### Splitting one string between loads
+
+To put shots 1–5 on load A and shots 6–10 on load B:
+
+1. Import the string, tick only shots 1–5 (and any sighters you want), pick load A, save.
+2. Add another session from the same export and string, tick shots 6–10, pick load B, save.
+
+With a Garmin file loaded, unticking a ShotMarker shot also unticks the Garmin shot paired with it, so each session gets the right muzzle velocities.
+
+### Add Garmin muzzle velocity
+
+In the session form, choose the Garmin Xero **CSV** for the session. Its shots are paired with the ShotMarker shots:
+
+- **Same count, timing agrees:** paired in order, no questions.
+- **Same count, timing disagrees:** you're asked whether to pair by timing (recommended) or by shot order.
+- **Different counts:** the **Shot counts don't match** dialog explains what it found and offers:
+  - **Best match** (recommended): by shot times if they line up convincingly, otherwise by the velocity pattern.
+  - **Align start** or **Align end**, for when you know which end has the extra shots.
+
+Garmin shots outside the string's time (a warm-up, another string) are left out. Muzzle average, SD and ES are worked out from the Garmin shots that are ticked.
+
+A session with Garmin data but no ShotMarker string opens a speed plot in place of the target.
+
+### Import sessions (a whole range day at once)
+
+1. Performance tab → **Import sessions**.
+2. Choose the ShotMarker `.tar`. Every string is listed with distance, shot count, score and time.
+3. Optional: choose the Garmin export. The `.xlsx` (one tab per session) is best; a single CSV also works.
+4. At the top, set the **Load**, **Rifle** and **Position** used by every string.
+5. On any string, change its own Load, Rifle, Position or Garmin session. Each row's dropdowns read "As above (…)" until you change them.
+6. Untick strings you don't want.
+7. Tap **Import**. Each ticked string becomes its own session, dated from its shots.
+
+How the Garmin sessions are matched:
+
+- Each string gets the Garmin session whose shot times line up with it. This works even when the two devices' clocks differ (a different time zone, or a few seconds off), because the difference is the same all day.
+- **One Garmin session left running across several strings** goes to each of them. Each string takes only the Garmin shots in its own stretch of time.
+- A Garmin shot can go to only one string.
+- Under each match a note says how it went, for example "22 of 22 paired by timing". An **orange** note means check it: either the pairing is weak, or two strings would take the same Garmin shots. Change the Garmin choice on that row, or check the session in the viewer afterwards.
+
+Strings already in the app:
+
+- **Fully saved** strings are greyed out with "Already saved as …" and can't be ticked.
+- **Partly saved** strings (split between loads earlier) show, for example, "12 of 22 shots already saved (A1). Importing takes the other 10." They start unticked; tick one to import the remaining shots as a new session.
+
+### View a file without saving
+
+For a friend's string, or a look before importing:
+
+1. Performance tab → **View file**.
+2. Choose a ShotMarker `.tar` and/or a Garmin CSV.
+3. If the export has several strings, pick one.
+4. Tap **View**. It opens in the shot viewer, marked "not saved". Nothing is written to the database, so no load or rifle is needed.
+
+### Compare sessions
+
+1. Select two or more sessions:
+   - **Phone or tablet:** press and hold a row, then tap the others.
+   - **Computer:** shift-click rows.
+2. Tap **Compare** in the bar that appears.
+
+Each session gets a card with its load, numbers and target side by side.
+
+### Edit or delete a session
+
+The row buttons open the shot viewer, the edit form, or delete the session. In the edit form you can also change the **target face** of saved ShotMarker shots; see [Re-scoring](#re-scoring-on-another-target-face).
+
+## 7. The shot viewer
+
+Open it with the **target** button on a session's row.
+
+### Moving around
+
+- Pinch or use the **zoom** buttons; **zoom to group** fits the shots; **reset view** goes back.
+- Tap a shot (or hover on a computer) for its details: score, position, velocity, time and time since the last shot. The arrow buttons step through the shots.
+- **Target / Velocity** switches between the target and a velocity plot, when the session has Garmin data.
+
+### Which shots count
+
+The **Shots** list under the target has a box per shot. Unticked shots are left out of every number. **Record**, **Sighters**, **All** and **None** set them in one go.
+
+### What it shows
+
+- **Group** size, X and Y, in MOA or mil (Settings → Performance Data).
+- **Group center:** a blue cross with a line from the aiming point, and its offset, for example "0.6 MOA low · 0.5 MOA right".
+- **Muzzle** (Garmin) and **Target** (ShotMarker) velocity: average, SD and ES.
+- **Timing:** first shot to last, and the gaps between shots. ShotMarker doesn't record the start command, so the time to the first shot isn't known.
+- **Time limits:** on a match stage with a time limit, it shows the limit and flags a string that went over it, or that has fewer shots than the stage calls for. In fast fire, a pause of more than 20 seconds (the magazine change) starts a new string, and each string is timed on its own.
+- The **load strip** at the bottom: cartridge, bullet, powder and charge, COAL, BTO, jump and primer.
+
+### Export
+
+- **Image:** saves a PNG of the target as shown (zoom first for a close-up), with the numbers under it.
+- **Report:** opens a printable page with the target, stats, load and a table of every shot. Use **Print / save as PDF** on that page. If nothing opens, allow pop-ups for the site.
+
+Both use the ticked shots, and work for unsaved files too.
+
+### Re-scoring on another target face
+
+If a string was fired on a different face than ShotMarker was set to, change the session's **Target face** in its edit form. The shots are scored again from their saved positions, with the same rule the ShotMarker software uses. ShotMarker's original score is kept; the viewer and tables show both, and a match stage uses the re-score.
+
+## 8. Matches and records
+
+### Enter a match
+
+1. Matches tab → **Add Match**.
+2. Name, date, location, course of fire, entry type, rifle.
+3. The course's stages are copied in. For each stage, either:
+   - type the score and X count, or
+   - link a Performance session, which fills them from its ShotMarker score.
+4. Save. Scores read like ShotMarker's, for example `95-3X`.
+
+Notes:
+
+- **Link sessions by date** pairs the sessions from within a day of the match with its stages, by distance. The session pickers list sessions near the match date first.
+- Linking a session also fills in the match date and rifle.
+- A session can belong to only one match.
+- Editing a course later doesn't change matches already entered, except for time limits, which carry over.
+
+### The match list
+
+The arrow on a match expands its stages: score, string times against the limit, and a button that opens a linked session's shots.
+
+### Records
+
+**Records** (at the top of the Matches tab) shows personal bests per stage, course averages and trends. Course chips pick the course, and the app remembers your choice. A best from a saved session has a button that opens its shots.
+
+## 9. Settings
+
+- **Backup & Restore:** **Download database backup** saves the whole database (loads, inventory, firearms, sessions, ShotMarker and Garmin data, settings) as one file. Download one before big changes, and keep copies somewhere else.
+- **Label Generation:** your name, the label size, and which fields print. The public label access key lets printing apps fetch label PDFs without logging in; regenerating it breaks old links.
+- **Inventory:** whether building a load draws stock down, and which components count toward cost per round.
+- **Performance Data:** velocity in fps or m/s; group size in MOA or mil.
+- **Courses of Fire:** add and edit courses, and reorder their stages. Each stage has a distance, shot count and optional time limit (seconds, `20 min` or `1:30`). Six Highpower and mid-range courses come set up.
+- **Appearance:** Light, Dark, or Device (follows your phone or computer's setting).
+- **About:** the version running.
+
+Settings are saved with the **Save** button on the Settings page.
+
+## 10. Questions and fixes
+
+**A session shows no jump.** Check that the load has a BTO, the session has a rifle, and the rifle's lands list has that bullet spelled the same way. On the Lands list, "No load uses this bullet" points to a spelling difference.
+
+**"Jump ?"** More than one lands entry fits the load's bullet. Add the bullet weight (or maker) to the load.
+
+**A cost has `*`.** One of the counted components had no cost when the load was built. Tap the cost to see which. Add the cost to that inventory item; loads built after that will include it.
+
+**"not in inventory" on a lands entry.** No inventory bullet has that name, maker and weight. It's only a warning; jump still works if your loads use the same name.
+
+**A Garmin note is orange.** The pairing is weak, or two strings would take the same Garmin shots. Open the session in the viewer and check that the muzzle speeds look right next to the shots, or pick another Garmin session for that string.
+
+**A string is greyed out in Import sessions.** All its shots are already saved. If only some are, it isn't greyed out; it imports the rest.
+
+**A firearm won't delete.** It still has sessions; the message says how many.
+
+**Times look shifted between ShotMarker and Garmin.** That's expected when the clocks differ. Pairing allows for a constant difference, such as a time zone.
+
+**The report doesn't open.** Allow pop-ups for the site.
+
+## 11. Terms
+
+- **BTO:** base to ogive, measured on a loaded round with a comparator.
+- **CBTO:** cartridge base to ogive. **CBTO at touch** is the CBTO at which the bullet just touches the lands.
+- **COAL:** cartridge overall length.
+- **Jump:** distance from the ogive to the lands. Here: touch CBTO minus the load's BTO.
+- **Jam:** a negative jump; the bullet is into the lands.
+- **SD:** standard deviation of velocity. **ES:** extreme spread (fastest minus slowest).
+- **MOA / mil:** angular group sizes. 1 MOA is about 1.047 in at 100 yd; 1 mil is 3.6 in at 100 yd.
+- **Sighter:** a practice shot before the record shots; ShotMarker labels them S1, S2 and so on.
+- **String:** a run of shots on ShotMarker, saved as one session (or split into several).

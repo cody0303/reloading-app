@@ -4,6 +4,8 @@ A self-hosted reloading log: load recipes, component inventory, firearms, and ra
 ShotMarker target data and Garmin Xero chronograph files linked to each session. Flask + SQLite on the
 back, a single-page vanilla JS front end, no build step.
 
+How to use it, step by step: the **[user manual](docs/USER_MANUAL.md)**.
+
 - **Loads** – recipes with lot numbers, searchable and sortable; prints a 50×30 mm PDF label for a Niimbot printer.
 - **Inventory** – bullets, brass, primers and powder; building a load can draw stock down, with a prompt if you are short.
   - **Cost**: each item keeps an average cost per unit (each, or per lb / oz / g). Enter it on the item, or use the cart button to add stock with the price paid: the cost becomes the average over the stock on hand and the new stock, by quantity (no lot tracking; stock with no known cost counts at the new price, and stock added without a price leaves the cost alone). When a load is built, its **cost per round** is worked out from those averages and kept with the load, so later purchases don't change it. Settings choose which parts count (bullets, primers and powder on; brass off, since it is reused). A part with no cost is left out and the cost is marked `*`; tap it to see which.
@@ -37,6 +39,7 @@ reloading-app/
 ├── requirements.txt               # flask, gunicorn, reportlab
 ├── LICENSE                        # GNU GPL v3
 ├── DEPLOYING.md                   # How this repo's releases reach the server
+├── docs/USER_MANUAL.md            # How to use the app, task by task
 ├── Dockerfile                     # python:3.12-slim image; APP_VERSION build arg
 ├── docker-compose.yml             # Full stack: app + Cloudflare Tunnel (built from source)
 ├── docker-compose.portainer.yml   # App only, pulls a pinned image from GHCR (used by Portainer)
