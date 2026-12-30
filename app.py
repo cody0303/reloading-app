@@ -200,6 +200,9 @@ def init_db():
         "label_show_number_of_loads":     "1",
         "label_show_rounds_made":         "0",
         "auto_decrement": "1",
+        # Which components count toward a load's cost per round. Brass is off: it is reused, so its price
+        # isn't really spent on one round.
+        "cost_bullets": "1", "cost_primers": "1", "cost_powder": "1", "cost_brass": "0",
     }
     for k, v in defaults.items():
         conn.execute("INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)", (k, v))
@@ -228,6 +231,9 @@ def init_db():
         ("performance", "rescore_face",           "TEXT"),
         ("shotmarker_shots", "rescore",           "TEXT"),
         ("match_stages", "time_limit",            "INTEGER"),
+        ("inventory", "avg_cost",                 "REAL"),
+        ("loads", "cost_per_round",               "REAL"),
+        ("loads", "cost_missing",                 "TEXT"),
     ]
     for table, col, coldef in migrations:
         try:
@@ -478,6 +484,9 @@ def create_load():
     if not data.get("lot_number"):
         data["lot_number"] = generate_lot_number(conn)
     vals = {c: data.get(c) or None for c in LOAD_COLUMNS}
+    # Cost per round is stamped now, at build time, so later purchases at other prices don't change it
+    s = get_settings()
+    vals["cost_per_round"], vals["cost_missing"] = _load_cost(conn, data, s)
     cols = list(vals.keys())
     cur = conn.execute(
         f"INSERT INTO loads ({','.join(cols)}) VALUES ({','.join(['?']*len(cols))})",
@@ -486,7 +495,6 @@ def create_load():
     conn.commit()
 
     # Auto-decrement inventory
-    s = get_settings()
     if s.get("auto_decrement","1") == "1":
         rounds = int(data.get("rounds_made") or 0)
         if rounds > 0:
@@ -594,6 +602,10 @@ def create_inventory():
     if not vals["category"] or not vals["name"]:
         return jsonify({"error":"category and name required"}), 400
     if vals["quantity"] is None: vals["quantity"] = 0
+    cost, err = _cost_value(data)
+    if err: return jsonify({"error": err}), 400
+    vals["avg_cost"] = cost
+    cols = list(vals)
     conn = get_db()
     cur = conn.execute(
         f"INSERT INTO inventory ({','.join(cols)}) VALUES ({','.join(['?']*len(cols))})",
@@ -609,6 +621,10 @@ def update_inventory(iid):
     data = request.json or {}
     cols = ["category","name","brand","quantity","unit","caliber","weight_grains","notes"]
     vals = {c: data.get(c) for c in cols}
+    if "avg_cost" in data:                  # left as it is unless the form sends it
+        cost, err = _cost_value(data)
+        if err: return jsonify({"error": err}), 400
+        vals["avg_cost"] = cost
     sets = ", ".join(f"{c}=?" for c in vals)
     conn = get_db()
     conn.execute(f"UPDATE inventory SET {sets} WHERE id=?", [*vals.values(), iid])
@@ -627,20 +643,63 @@ def delete_inventory(iid):
 
 @app.route("/api/inventory/<int:iid>/add", methods=["POST"])
 def add_inventory_stock(iid):
-    """Add to an item's quantity, leaving every other field as it is."""
+    """Add to an item's quantity, leaving every other field as it is. With `price` (what was paid for this amount)
+    the item's cost per unit becomes the weighted average of the stock on hand and this purchase."""
     data = request.json or {}
     amount = _to_float(data.get("amount"))
     if amount <= 0:
         return jsonify({"error": "amount must be greater than 0"}), 400
+    price = data.get("price")
+    price = None if price in (None, "") else _to_float(price)
+    if price is not None and price < 0:
+        return jsonify({"error": "price can't be negative"}), 400
     conn = get_db()
-    cur = conn.execute("UPDATE inventory SET quantity = ROUND(quantity + ?, 4) WHERE id=?", (amount, iid))
-    if cur.rowcount == 0:
+    old = conn.execute("SELECT quantity, avg_cost FROM inventory WHERE id=?", (iid,)).fetchone()
+    if not old:
         conn.close()
         return jsonify({"error": "Not found"}), 404
+    conn.execute("UPDATE inventory SET quantity = ROUND(quantity + ?, 4) WHERE id=?", (amount, iid))
+    if price is not None:
+        conn.execute("UPDATE inventory SET avg_cost=? WHERE id=?",
+                     (_weighted_cost(old["quantity"], old["avg_cost"], amount, price), iid))
     conn.commit()
     row = conn.execute("SELECT * FROM inventory WHERE id=?", (iid,)).fetchone()
     conn.close()
     return jsonify(dict(row))
+
+def _cost_value(data):
+    """avg_cost from a request: a cost per unit of 0 or more, or blank. Returns (value, error)."""
+    v = data.get("avg_cost")
+    if v in (None, ""): return None, None
+    try: v = float(v)
+    except (TypeError, ValueError): return None, "cost must be a number"
+    return (v, None) if v >= 0 else (None, "cost can't be negative")
+
+def _weighted_cost(qty, avg, amount, price):
+    """Cost per unit after buying `amount` for `price`: the average over the stock on hand and the new stock.
+    Stock on hand with no known cost (or none left) counts at the new price."""
+    qty = max(qty or 0, 0)
+    if avg is None or qty == 0:
+        return price / amount
+    return (qty * avg + price) / (qty + amount)
+
+COST_SETTINGS = {"Bullets": "cost_bullets", "Primers": "cost_primers", "Powder": "cost_powder", "Brass/Cases": "cost_brass"}
+
+def _load_cost(conn, data, settings):
+    """Cost of one round of a load from its components' current average costs, counting only the component types
+    chosen in Settings. Returns (cost, missing): missing names the counted components with no cost (not in
+    inventory, or no cost entered); the cost covers the rest. Cost is None when nothing could be costed."""
+    total, priced, missing = 0.0, False, []
+    for c in _load_components(conn, data, 1):
+        if settings.get(COST_SETTINGS[c["category"]], "0") != "1":
+            continue
+        row = c["row"]
+        if not row or row["avg_cost"] is None or not c["needed"]:
+            missing.append(c["name"])
+            continue
+        total += row["avg_cost"] * c["needed"]
+        priced = True
+    return (round(total, 4) if priced else None), (", ".join(missing) or None)
 
 @app.route("/api/inventory/check", methods=["POST"])
 def check_inventory():

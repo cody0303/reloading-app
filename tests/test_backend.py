@@ -377,6 +377,44 @@ check("maker typed into the bullet name still matches", pl["J5"]["jump"] is not 
 check("spelling must match exactly", not ns["_same_bullet"]({"bullet_type": "ELD-M"}, {"bullet_type": "ELDM"}))
 
 call(ns["delete_lands"], None, ll[0]["id"])
+
+# ── cost: weighted average per inventory item, stamped on the load at build time ──
+request.method = "POST"
+cb = call(ns["create_inventory"], {"category": "Bullets", "name": "Cost bullet", "unit": "count", "quantity": 100, "avg_cost": 0.50})
+cp = call(ns["create_inventory"], {"category": "Primers", "name": "Cost primer", "unit": "count", "quantity": 1000})
+cw = call(ns["create_inventory"], {"category": "Powder", "name": "Cost powder", "unit": "lb", "quantity": 1, "avg_cost": 49.0})
+cc = call(ns["create_inventory"], {"category": "Brass/Cases", "name": "Cost brass", "unit": "count", "quantity": 100, "avg_cost": 1.20})
+check("a new item keeps the cost per unit entered", cb["avg_cost"] == 0.5 and cp["avg_cost"] is None, (cb["avg_cost"], cp["avg_cost"]))
+r = call(ns["add_inventory_stock"], {"amount": 100, "price": 70}, cb["id"])
+check("a purchase averages by quantity: 100 at 0.50 + 100 at 0.70 = 0.60", abs(r["avg_cost"] - 0.60) < 1e-9 and r["quantity"] == 200, r)
+r = call(ns["add_inventory_stock"], {"amount": 50}, cb["id"])
+check("stock added with no price leaves the cost alone", abs(r["avg_cost"] - 0.60) < 1e-9 and r["quantity"] == 250, r)
+r = call(ns["add_inventory_stock"], {"amount": 1000, "price": 90}, cp["id"])
+check("stock with no known cost takes the purchase price", abs(r["avg_cost"] - 0.09) < 1e-9, r)
+request.json = {"amount": 5, "price": -1}
+check("a negative price is refused", ns["add_inventory_stock"](cb["id"])[1] == 400)
+request.json = {"category": "Bullets", "name": "X", "unit": "count", "avg_cost": "abc"}
+check("a cost that isn't a number is refused", ns["create_inventory"]()[1] == 400)
+
+load = {"bullet_type": "Cost bullet", "primer": "Cost primer", "powder_type": "Cost powder", "powder_weight": 42, "case_type": "Cost brass"}
+cl = call(ns["create_load"], dict(load, lot_number="K1", rounds_made=20))
+want = 0.60 + 0.09 + 42 / 7000 * 49
+check("cost per round: bullet + primer + powder, brass off by default", abs(cl["cost_per_round"] - want) < 1e-4 and cl["cost_missing"] is None, (cl["cost_per_round"], want))
+call(ns["add_inventory_stock"], {"amount": 250, "price": 250}, cb["id"])
+avg_b = (230 * 0.60 + 250) / 480                     # building K1 used 20 of the 250 bullets
+check("the stamped cost doesn't follow later purchases", abs(con.execute("SELECT cost_per_round FROM loads WHERE lot_number='K1'").fetchone()[0] - want) < 1e-4)
+request.method = "PUT"
+call(ns["update_load"], dict(load, lot_number="K1"), cl["id"])
+check("editing a load keeps its stamped cost", abs(con.execute("SELECT cost_per_round FROM loads WHERE lot_number='K1'").fetchone()[0] - want) < 1e-4)
+request.method = "POST"
+call(ns["save_settings"], {"cost_brass": "1", "cost_powder": "0"})
+cl = call(ns["create_load"], dict(load, lot_number="K2", primer="Unknown primer"))
+check("settings choose the parts; a counted part with no cost is named", abs(cl["cost_per_round"] - (avg_b + 1.20)) < 1e-4 and cl["cost_missing"] == "Unknown primer", (cl["cost_per_round"], cl["cost_missing"]))
+call(ns["save_settings"], {"cost_brass": "0", "cost_powder": "1"})
+request.method = "PUT"
+up = call(ns["update_inventory"], {"category": "Bullets", "name": "Cost bullet", "unit": "count", "quantity": 500}, cb["id"])
+check("editing an item without a cost field keeps its cost", abs(up["avg_cost"] - avg_b) < 1e-9, up)
+request.method = "POST"
 check("deleting a lands entry", len(call(ns["list_lands"], None, lr)) == 3)
 
 # ── re-scoring on another target face ─────────────────────────

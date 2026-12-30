@@ -629,6 +629,18 @@ td.c-act .icon-btn{display:inline-flex;vertical-align:middle}
           <div class="toggle-thumb"></div>
         </label>
       </div>
+      <div class="toggle-row" style="flex-wrap:wrap;gap:8px">
+        <div>
+          <div class="toggle-label">Cost per round includes</div>
+          <div class="toggle-sub">Worked out from each item's average cost when a load is built. Brass is off by default because it is reused.</div>
+        </div>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:13px">
+          <label><input type="checkbox" id="s-cost-bullets"> Bullets</label>
+          <label><input type="checkbox" id="s-cost-primers"> Primers</label>
+          <label><input type="checkbox" id="s-cost-powder"> Powder</label>
+          <label><input type="checkbox" id="s-cost-brass"> Brass</label>
+        </div>
+      </div>
     </div>
 
     <!-- Performance settings -->
@@ -840,6 +852,7 @@ td.c-act .icon-btn{display:inline-flex;vertical-align:middle}
       </select>
       <label class="flabel">Unit</label>
     </div>
+    <div class="field f-full"><input class="finput" type="number" step="any" min="0" inputmode="decimal" id="inv-cost" placeholder=" "><label class="flabel">Average cost per unit ($), e.g. 0.55 per bullet or 49 per lb</label></div>
 
     <div class="field f-full"><textarea class="ftextarea" id="inv-notes" placeholder="Notes…"></textarea></div>
 
@@ -967,6 +980,29 @@ td.c-act .icon-btn{display:inline-flex;vertical-align:middle}
   </div>
   <div class="mbody single-col" id="rounds-body"></div>
   <div class="mfooter"><button class="btn btn-tonal" onclick="closeModal('rounds-overlay')">Close</button></div>
+</div>
+</div>
+
+<!-- Add Stock Modal: a purchase, averaged into the item's cost -->
+<div class="overlay modal-sm" id="stock-overlay" onclick="overlayClick(event,'stock-overlay')">
+<div class="modal">
+  <div class="mhdr">
+    <div class="mhdr-icon"><span class="mi material-icons-round">add_shopping_cart</span></div>
+    <div class="mtitle" id="stock-title">Add stock</div>
+    <button class="icon-btn" onclick="closeModal('stock-overlay')"><span class="mi material-icons-round">close</span></button>
+  </div>
+  <div class="mbody single-col">
+    <div class="toggle-sub" style="margin:0" id="stock-now"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <label class="sg-f" style="flex:1 1 120px"><span id="stock-amt-label">Amount</span><input class="sg-in" type="number" step="any" min="0" inputmode="decimal" id="stock-amt" oninput="stockPreview()"></label>
+      <label class="sg-f" style="flex:1 1 120px"><span>Price paid, total ($)</span><input class="sg-in" type="number" step="any" min="0" inputmode="decimal" id="stock-price" oninput="stockPreview()" placeholder="optional"></label>
+    </div>
+    <div class="toggle-sub" style="margin:0" id="stock-preview"></div>
+  </div>
+  <div class="mfooter">
+    <button class="btn btn-tonal" onclick="closeModal('stock-overlay')">Cancel</button>
+    <button class="btn btn-filled" onclick="saveStock()"><span class="mi material-icons-round">add</span>Add</button>
+  </div>
 </div>
 </div>
 
@@ -1306,9 +1342,10 @@ const LOAD_COLS=[
   {key:'brass_length',label:'Brass Len',type:'num'},
   {key:'number_of_loads',label:'Times Fired',type:'num'},
   {key:'annealed',label:'Annealed',type:'badge'},
+  {key:'cost_per_round',label:'Cost/rd',type:'cost'},
 ];
 const LOAD_COL_DEFAULTS={
-  wide:['id','lot_number','date','cartridge','rounds_made','bullet_type','bullet_weight','powder_type','powder_weight','cartridge_length','primer','annealed'],
+  wide:['id','lot_number','date','cartridge','rounds_made','bullet_type','bullet_weight','powder_type','powder_weight','cartridge_length','primer','annealed','cost_per_round'],
   narrow:['id','lot_number','date','cartridge','rounds_made','powder_type','powder_weight','annealed'],
 };
 
@@ -1471,6 +1508,15 @@ function renderLoads(rows){
       const td=document.createElement('td');
       const v=row[col.key];
       if(col.key==='id'){td.className='c-id';td.textContent=v;}
+      else if(col.type==='cost'){
+        td.className='c-num';
+        if(v==null) td.textContent='—';
+        else{
+          td.textContent=fmtMoney(v)+(row.cost_missing?' *':'');
+          td.title=`Worked out when the load was built, from the average costs then`+(row.cost_missing?`. Not counted (no cost in inventory): ${row.cost_missing}`:'');
+          td.onclick=e=>{ e.stopPropagation(); snack(td.title); };   // phones and tablets have no hover to show the title
+        }
+      }
       else if(col.type==='badge'){
         td.innerHTML=v==='Yes'?`<span class="chip chip-yes"><span class="mi material-icons-round">check</span>Yes</span>`:v==='No'?`<span class="chip chip-no">No</span>`:'—';
       }else{
@@ -1590,7 +1636,8 @@ function showInvIssue(){
         <div>${label}<br>This load needs <strong>${m.needed} ${m.unit}</strong> but inventory shows <strong>${m.available} ${m.unit}</strong>.</div>
       </div>
       <div style="font-size:13px;color:var(--osv);margin-bottom:10px">Haven't updated inventory yet? Add what you have now. Only the quantity changes; the rest of the item stays the same.</div>
-      <div class="field"><input class="finput" type="number" step="any" min="0" id="inv-prompt-amount" placeholder=" " value="${m.shortfall}"><label class="flabel">Amount to add (${m.unit})</label></div>`;
+      <div class="field"><input class="finput" type="number" step="any" min="0" id="inv-prompt-amount" placeholder=" " value="${m.shortfall}"><label class="flabel">Amount to add (${m.unit})</label></div>
+      <div class="field" style="margin-top:8px"><input class="finput" type="number" step="any" min="0" inputmode="decimal" id="inv-prompt-price" placeholder=" "><label class="flabel">Price paid for it ($, optional)</label></div>`;
     document.getElementById('inv-prompt-title').textContent='Not Enough in Inventory';
     btn.innerHTML='<span class="mi material-icons-round">add</span>Add Stock';
   }else{
@@ -1618,7 +1665,7 @@ async function addMissingToInventory(){
     const amt=parseFloat(document.getElementById('inv-prompt-amount').value);
     if(!(amt>0)){ snack('Enter an amount greater than 0','err'); return; }
     try{
-      await api('POST',`/api/inventory/${m.inventory_id}/add`,{amount:amt});
+      await api('POST',`/api/inventory/${m.inventory_id}/add`,{amount:amt, price:document.getElementById('inv-prompt-price').value});
       snack(`Added ${amt} ${m.unit} to ${m.name}`,'ok');
     }catch(e){ snack('Error: '+e.message,'err'); return; }
     invIssueIdx++; showInvIssue();
@@ -1759,10 +1806,12 @@ function renderInventory(items){
       </div>
       <div class="inv-card-body">
         ${renderInvDetails(item)}
+        ${item.avg_cost!=null?`<div class="inv-row"><span class="key">Avg cost</span><span class="val">${fmtUnitCost(item.avg_cost,item.unit)}</span></div>`:''}
         ${item.notes?`<div style="font-size:12px;color:var(--osv);margin-top:4px">${escHtml(item.notes)}</div>`:''}
         ${low?`<div class="chip chip-warn" style="margin-top:6px"><span class="mi material-icons-round">warning</span>Low / Out of Stock</div>`:''}
       </div>
       <div style="padding:6px 10px;border-top:1px solid var(--olv);display:flex;justify-content:flex-end;gap:4px">
+        <button class="icon-btn" title="Add stock (a purchase)" onclick="openStock(${item.id})" style="color:var(--p)"><span class="mi material-icons-round" style="font-size:18px">add_shopping_cart</span></button>
         <button class="icon-btn" title="Edit" onclick="editInventory(${item.id})"><span class="mi material-icons-round" style="font-size:18px">edit</span></button>
         <button class="icon-btn" title="Delete" onclick="deleteInventory(${item.id})" style="color:var(--err)"><span class="mi material-icons-round" style="font-size:18px">delete_outline</span></button>
       </div>`;
@@ -1816,7 +1865,7 @@ function onInvCategoryChange(){
 }
 
 function clearInvForm(){
-  ['inv-name','inv-brand','inv-quantity','inv-notes',
+  ['inv-name','inv-brand','inv-quantity','inv-notes','inv-cost',
    'inv-caliber','inv-weight','inv-brass-caliber',
    'inv-primer-mil','inv-powder-type','inv-powder-use'].forEach(id=>{
     const el=document.getElementById(id); if(el) el.value='';
@@ -1908,6 +1957,7 @@ function editInventory(id){
   document.getElementById('inv-quantity').value=item.quantity!=null?item.quantity:'';
   document.getElementById('inv-unit').value=item.unit||'count';
   document.getElementById('inv-notes').value=item.notes||'';
+  document.getElementById('inv-cost').value=item.avg_cost!=null?+item.avg_cost.toFixed(4):'';
   // Restore category-specific fields
   if(item.category==='Bullets'){
     document.getElementById('inv-caliber').value=item.caliber||'';
@@ -1933,6 +1983,7 @@ async function saveInventory(){
     unit:document.getElementById('inv-unit').value,
     weight_grains:extra.weight_grains,
     notes:extra.notes,
+    avg_cost:document.getElementById('inv-cost').value,
   };
   if(!data.category||!data.name){snack('Category and name are required','err');return;}
   document.getElementById('inv-save-btn').disabled=true;
@@ -1946,6 +1997,43 @@ async function saveInventory(){
     if(cb) cb();
   }catch(e){snack('Error: '+e.message,'err')}
   document.getElementById('inv-save-btn').disabled=false;
+}
+
+// ── Cost ──────────────────────────────────────────────────────
+// Each item keeps a running average cost per unit; a purchase with a price is averaged in by quantity.
+function fmtMoney(v){ return '$'+(+v).toFixed(v<1?3:2); }   // a primer is $0.085, so cents alone aren't enough
+function fmtUnitCost(v,unit){ return unit==='count'?`${fmtMoney(v)} each`:`${fmtMoney(v)} / ${unit}`; }
+function weightedCost(qty,avg,amount,price){
+  qty=Math.max(qty||0,0);
+  return avg==null||qty===0?price/amount:(qty*avg+price)/(qty+amount);
+}
+
+let stockItem=null;
+function openStock(id){
+  stockItem=allInventory.find(i=>i.id===id); if(!stockItem) return;
+  document.getElementById('stock-title').textContent='Add stock · '+stockItem.name;
+  document.getElementById('stock-amt-label').textContent=`Amount (${stockItem.unit})`;
+  document.getElementById('stock-now').textContent=`On hand: ${formatQty(stockItem.quantity,stockItem.unit)} ${stockItem.unit}`+
+    (stockItem.avg_cost!=null?` at ${fmtUnitCost(stockItem.avg_cost,stockItem.unit)}`:', no cost yet');
+  document.getElementById('stock-amt').value=''; document.getElementById('stock-price').value='';
+  stockPreview();
+  openModal('stock-overlay');
+}
+function stockPreview(){
+  const amt=parseFloat(document.getElementById('stock-amt').value), price=document.getElementById('stock-price').value;
+  const el=document.getElementById('stock-preview');
+  if(!(amt>0)){ el.textContent='Enter the amount bought. With the price, the cost per unit becomes the average over the old and new stock.'; return; }
+  if(price==='') { el.textContent='No price: the cost per unit stays as it is.'; return; }
+  const p=parseFloat(price);
+  el.textContent=`This purchase: ${fmtUnitCost(p/amt,stockItem.unit)}. New average: ${fmtUnitCost(weightedCost(stockItem.quantity,stockItem.avg_cost,amt,p),stockItem.unit)}.`;
+}
+async function saveStock(){
+  const amt=parseFloat(document.getElementById('stock-amt').value);
+  if(!(amt>0)){ snack('Enter an amount greater than 0','err'); return; }
+  try{
+    await api('POST',`/api/inventory/${stockItem.id}/add`,{amount:amt, price:document.getElementById('stock-price').value});
+    snack(`Added ${amt} ${stockItem.unit}`,'ok'); closeModal('stock-overlay'); await fetchInventory();
+  }catch(e){ snack('Error: '+apiErr(e),'err'); }
 }
 
 async function deleteInventory(id){
@@ -2202,7 +2290,7 @@ const PERF_COLS=[
       :escHtml(r.score_text));
     return dev+re;
   }},
-  {key:'jump',label:'Jump',num:true,cell:r=>r.jump_ambiguous?`<span style="color:var(--warn)" title="${JUMP_AMBIG}">Jump ?</span>`
+  {key:'jump',label:'Jump',num:true,cell:r=>r.jump_ambiguous?`<span style="color:var(--warn);cursor:help" title="${JUMP_AMBIG}" onclick="event.stopPropagation();snack(this.title)">Jump ?</span>`
     :r.jump==null?'—':`<span title="${r.jump<0?'Into the lands':'Off the lands'}: the rifle's touch CBTO for this bullet minus the load's base to ogive">${fmtJump(r.jump)}</span>`},
   {key:'position',label:'Position',cell:r=>r.position?escHtml(POSITION_ABBR[r.position]||r.position):'—'},
   {key:'notes',label:'Notes',cell:r=>r.notes?escHtml(r.notes):'—'},
@@ -2994,6 +3082,7 @@ const LABEL_FIELDS=[
   ]},
 ];
 
+const COST_PARTS=[['bullets','1'],['primers','1'],['powder','1'],['brass','0']];
 async function loadSettings(){
   try{
     settingsCache=await api('GET','/api/settings');
@@ -3004,6 +3093,7 @@ async function loadSettings(){
     setLabelUnit(s.label_units||'mm',false);
     api('GET','/api/version').then(v=>{document.getElementById('app-version').textContent=v.version}).catch(()=>{});
     document.getElementById('s-auto-dec').checked=(s.auto_decrement||'1')==='1';
+    COST_PARTS.forEach(([k,def])=>document.getElementById('s-cost-'+k).checked=(s['cost_'+k]||def)==='1');
     setPerfUnit('speed', s.perf_speed||'fps', false);
     setPerfUnit('angle', s.perf_angle||'MOA', false);
 
@@ -3077,6 +3167,7 @@ async function saveSettings(){
     label_height_mm:document.getElementById('s-label-h').value,
     auto_decrement:document.getElementById('s-auto-dec').checked?'1':'0',
   };
+  COST_PARTS.forEach(([k])=>data['cost_'+k]=document.getElementById('s-cost-'+k).checked?'1':'0');
   LABEL_FIELDS.forEach(group=>{
     group.fields.forEach(f=>{
       if(f.seg) return;
