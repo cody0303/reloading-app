@@ -269,6 +269,7 @@ In **Upload Sessions**, the **Paper target** line turns a photo of a paper targe
    - **Remove**, then tap a circle that isn't a hole (a staple, a mark on the backer).
    - **Two here**, then tap a hole two bullets went through; tap again to make it one. Orange circles are ones you added or that it thinks are two.
    - The zoom buttons make small holes easier to tap; the count at the top is the number of shots.
+   - If the green rings don't sit on the printed ones, tap **Scale**, then the center of the target, then the edge of the black. The holes are measured again from there.
 5. **Use these shots** adds the string to the list. **Holes** on its row opens the photo again.
 
 From there it's like any other string: **Preview**, **Edit** (load, rifle, distance, leaving shots out), the chrono file, and **Save**. Shots are numbered left to right, since a photo can't tell their order, so a chrono session pairs by shot count only. The distance starts at the face's own (100 yd for SR-1, or the distance the target was printed for); change it on the Details tab if it's wrong. A target printed for a distance that matches no official face is scored on the rings as printed.

@@ -30,13 +30,13 @@ def sr1_rings():
                   key=lambda r: r["r"])
 
 DPI = 150                       # the drawn page, before the "camera"
-def draw_page(rings, holes, bullet_mm, marks=True, code="RLT1|NRA_SR|0.50000|1|0.308|letter"):
+def draw_page(rings, holes, bullet_mm, marks=True, code="RLT1|NRA_SR|0.50000|1|0.308|letter", line=2):
     k = DPI / 25.4
     img = np.full((int(H * DPI), int(W * DPI), 3), 250, np.uint8)
     cx, cy = PAGE["cx"] * DPI, PAGE["cy_top"] * DPI
     for r in reversed(rings):
         cv2.circle(img, (int(cx), int(cy)), int(r["r"] * k), (20, 20, 20) if r["dark"] else (250, 250, 250), -1, cv2.LINE_AA)
-        cv2.circle(img, (int(cx), int(cy)), int(r["r"] * k), (250, 250, 250) if r["dark"] else (20, 20, 20), 2, cv2.LINE_AA)
+        cv2.circle(img, (int(cx), int(cy)), int(r["r"] * k), (250, 250, 250) if r["dark"] else (20, 20, 20), line, cv2.LINE_AA)
     if marks:
         img[:int(1.45 * DPI)] = 250; img[int((H - 1.0) * DPI):] = 250
         for x, y in ((0.4, 0.4), (W - 0.9, 0.4), (0.4, H - 0.9), (W - 0.9, H - 0.9)):
@@ -127,6 +127,13 @@ page = draw_page(face_rings, HOLES, BUL, marks=False)
 res = ps.scan(camera(page, tilt=0.0), FACES, printed, face_key="NRA_SR1", bullet_mm=BUL)
 hits, extra = match(res["holes"], HOLES, tol=2.0)
 check(f"official face: straightened from the black, holes within 2 mm ({hits}/{len(HOLES)}, {extra} extra)", res["kind"] == "face" and hits >= 9 and extra <= 1)
+# A full-size phone photo: the printed ring lines outside the black make closed circles too, which mustn't be
+# taken for the black (that shrank the whole target to half size)
+big = draw_page(face_rings, HOLES, BUL, marks=False, line=5)
+cv2.circle(big, (int(PAGE["cx"] * DPI), int(PAGE["cy_top"] * DPI)), int(112 * DPI / 25.4), (20, 20, 20), 6, cv2.LINE_AA)   # a closed ring line outside the black
+res = ps.scan(camera(big, tilt=0.0, size=(5600, 4200)), FACES, printed, face_key="NRA_SR1", bullet_mm=BUL)
+hits, extra = match(res["holes"], HOLES, tol=2.0)
+check(f"official face, full-size photo: the black is the black, holes within 2 mm ({hits}/{len(HOLES)}, {extra} extra)", hits >= 9 and extra <= 1)
 try:
     ps.scan(camera(page), FACES, printed)
     check("official face without a face picked asks for one", False)

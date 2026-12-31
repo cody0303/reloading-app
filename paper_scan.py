@@ -147,14 +147,18 @@ def straighten_printed(img, marks, page):
 
 
 def find_black(img):
-    """The black of an official face: its ellipse ((cx, cy), (axis1, axis2), angle) in the photo, or None."""
-    gray = cv2.GaussianBlur(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), (5, 5), 0)
+    """The black of an official face: its ellipse ((cx, cy), (axis1, axis2), angle) in the photo, or None.
+    Worked out on a copy about 1500 px across, so it behaves the same for every phone's photo size."""
+    k = 1500.0 / max(img.shape[:2])
+    small = cv2.resize(img, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else img
+    k = min(k, 1.0)
+    gray = cv2.GaussianBlur(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), (5, 5), 0)
     # Dark means much nearer the darkest ink than the paper (Otsu's split can take a cream backer as dark)
     lo, hi = np.percentile(gray, 3), np.percentile(gray, 90)
     _, dark = cv2.threshold(gray, float(lo + 0.35 * (hi - lo)), 255, cv2.THRESH_BINARY_INV)
-    k = max(5, int(min(gray.shape) / 60)) | 1
-    dark = cv2.morphologyEx(dark, cv2.MORPH_CLOSE, np.ones((k, k), np.uint8))       # fills holes and white rings
-    cs, _ = cv2.findContours(dark, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    filled = cv2.morphologyEx(dark, cv2.MORPH_CLOSE, np.ones((25, 25), np.uint8))    # fills holes and white rings
+    # Every outline, inner ones too: a printed ring line round the black encloses it
+    cs, _ = cv2.findContours(filled, cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
     best, bestA = None, 0
     for c in cs:
         a = cv2.contourArea(c)
@@ -162,10 +166,16 @@ def find_black(img):
             continue
         el = cv2.fitEllipse(c)
         ea = np.pi * el[1][0] * el[1][1] / 4
-        # A round black fills its ellipse; the dark backer or a shadow doesn't
-        if ea > 0 and 0.85 < a / ea < 1.1 and min(el[1]) / max(el[1]) > 0.6 and a > bestA:
+        # A round black fills its ellipse with ink. A printed ring line also makes a round outline, but it's
+        # empty inside, so the ink inside it is checked, not just its outline.
+        m = np.zeros_like(dark); cv2.drawContours(m, [c], -1, 255, -1)
+        ink = cv2.countNonZero(cv2.bitwise_and(dark, m)) / max(a, 1)
+        if ea > 0 and 0.85 < a / ea < 1.1 and ink > 0.75 and min(el[1]) / max(el[1]) > 0.6 and a > bestA:
             best, bestA = el, a
-    return best
+    if best is None:
+        return None
+    (cx, cy), (w, h), ang = best
+    return ((cx / k, cy / k), (w / k, h / k), ang)
 
 
 def straighten_face(img, ellipse, black_r_mm, half_mm):
