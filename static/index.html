@@ -5319,7 +5319,7 @@ async function smSaveShots(){
 
 // ── Viewer (saved shots) ──────────────────────────────────────
 async function openShotViewer(perfId){
-  smvSeq=null; smvNavUI();
+  smvSeq=null; smvPreviewRe=null; smvNavUI();
   const perf=allPerf.find(p=>p.id===perfId);
   setLoading(true);
   try{
@@ -5787,7 +5787,10 @@ function miStats(s,r){
   const d=miDist(s,r), yd=miUnit(s,r)==='m'?d*1.09361:d;
   let g=0; const xy=rec.filter(x=>x.x_mm!=null&&x.y_mm!=null);
   for(let i=0;i<xy.length;i++) for(let j=i+1;j<xy.length;j++) g=Math.max(g,Math.hypot(xy[i].x_mm-xy[j].x_mm,xy[i].y_mm-xy[j].y_mm));
-  return {n:rec.length, group:xy.length>1?mmToAngular(g,yd,unit):null, unit, score:scoreOf(rec,s.face_id)};
+  // A different face picked: the score the shots get on it (ShotMarker's own stays as the SM score)
+  const face=miFace(s,r), re=face!==s.face_id?rescoreOn(rec,face,s.face_id):null;
+  const score=re&&re[0]&&re[0].rescore!==undefined?scoreOf(re.map(x=>({...x,score:x.rescore})),face):scoreOf(rec,s.face_id);
+  return {n:rec.length, group:xy.length>1?mmToAngular(g,yd,unit):null, unit, score};
 }
 function miSet(i,k,v){ miRows[i][k]=v; miRender(); }
 function miToggleShot(i,idx){ const e=miRows[i].excl; e.has(idx)?e.delete(idx):e.add(idx); miRender(); }
@@ -5812,17 +5815,20 @@ function miPreview(i){
 async function miShowAt(){
   const i=smvSeq.rows[smvSeq.at], s=miStrings[i], r=miRows[i], n=smvSeq.rows.length;
   document.getElementById('smv-cmp-pick').style.display='none';
+  const face=miFace(s,r), shots=rescoreOn(miSel(s,r).map(x=>({...x})),face,s.face_id);
+  smvPreviewRe=shots.length&&shots[0].rescore!==undefined?{origFace:s.face_id}:null;
   await smvShow(`${s.name||'String'} · ${miDist(s,r)} ${miUnit(s,r)}`+(n>1?` (${smvSeq.at+1} of ${n})`:''), null, null,
-    miSel(s,r).map(x=>({...x})), miChronoFor(s,r),
+    shots, miChronoFor(s,r),
     {face_id:miFace(s,r), distance:miDist(s,r), dist_unit:miUnit(s,r)==='yd'?'y':'m', bullet_d_mm:s.bullet_d_mm});
   smvNavUI();
 }
 function miPreviewTab(k){
-  smvSeq=null; smvNavUI();
+  smvSeq=null; smvPreviewRe=null; smvNavUI();
   const t=miTabs[k];
   smvShow(t.title||miTabLabel(t), null, null, [], t.shots.map(x=>({...x,sm_idx:null})));
 }
 let smvSeq=null;
+let smvPreviewRe=null;   // previewing a string on another face than ShotMarker's: {origFace}; its shots carry rescore
 function smvNavUI(){
   const many=!!(smvSeq&&smvSeq.rows.length>1);
   ['smv-prev','smv-next','smv-compare'].forEach(id=>document.getElementById(id).style.display=many?'':'none');
@@ -5944,7 +5950,7 @@ function miRender(){
           <label class="sg-f" style="flex:1 1 170px"><span>Target face</span>${sel(faces.some(([k])=>k===miFace(s,r))?faces:[[miFace(s,r),miFace(s,r)],...faces],miFace(s,r),`miSet(${i},'face',this.value===miStrings[${i}].face_id?'':this.value)`)}</label>
         </div>
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" ${miUseScore(s,r)?'checked':''} onchange="miSet(${i},'useScore',this.checked)"> Use score${st.score?` <b>(${escHtml(st.score)})</b>`:''}</label>
-        <div style="font-size:11px;color:var(--osv)">${miDistChanged(s,r)&&r.useScore==null?`The distance isn't the ${s.distance} ${miSmUnit(s)} ShotMarker was set to, so the score isn't used unless you check it. `:''}${r.face&&r.face!==s.face_id?`Saving scores the shots again on ${escHtml(faceName(r.face))} and keeps ShotMarker's own score.`:'A different target face scores the shots again when saved.'}</div>
+        <div style="font-size:11px;color:var(--osv)">${miDistChanged(s,r)&&r.useScore==null?`The distance isn't the ${s.distance} ${miSmUnit(s)} ShotMarker was set to, so the score isn't used unless you check it. `:''}${r.face&&r.face!==s.face_id?`Scored again on ${escHtml(faceName(r.face))} (the score above, and in Preview); ShotMarker's own score is kept too.`:'A different target face scores the shots again on it.'}</div>
         <label class="sg-f"><span>Notes</span><input class="sg-in" value="${escHtml(r.notes)}" placeholder="Notes…" onchange="miRows[${i}].notes=this.value"></label>`;
       if(r.view==='garmin') body=miTabs.length?`<label class="sg-f"><span>Chrono session</span>${sel([[-1,'— none —'],...miTabs.map((t,k)=>{
           const others=miRows.map((x,j)=>j!==i&&x.tab===k?miStrings[j].name||'string '+(j+1):null).filter(Boolean);
@@ -6619,6 +6625,40 @@ function smvCheckType(type){
 // Muzzle shots follow the target selection: unchecking a target shot also drops the chronograph shot paired
 // with it. Chronograph shots with no pairing, or paired to a shot that was not saved, always count.
 // Record-shot score in ShotMarker's '191-5X' style (same rules as the server's compute_score).
+// A shot's score on a target face from its position, the way the device scores it: 'X', 'V' or the ring value as
+// text, '0' for a miss, null when the position isn't known. Same rules as ring_score in app.py (faces from faces.js).
+function ringScore(x,y,bulletD,face){
+  if(x==null||y==null||!face) return null;
+  const half=(bulletD||7.82)/2, board=face.board||{}, polys=face.polys||[];
+  if(board.w&&board.h&&(Math.abs(x)>board.w/2+half||Math.abs(y)>board.h/2+half)) return '0';
+  const dist=Math.hypot(x,y);
+  for(const p of polys) if(p.top&&hitsPoly(x,y,half+(p.line||0)/2,p.pts)) return String(p.score);
+  for(const r of [...face.rings].sort((a,b)=>a.r-b.r)) if(dist<r.r+half) return String(r.score);
+  for(const p of polys) if(!p.top&&hitsPoly(x,y,half+(p.line||0)/2,p.pts)) return String(p.score);
+  return String(board.score||0);
+}
+// The bullet (a circle of `radius` at x, y) touches a shape: its center is inside, or closer than radius to an edge
+function hitsPoly(x,y,radius,pts){
+  let inside=false;
+  for(let i=0,j=pts.length-1;i<pts.length;j=i++){
+    const [cx,cy]=pts[i], [fx,fy]=pts[j];
+    if((y<cy)!==(y<fy)&&x<(fx-cx)*(y-cy)/(fy-cy)+cx) inside=!inside;
+  }
+  if(inside) return true;
+  for(let i=0;i<pts.length;i++){
+    const [ax,ay]=pts[(i+pts.length-1)%pts.length], [bx,by]=pts[i], dx=bx-ax, dy=by-ay, seg=dx*dx+dy*dy;
+    let t=seg?((x-ax)*dx+(y-ay)*dy)/seg:0; t=t<0?0:t>1?1:t;
+    if(Math.hypot(x-(ax+t*dx),y-(ay+t*dy))<radius) return true;
+  }
+  return false;
+}
+// Shots scored again on another face, ShotMarker's own score kept as score; unchanged when it's the face they came on
+function rescoreOn(shots,faceId,origFace){
+  const face=SM_FACES[faceId];
+  if(!face||face.rescore===false||faceId===origFace) return shots;
+  return shots.map(x=>({...x, rescore:ringScore(x.x_mm,x.y_mm,x.bullet_d_mm,face)}));
+}
+
 function scoreOf(shots,faceId){
   const xv=String(faceId||'').startsWith('IFX')?6:10;
   let total=0,count=0,n=0,kind='X';
@@ -6641,10 +6681,11 @@ function smvUpdateStats(){
   const muzzle=smvChrono.filter(c=>c.sm_idx==null||!pos.has(c.sm_idx)||smvSelected.has(pos.get(c.sm_idx))).map(c=>c.speed_fps);
   const p=allPerf.find(x=>x.id===smvPerfId);
   const face=smvSession&&smvSession.face_id;
-  const hasRe=!!(p&&p.rescore_text);
+  const prev=smvPerfId==null&&smvPreviewRe;          // an unsaved string shown on another face
+  const hasRe=!!(p&&p.rescore_text)||!!prev;
   // ShotMarker's score is hidden when it isn't trusted, unless there is a re-score to show beside it. It was scored on
   // the face the shots were imported on, which matters for what an X is worth (F-Class faces count it as 6).
-  const devFace=(p&&p.orig_face&&p.orig_face!=='?')?p.orig_face:face;
+  const devFace=prev?prev.origFace:(p&&p.orig_face&&p.orig_face!=='?')?p.orig_face:face;
   const all=((p&&p.use_score===0)&&!hasRe)?null:scoreOf(smvShots,devFace);
   const picked=smvShots.filter((_,i)=>smvSelected.has(i));
   let score=all?{all, checked:scoreOf(picked,devFace)}:null;
@@ -6684,7 +6725,7 @@ function smPick(canvasId,clientX,clientY,radiusPx){
 // Per-shot scores are hidden when the session's score is switched off (distance/face changed after import)
 function smvScoreText(s){
   const p=allPerf.find(x=>x.id===smvPerfId);
-  const hasRe=!!(p&&p.rescore_text);
+  const hasRe=!!(p&&p.rescore_text)||!!(smvPerfId==null&&smvPreviewRe);
   return shotScoreLabel(s.score, hasRe?s.rescore:null, !(p&&p.use_score===0)||hasRe);
 }
 function smvLen(mm){ return smvSession&&smvSession.dist_unit==='m'?mm.toFixed(1)+' mm':(mm/25.4).toFixed(2)+' in'; }

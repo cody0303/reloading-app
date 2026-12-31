@@ -218,7 +218,7 @@ Tap **Edit** on a row. Its editor has three tabs:
 - **Shots:** every shot as a button. Tap one to leave it out; left-out shots aren't saved. **Record**, **Sighters**, **All** and **None** check groups at once. Sighters start checked: they're saved, but they don't count toward the score or stats. The shot count, group and score follow what's checked. **Split between loads** is here too (below).
 - **Details:** this string's load, rifle and position (they read "As above" until you change them), date, **distance** and unit, **target face**, **Use score** and notes.
   - Changing the distance unchecks Use score, since a score shot at another distance than ShotMarker was set to doesn't mean much. Check it again if it should count.
-  - Picking a different target face scores the shots again on that face when saved, and keeps ShotMarker's own score.
+  - Picking a different target face scores the shots again on that face straight away: the Shots tab's score and **Preview** show the new score (Preview also shows ShotMarker's own beside it), and saving keeps both. This is how to fix a string ShotMarker was set up on the wrong face for. For a session already saved on the wrong face, change **Target face** in its edit form instead.
 - **Chrono:** which chrono session goes with this string. The chrono shots follow the shots checked on the Shots tab.
 
 Tap **Done** to fold the row back up.
