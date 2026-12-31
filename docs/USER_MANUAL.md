@@ -287,6 +287,14 @@ A session with chrono data but no ShotMarker string opens a speed plot in place 
 
 Each session gets a card with its load, numbers and target side by side.
 
+**Load development** (the third button, next to Overlay and Side by side) lines the sessions up by powder charge, taken from each load's powder weight:
+
+- A table with each load's charge, muzzle average, SD and ES, the **step** in speed from the load before, group size and **vertical** center (how far the group's center sits above or below aim).
+- The smallest step, up or down, is shaded green: the usual first look for a velocity node.
+- Two charts against charge: **Muzzle velocity** (average, with a bar for ± 1 SD) and **Vertical center of the group**. A flat stretch in the first is a velocity node; a flat stretch in the second is a forgiving charge.
+- **Along the bottom** switches between **Charge** and **Load order**. If any load has no powder weight, the loads are shown in order.
+- **Image** and **Report** export this view too.
+
 **Image** saves a picture of the comparison (the target or targets as shown, then each session's muzzle and target velocities and group); on an iPhone or iPad it opens the share sheet, where **Save Image** puts it in Photos. **Report** opens a printable page with the same, as a table; print it or save it as a PDF from there.
 
 ### Edit or delete a session

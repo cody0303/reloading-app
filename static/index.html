@@ -214,6 +214,18 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
 .manual blockquote{border-left:3px solid var(--p);background:var(--sfv);padding:8px 12px;border-radius:var(--rsm)} .manual blockquote p{margin:0}
 .manual code{font-family:'Roboto Mono',monospace;font-size:12.5px;background:var(--sfv);padding:1px 4px;border-radius:4px}
 .manual hr{border:none;border-top:1px solid var(--olv);margin:16px 0} .manual hr+h2{border-top:none;padding-top:0} .manual a{color:var(--p)}
+/* Compare → Load development */
+.ld-tbl{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums;min-width:560px}
+.ld-tbl th,.ld-tbl td{padding:7px 9px;text-align:right;border-bottom:1px solid var(--olv);white-space:nowrap}
+.ld-tbl th{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--osv);font-weight:500;background:var(--sfv)}
+.ld-tbl th:first-child,.ld-tbl td:first-child{text-align:left}
+.ld-tbl tr:last-child td{border-bottom:none}
+.ld-flat{background:#e3f1e4;color:#2e7d32;font-weight:500}
+.ld-charts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:700px){.ld-charts{grid-template-columns:1fr}}
+.ld-chart{border:1px solid var(--olv);border-radius:var(--rlg);padding:10px 12px;min-width:0;display:flex;flex-direction:column;gap:2px;background:#fff;color:#1b1b1f}
+.ld-chart span{font-size:11.5px;color:#5d6170;margin-top:4px}
+.ld-chart canvas{width:100%;display:block}
 /* Upload Sessions: one row per string, opened into its own editor */
 .mi-row{padding:8px 10px;border:1px solid var(--olv);border-radius:var(--rsm);font-size:13px}
 .mi-row.on{border-color:var(--p)}
@@ -592,6 +604,8 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
         style="padding:5px 14px;font-size:12px;border:none;cursor:pointer;font-family:inherit;background:var(--p);color:var(--op);transition:background .15s">Overlay</button>
       <button id="cmp-btn-side" onclick="setCmpMode('side')"
         style="padding:5px 14px;font-size:12px;border:none;cursor:pointer;font-family:inherit;background:transparent;color:var(--osv);transition:background .15s">Side by side</button>
+      <button id="cmp-btn-loaddev" onclick="setCmpMode('loaddev')"
+        style="padding:5px 14px;font-size:12px;border:none;cursor:pointer;font-family:inherit;background:transparent;color:var(--osv);transition:background .15s">Load development</button>
     </div>
     <!-- Sighter toggle -->
     <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--osv);cursor:pointer">
@@ -3628,6 +3642,8 @@ function setCmpMode(m){
   const si=document.getElementById('cmp-btn-side');
   if(ov){ ov.style.background=m==='overlay'?'var(--p)':'transparent'; ov.style.color=m==='overlay'?'var(--op)':'var(--osv)'; }
   if(si){ si.style.background=m==='side'?'var(--p)':'transparent'; si.style.color=m==='side'?'var(--op)':'var(--osv)'; }
+  const ld=document.getElementById('cmp-btn-loaddev');
+  if(ld){ ld.style.background=m==='loaddev'?'var(--p)':'transparent'; ld.style.color=m==='loaddev'?'var(--op)':'var(--osv)'; }
   renderCompare();
 }
 
@@ -3717,6 +3733,11 @@ async function renderCompare(){
   // Target on top and cards below on phones and on an iPad held upright; side by side when there's width to spare
   const isMobile=window.innerWidth<700, stacked=isMobile||window.innerWidth<1000&&window.innerHeight>window.innerWidth;
 
+  if(cmpMode==='loaddev'){
+    content.innerHTML=cmpLoadDevHtml(sessions,allLoads2,allShots);
+    setTimeout(cmpLoadDevDraw,30);
+    return;
+  }
   if(cmpMode==='overlay'){
     // Mobile: canvas full width top, cards below in scrollable column
     // Desktop: canvas left, cards right side-by-side
@@ -3774,9 +3795,100 @@ async function renderCompare(){
   }
 }
 
+// ── Load development: the sessions in charge order, with velocity and vertical center charts ──
+let cmpLdX='charge';   // 'charge' or 'order' along the bottom of the charts
+function cmpLoadDevRows(sessions,loads,shots){
+  const rows=sessions.map((s,i)=>{
+    const rec=(shots[i]||[]).filter(x=>!x.sighter&&x.y_mm!=null), d=+s.distance||0, yd=s.distance_unit==='m'?d*1.09361:d;
+    const ymm=rec.length?rec.reduce((a,x)=>a+x.y_mm,0)/rec.length:null, charge=parseFloat(loads[i]&&loads[i].powder_weight);
+    return {i, s, color:CMP_COLORS[i], name:s.lot_number||'Session '+s.id, charge:isNaN(charge)?null:charge,
+      chargeText:isNaN(charge)?null:charge.toFixed(Math.max(1,(String(charge).split('.')[1]||'').length)),
+      v:s.muzzle_avg_velocity!=null&&s.muzzle_avg_velocity!==''?+s.muzzle_avg_velocity:null, sd:s.muzzle_std_dev!=null?+s.muzzle_std_dev:null,
+      es:s.muzzle_extreme_spread, grp:s.group_size, unit:s.group_unit||'MOA',
+      y:ymm!=null&&yd?mmToAngular(ymm,yd,s.group_unit||'MOA'):null, n:(shots[i]||[]).filter(x=>!x.sighter).length||s.num_shots};
+  });
+  const allCharges=rows.every(r=>r.charge!=null);
+  if(cmpLdX==='charge'&&allCharges) rows.sort((a,b)=>a.charge-b.charge);
+  rows.forEach((r,k)=>{ r.step=k&&r.v!=null&&rows[k-1].v!=null?r.v-rows[k-1].v:null; });
+  return {rows, allCharges, byCharge:cmpLdX==='charge'&&allCharges};
+}
+function cmpLoadDevHtml(sessions,loads,shots){
+  const {rows, allCharges, byCharge}=cmpLoadDevRows(sessions,loads,shots);
+  // The smallest change in speed between neighboring loads, either way: the usual first look for a node
+  const steps=rows.map(r=>r.step).filter(x=>x!=null), min=steps.length?steps.reduce((a,x)=>Math.abs(x)<Math.abs(a)?x:a):null;
+  const r1=v=>v==null||v===''?'—':Math.round(v*10)/10;
+  const seg=(k,t,dis)=>`<button type="button" data-x="${k}" ${dis?'disabled title="Some loads have no powder charge"':''} onclick="cmpLdX=this.dataset.x;renderCompare()" style="padding:6px 12px;font-size:12px;border:none;font-family:inherit;cursor:${dis?'default':'pointer'};background:${(k==='charge'?byCharge:!byCharge)?'var(--p)':'transparent'};color:${(k==='charge'?byCharge:!byCharge)?'var(--op)':dis?'var(--ol)':'var(--osv)'}">${t}</button>`;
+  return `<div style="display:flex;flex-direction:column;gap:12px">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--osv)">Along the bottom:
+      <div style="display:flex;border:1px solid var(--ol);border-radius:20px;overflow:hidden">${seg('charge','Charge',!allCharges)}${seg('order','Load order')}</div>
+      ${allCharges?'':'<span>Charges come from each load\'s powder weight; some are missing, so loads are shown in order.</span>'}</div>
+    <div style="overflow-x:auto;border:1px solid var(--olv);border-radius:var(--rlg)"><table class="ld-tbl">
+      <thead><tr><th>Load</th><th>Charge</th><th>Muzzle</th><th>SD</th><th>ES</th><th>Step</th><th>Group</th><th>Vertical</th></tr></thead><tbody>
+      ${rows.map(r=>`<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${r.color};margin-right:6px"></span>${escHtml(r.name)}
+        <div style="font-size:11px;color:var(--osv)">${escHtml(`${r.s.distance||''}${r.s.distance_unit||''} · ${r.n||'—'} shots`)}</div></td>
+        <td>${r.charge!=null?r.chargeText+' gr':'—'}</td><td>${r.v!=null?Math.round(r.v)+' fps':'—'}</td><td>${r1(r.sd)}</td><td>${r1(r.es)}</td>
+        <td${r.step!=null&&r.step===min?' class="ld-flat"':''}>${r.step==null?'—':(r.step>=0?'+':'')+Math.round(r.step)}</td>
+        <td>${r.grp?r.grp+' '+r.unit:'—'}</td><td>${r.y!=null?(r.y>=0?'+':'')+r.y.toFixed(2)+' '+r.unit:'—'}</td></tr>`).join('')}
+      </tbody></table></div>
+    <div class="ld-charts">
+      <div class="ld-chart"><canvas id="ld-cv-v"></canvas><span>Average, with a bar for ± 1 SD. A flat stretch is a velocity node.</span></div>
+      <div class="ld-chart"><canvas id="ld-cv-y"></canvas><span>Where each group's center sits above or below aim. A flat stretch is a forgiving charge.</span></div>
+    </div>
+    ${min!=null?`<div style="font-size:12px;color:var(--osv)">Smallest speed step: ${min>=0?'+':''}${Math.round(min)} fps, shaded green.</div>`:''}
+  </div>`;
+}
+function cmpLoadDevDraw(){
+  if(!cmpShown) return;
+  const {rows, byCharge}=cmpLoadDevRows(cmpShown.sessions,cmpShown.loads,cmpShown.shots);
+  const steps=rows.map(r=>r.step), real=steps.filter(x=>x!=null), min=real.length?real.reduce((a,x)=>Math.abs(x)<Math.abs(a)?x:a):null, k=min==null?-1:steps.indexOf(min);
+  const xs=rows.map((r,i)=>byCharge?r.charge:i+1);
+  ldChart('ld-cv-v', rows.filter(r=>r.v!=null).map(r=>({x:xs[rows.indexOf(r)], y:r.v, err:r.sd, color:r.color})),
+    {title:'Muzzle velocity', unit:'fps', xLabel:byCharge?'Charge (gr)':'Load', xFmt:byCharge?(v=>v.toFixed(1)):(v=>String(v)), shade:k>0&&rows[k].v!=null?[xs[k-1],xs[k]]:null, digits:0});
+  ldChart('ld-cv-y', rows.filter(r=>r.y!=null).map(r=>({x:xs[rows.indexOf(r)], y:r.y, color:r.color})),
+    {title:'Vertical center of the group', unit:rows[0]?rows[0].unit:'MOA', xLabel:byCharge?'Charge (gr)':'Load', xFmt:byCharge?(v=>v.toFixed(1)):(v=>String(v)), zero:true, digits:1});
+}
+// A small line chart on a canvas, light like the targets so it exports cleanly. pts: [{x, y, err?, color}]
+function ldChart(id,pts,o){
+  const c=document.getElementById(id); if(!c) return;
+  const W=c.clientWidth||320, H=Math.round(W*0.6), dpr=Math.max(2,window.devicePixelRatio||1);
+  c.width=W*dpr; c.height=H*dpr; c.style.height=H+'px';
+  const g=c.getContext('2d'); g.scale(dpr,dpr); g.fillStyle='#ffffff'; g.fillRect(0,0,W,H);
+  if(!pts.length){ g.fillStyle='#5d6170'; g.font='12px system-ui,sans-serif'; g.fillText('No data for this chart',12,24); return; }
+  const ml=58,mr=12,mt=o.title?28:10,mb=34;
+  if(o.title){ g.fillStyle='#1b1b1f'; g.font='600 13px system-ui,sans-serif'; g.textBaseline='top'; g.textAlign='left'; g.fillText(o.title,8,6); }
+  let lo=Math.min(...pts.map(p=>p.y-(p.err||0))), hi=Math.max(...pts.map(p=>p.y+(p.err||0)));
+  if(o.zero){ lo=Math.min(lo,0); hi=Math.max(hi,0); }
+  const pad=(hi-lo)*0.12||1; lo-=pad; hi+=pad;
+  const xv=pts.map(p=>p.x), xs0=Math.min(...xv), xs1=Math.max(...xv), xp=(xs1-xs0)*0.08||0.5, x0=xs0-xp, x1=xs1+xp;
+  const X=x=>ml+(x-x0)/(x1-x0)*(W-ml-mr), Y=y=>mt+(hi-y)/(hi-lo)*(H-mt-mb);
+  g.font='11px system-ui,sans-serif'; g.textBaseline='middle';
+  if(o.shade){ g.fillStyle='#e3f1e4'; g.fillRect(X(o.shade[0]),mt,X(o.shade[1])-X(o.shade[0]),H-mt-mb); }
+  for(let t=0;t<5;t++){ const v=lo+(hi-lo)*t/4, y=Y(v);
+    g.strokeStyle='#e1e3ea'; g.lineWidth=1; g.beginPath(); g.moveTo(ml,y); g.lineTo(W-mr,y); g.stroke();
+    g.fillStyle='#5d6170'; g.textAlign='right'; g.fillText(v.toFixed(o.digits),ml-6,y); }
+  if(o.zero){ g.strokeStyle='#5d6170'; g.setLineDash([4,4]); g.beginPath(); g.moveTo(ml,Y(0)); g.lineTo(W-mr,Y(0)); g.stroke(); g.setLineDash([]); }
+  g.textAlign='center'; g.textBaseline='top'; g.fillStyle='#5d6170';
+  [...new Set(xv)].forEach(x=>g.fillText(o.xFmt(x),X(x),H-mb+6));
+  g.fillText(o.xLabel,(ml+W-mr)/2,H-14);
+  g.save(); g.translate(4,(mt+H-mb)/2); g.rotate(-Math.PI/2); g.fillText(o.unit,0,0); g.restore();
+  g.strokeStyle='#1565c0'; g.lineWidth=2; g.beginPath(); pts.forEach((p,i)=>i?g.lineTo(X(p.x),Y(p.y)):g.moveTo(X(p.x),Y(p.y))); g.stroke();
+  pts.forEach(p=>{
+    if(p.err){ g.strokeStyle=p.color; g.lineWidth=2; g.beginPath(); g.moveTo(X(p.x),Y(p.y-p.err)); g.lineTo(X(p.x),Y(p.y+p.err));
+      g.moveTo(X(p.x)-5,Y(p.y-p.err)); g.lineTo(X(p.x)+5,Y(p.y-p.err)); g.moveTo(X(p.x)-5,Y(p.y+p.err)); g.lineTo(X(p.x)+5,Y(p.y+p.err)); g.stroke(); }
+    g.fillStyle=p.color; g.strokeStyle='#ffffff'; g.lineWidth=2; g.beginPath(); g.arc(X(p.x),Y(p.y),5,0,Math.PI*2); g.fill(); g.stroke();
+  });
+}
+
 // ── Compare exports: the target(s) as drawn, and each session's numbers ──
 function cmpLines(){
   const r1=v=>v==null||v===''?'—':Math.round(v*10)/10;
+  if(cmpMode==='loaddev'){
+    // In charge order, each with its charge, speed step and vertical center
+    const {rows}=cmpLoadDevRows(cmpShown.sessions,cmpShown.loads,cmpShown.shots);
+    return rows.map(r=>({color:r.color, name:r.name+(r.charge!=null?` · ${r.chargeText} gr`:''), when:`${r.s.distance||''}${r.s.distance_unit||''} · ${r.s.date||''}`, load:'',
+      muzzle:r.v!=null?`${Math.round(r.v)} fps · SD ${r1(r.sd)} · ES ${r1(r.es)}`+(r.step!=null?` · step ${r.step>=0?'+':''}${Math.round(r.step)}`:''):'',
+      target:'', group:r.grp?`${r.grp} ${r.unit}`+(r.y!=null?` · vertical center ${r.y>=0?'+':''}${r.y.toFixed(2)} ${r.unit}`:''):'', shots:r.n||''}));
+  }
   return cmpShown.sessions.map((s,i)=>{
     const load=cmpShown.loads[i], rec=(cmpShown.shots[i]||[]).filter(x=>!x.sighter);
     return {color:CMP_COLORS[i], name:s.lot_number||'Session '+s.id, when:`${s.distance||''}${s.distance_unit||''} · ${s.date||''}`,
@@ -3792,16 +3904,16 @@ function cmpCanvases(){ return [...document.querySelectorAll('#cmp-content canva
 function cmpExportImage(){
   if(!cmpShown) return;
   const cv=cmpCanvases(); if(!cv.length) return snack('Nothing to export yet','err');
-  const cols=cv.length===1?1:2, cell=Math.min(900,Math.max(...cv.map(c=>c.width))), W=cell*cols;
+  const cols=cv.length===1?1:2, cell=Math.min(900,Math.max(...cv.map(c=>c.width))), W=cell*cols, cellH=Math.round(cell*Math.max(...cv.map(c=>c.height/c.width)));
   const pad=Math.round(W*0.03), fs=Math.max(14,Math.round(W/55)), lh=fs*1.4, lines=cmpLines();
   const rows=Math.ceil(cv.length/cols), per=5;            // name, then when/load, muzzle, target and group lines
-  const head=pad+fs*1.5+pad/2, imgH=rows*cell, foot=pad+lines.length*(per*lh+lh*0.6)+pad/2;
+  const head=pad+fs*1.5+pad/2, imgH=rows*cellH, foot=pad+lines.length*(per*lh+lh*0.6)+pad/2;
   const C=document.createElement('canvas'), ctx=C.getContext('2d');
   C.width=W; C.height=Math.round(head+imgH+foot);
   ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,C.width,C.height);
   ctx.textBaseline='top'; ctx.fillStyle='#1b1b1f'; ctx.font=`600 ${Math.round(fs*1.2)}px system-ui,sans-serif`;
-  ctx.fillText('Session comparison',pad,pad);
-  cv.forEach((c,k)=>ctx.drawImage(c,(k%cols)*cell,head+Math.floor(k/cols)*cell,cell,cell));
+  ctx.fillText(cmpMode==='loaddev'?'Load development':'Session comparison',pad,pad);
+  cv.forEach((c,k)=>ctx.drawImage(c,(k%cols)*cell,head+Math.floor(k/cols)*cellH,cell,cell*c.height/c.width));
   let y=head+imgH+pad/2;
   lines.forEach(l=>{
     ctx.fillStyle=l.color; ctx.beginPath(); ctx.arc(pad+fs*0.4,y+fs*0.55,fs*0.4,0,Math.PI*2); ctx.fill();
@@ -3827,16 +3939,17 @@ function cmpExportReport(){
   .imgs img{width:100%;border:1px solid #ddd}${cv.length===1?' .imgs{max-width:560px;margin:0 auto 14px}':''} table{border-collapse:collapse;width:100%;font-size:12px}
   th,td{border-bottom:1px solid #e3e3e8;padding:5px 6px;text-align:left;vertical-align:top} th{background:#f4f4f7}
   .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px} .sub{color:#5f5f66;font-size:11px}
+  .ld-tbl td,.ld-tbl th{text-align:right} .ld-tbl td:first-child,.ld-tbl th:first-child{text-align:left} .ld-flat{background:#e3f1e4;color:#2e7d32;font-weight:600}
   .bar{margin-bottom:16px} button{font:inherit;padding:6px 14px;cursor:pointer}
   @media print{.bar{display:none} body{margin:0} .imgs{grid-template-columns:repeat(${cv.length===1?1:2},1fr)}}
 </style></head><body>
 <div class="bar"><button onclick="print()">Print / save as PDF</button></div>
-<h1>Session comparison</h1>
+<h1>${cmpMode==='loaddev'?'Load development':'Session comparison'}</h1>
 <div class="imgs">${cv.map(c=>`<img src="${c.toDataURL('image/png')}" alt="Target">`).join('')}</div>
-<table><thead><tr><th>Session</th><th>Muzzle</th><th>Target velocity</th><th>Group</th><th>Shots</th></tr></thead><tbody>
+${cmpMode==='loaddev'?document.querySelector('#cmp-content .ld-tbl').outerHTML:`<table><thead><tr><th>Session</th><th>Muzzle</th><th>Target velocity</th><th>Group</th><th>Shots</th></tr></thead><tbody>
 ${lines.map(l=>`<tr><td><span class="dot" style="background:${l.color}"></span><b>${e(l.name)}</b><div class="sub">${e(l.when)}${l.load?'<br>'+e(l.load):''}</div></td>
 <td>${e(l.muzzle||'—')}</td><td>${e(l.target||'—')}</td><td>${e(l.group||'—')}</td><td>${e(String(l.shots||'—'))}</td></tr>`).join('')}
-</tbody></table></body></html>`);
+</tbody></table>`}</body></html>`);
   w.document.close();
 }
 
