@@ -3229,7 +3229,7 @@ function editPerformance(id){
     if(perfEditId!==id||!shots.length) return;
     pfSaved={shots, keep:new Set(shots.map(x=>x.idx))}; pfSavedRender();
     // A chrono file added here pairs with the saved shots (and an .xlsx picks the session that lines up with them)
-    pfSmSelected={shots}; pfShotSelected=new Set(shots.map((_,i)=>i));
+    pfSmSelected={shots};
   }).catch(()=>{});
   openModal('perf-overlay');
 }
