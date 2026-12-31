@@ -219,7 +219,8 @@ function runTests(scripts) {
 
   // Import sessions: which Garmin session goes with which string, when the clocks differ by a time zone
   const fm = load(['hmsToSec', 'pfChronoTimeMatch', 'pfPlanFromOffset', 'pfChronoBestOffset', 'pfChronoRecommend', 'pearson', 'pfTimingDisagrees',
-                   'matchTabsToStrings', 'autoChronoPlan']);
+                   'matchTabsToStrings', 'autoChronoPlan', 'chronoClockOffset', 'splitPointsFromTabs']);
+  const hmsToSecT = (t) => { const [h, m, x] = t.split(':').map(Number); return h * 3600 + m * 60 + x; };
   const hms = (sec) => [Math.floor(sec / 3600) % 24, Math.floor(sec / 60) % 60, sec % 60].map((v) => String(v).padStart(2, '0')).join(':');
   const T0 = Date.UTC(2026, 11, 19, 18, 20, 0);                              // 12:20 PM in a UTC-6 time zone
   const mkString = (startSec, gaps) => { let t = startSec; return gaps.map((g, j) => ({ idx: j, v_fps: 2700 + j, ts: T0 + (t += g) * 1000 })); };
@@ -238,6 +239,12 @@ function runTests(scripts) {
   const pa = fm.autoChronoPlan(strB, long);
   check('import: each string takes only its own stretch of the long session', pa.plan.map.filter((j) => j != null).length === 5 && pa.plan.outside.size === 11, pa.plan);
   check('import: two strings can\'t both take the same Garmin shots', JSON.stringify(fm.matchTabsToStrings([strA, strA.map((x) => ({ ...x }))], [tabs[1]])) === '[0,-1]');
+  // Load development: one string, a Garmin session per load. The string splits where each session starts.
+  const ld = mkString(0, [0, 20, 16, 15, 14, 57, 54, 13, 12, 19, 53, 35, 24, 34, 13, 45, 27, 17, 13, 15]);
+  const ldTabs = [ld.slice(15), ld.slice(10, 15), ld.slice(5, 10), ld.slice(0, 5)].map((p) => mkTab(p, 1));   // newest first, like the xlsx
+  check('split: a Garmin session per load splits the string at each one', fm.splitPointsFromTabs(ld, ldTabs).join() === '5,10,15', fm.splitPointsFromTabs(ld, ldTabs));
+  check('split: one Garmin session suggests no split', fm.splitPointsFromTabs(ld, [mkTab(ld, 1)]).length === 0);
+  check('split: sessions from another time of day suggest no split', fm.splitPointsFromTabs(strA, ldTabs.map((t) => t.map((x) => ({ ...x, time: hms(hmsToSecT(x.time) + 7200) })))).length === 0);
   const ap = fm.autoChronoPlan(strB, tabs[2]);
   check('import: a stray shot after the string is left out without asking', ap.plan.outside.has(5) && ap.plan.map.slice(0, 5).join() === '0,1,2,3,4' && ap.how === 'timing', ap);
 

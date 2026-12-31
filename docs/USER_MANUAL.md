@@ -259,6 +259,12 @@ How the Garmin sessions are matched:
 - A Garmin shot can go to only one string.
 - Under each match a note says how it went, for example "22 of 22 paired by timing". An **orange** note means check it: either the pairing is weak, or two strings would take the same Garmin shots. Change the Garmin choice on that row, or check the session in the viewer afterwards.
 
+Splitting a string between loads (load development, for example five shots of each charge in one string):
+
+- **Garmin session per load:** if the Garmin was stopped and restarted for each load, the string is split for you at each Garmin session, and each part gets its own Garmin session. Check the split and pick a load for each part.
+- **By hand:** tap **Split between loads** on the string, then tap the shot where each new load starts. A blue line marks each start; tap the shot again to join it back. Each part becomes its own row with its own Load, Rifle and Position, and is imported as its own session. One Garmin session left running for all the loads works too: each part takes only its own shots from it.
+- **Sighters in a part:** when a part holds sighters, **Count the sighters in this part as record shots** decides whether they count in that load's group and scores. It starts ticked when the Garmin has the sighters in a session with that load's other shots.
+
 Strings already in the app:
 
 - **Fully saved** strings are greyed out with "Already saved as …" and can't be ticked.
