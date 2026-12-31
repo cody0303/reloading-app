@@ -154,7 +154,7 @@ The **label** button on a load's row makes a 50 × 30 mm PDF label (sized for a 
 The **ring** button on a rifle's row shows its total rounds and where they came from:
 
 - Rounds before tracking.
-- Performance sessions: for each session, the largest of the typed shot count, the saved ShotMarker shots (sighters included) and the Garmin shots.
+- Performance sessions: for each session, the largest of the typed shot count, the saved ShotMarker shots (sighters included) and the chrono shots.
 - Match stages scored by hand with no linked session.
 - **Rounds fired elsewhere:** add a date, a count and a note (for example "load development") for anything not recorded in a session.
 
@@ -204,12 +204,12 @@ A session is one string, or one set of shots, fired with one load in one rifle a
 
 1. Performance tab → **Upload Sessions**.
 2. Choose the ShotMarker `.tar`. Every string is listed with distance, shot count, score and time.
-3. Optional: choose the Garmin export. The `.xlsx` (one tab per session) is best; a single CSV also works.
+3. Optional: under **Garmin chronograph**, choose the Garmin export. The `.xlsx` (one tab per session) is best; a single CSV also works.
 4. At the top, set the **Load**, **Rifle** and **Position** used by every string.
 5. Untick strings you don't want.
 6. Tap **Save**. Each ticked string becomes its own session, dated from its shots.
 
-Each row shows small labels for its load, Garmin session and anything you changed on it (blue), or something to check (orange).
+Each row shows small labels for its load, chrono session and anything you changed on it (blue), or something to check (orange).
 
 #### Changing one string before saving
 
@@ -219,35 +219,35 @@ Tap **Edit** on a row. Its editor has three tabs:
 - **Details:** this string's load, rifle and position (they read "As above" until you change them), date, **distance** and unit, **target face**, **Use score** and notes.
   - Changing the distance unticks Use score, since a score shot at another distance than ShotMarker was set to doesn't mean much. Tick it again if it should count.
   - Picking a different target face scores the shots again on that face when saved, and keeps ShotMarker's own score.
-- **Garmin:** which Garmin session goes with this string. The Garmin shots follow the shots ticked on the Shots tab.
+- **Chrono:** which chrono session goes with this string. The chrono shots follow the shots ticked on the Shots tab.
 
 Tap **Done** to fold the row back up.
 
 #### Preview and Compare
 
-**Preview** on a row opens that string in the shot viewer exactly as it would be saved: the ticked shots, the distance, the target face and the Garmin shots. Nothing is saved.
+**Preview** on a row opens that string in the shot viewer exactly as it would be saved: the ticked shots, the distance, the target face and the chrono shots. Nothing is saved.
 
 - **‹ ›** next to the viewer's ✕ step through all the ticked strings (and the one you tapped Preview on); the title shows where you are, for example "(2 of 4)".
 - **Compare** (in the viewer, with two or more strings) lists those strings with tick boxes. Pick the ones you want and tap **Compare** for the overlay or side-by-side view, with each string's muzzle and target velocities and group. Closing Compare goes back to the viewer.
 - Everything else in the viewer works too, including the **Image** and **Report** exports, so this is also the way to look at a friend's file: load it, view the strings you want, and close without saving. No load or rifle is needed for that.
 - Closing the viewer comes back to the list as you left it.
 
-With only a Garmin file loaded, each Garmin session is listed with its own Preview, which opens the speed chart.
+With only a chrono file loaded, each chrono session is listed with its own Preview, which opens the speed chart.
 
-#### How the Garmin sessions are matched
+#### How the chrono sessions are matched
 
-- Each string gets the Garmin session whose shot times line up with it. This works even when the two devices' clocks differ (a different time zone, or a few seconds off), because the difference is the same all day.
-- **One Garmin session left running across several strings** goes to each of them. Each string takes only the Garmin shots in its own stretch of time.
-- A Garmin shot can go to only one string.
-- The Garmin label on each row says how many shots paired. An **orange** label means check it: open **Edit** → **Garmin** for the details, change the session there, or Preview it.
+- Each string gets the chrono session whose shot times line up with it. This works even when the two devices' clocks differ (a different time zone, or a few seconds off), because the difference is the same all day.
+- **One chrono session left running across several strings** goes to each of them. Each string takes only the chrono shots in its own stretch of time.
+- A chrono shot can go to only one string.
+- The chrono label on each row says how many shots paired. An **orange** label means check it: open **Edit** → **Chrono** for the details, change the session there, or Preview it.
 
 #### Splitting a string between loads
 
 For load development, for example five shots of each charge in one string:
 
-- **Garmin session per load:** if the Garmin was stopped and restarted for each load, the string is split for you at each Garmin session, and each part gets its own Garmin session. Check the split and pick a load for each part.
-- **By hand:** open **Edit** on the string, and on the Shots tab tap **Split between loads**, then tap the shot where each new load starts. A blue line marks each start; tap the shot again to join it back. Each part becomes its own row with its own settings, and is saved as its own session. One Garmin session left running for all the loads works too: each part takes only its own shots from it.
-- **Sighters in a part:** when a part holds sighters, **Count the sighters in this part as record shots** (Shots tab) decides whether they count in that load's group and score. It starts ticked when the Garmin has the sighters in a session with that load's other shots.
+- **Chrono session per load:** if the chrono was stopped and restarted for each load, the string is split for you at each chrono session, and each part gets its own chrono session. Check the split and pick a load for each part.
+- **By hand:** open **Edit** on the string, and on the Shots tab tap **Split between loads**, then tap the shot where each new load starts. A blue line marks each start; tap the shot again to join it back. Each part becomes its own row with its own settings, and is saved as its own session. One chrono session left running for all the loads works too: each part takes only its own shots from it.
+- **Sighters in a part:** when a part holds sighters, **Count the sighters in this part as record shots** (Shots tab) decides whether they count in that load's group and score. It starts ticked when the chrono has the sighters in a session with that load's other shots.
 
 #### Strings already in the app
 
@@ -261,12 +261,12 @@ For a session with no ShotMarker file:
 1. **Upload Sessions** → **Add a session by hand (no files)** at the bottom.
 2. Pick the **lot number** (the load), the **firearm**, the date, distance, position.
 3. Type whatever numbers you have: velocity average, SD and ES; group size and its X and Y; number of shots; notes.
-4. Optional: choose a Garmin export for its muzzle velocities: the `.xlsx` or a CSV. An `.xlsx` with several sessions lists them; pick the one for this session (tap another to swap).
+4. Optional: choose the Garmin export for its muzzle velocities: the `.xlsx` or a CSV. An `.xlsx` with several sessions lists them; pick the one for this session (tap another to swap).
 5. Save.
 
-### Garmin velocities in the session form
+### Chrono velocities in the session form
 
-When you add a Garmin file in the session form (by hand, or editing a session), an `.xlsx` with several sessions lists them to pick from; when editing a session with ShotMarker shots, the one that lines up with them in time is picked for you. The Garmin shots are then paired with the session's ShotMarker shots:
+When you add a chrono file in the session form (by hand, or editing a session), an `.xlsx` with several sessions lists them to pick from; when editing a session with ShotMarker shots, the one that lines up with them in time is picked for you. The chrono shots are then paired with the session's ShotMarker shots:
 
 - **Same count, timing agrees:** paired in order, no questions.
 - **Same count, timing disagrees:** you're asked whether to pair by timing (recommended) or by shot order.
@@ -274,9 +274,9 @@ When you add a Garmin file in the session form (by hand, or editing a session), 
   - **Best match** (recommended): by shot times if they line up convincingly, otherwise by the velocity pattern.
   - **Align start** or **Align end**, for when you know which end has the extra shots.
 
-Garmin shots outside the string's time (a warm-up, another string) are left out. Muzzle average, SD and ES are worked out from the Garmin shots that are ticked.
+Chrono shots outside the string's time (a warm-up, another string) are left out. Muzzle average, SD and ES are worked out from the chrono shots that are ticked.
 
-A session with Garmin data but no ShotMarker string opens a speed plot in place of the target.
+A session with chrono data but no ShotMarker string opens a speed plot in place of the target.
 
 ### Compare sessions
 
@@ -303,7 +303,7 @@ Open it with the **target** button on a session's row.
 
 - Pinch or use the **zoom** buttons; **zoom to group** fits the shots; **reset view** goes back.
 - Tap a shot (or hover on a computer) for its details: score, position, velocity, time and time since the last shot. The arrow buttons step through the shots.
-- **Target / Velocity** switches between the target and a velocity plot, when the session has Garmin data.
+- **Target / Velocity** switches between the target and a velocity plot, when the session has chrono data.
 
 ### Which shots count
 
@@ -313,7 +313,7 @@ The **Shots** list under the target has a box per shot. Unticked shots are left 
 
 - **Group** size, X and Y, in MOA or mil (Settings → Performance Data).
 - **Group center:** a blue cross with a line from the aiming point, and its offset, for example "0.6 MOA low · 0.5 MOA right".
-- **Muzzle** (Garmin) and **Target** (ShotMarker) velocity: average, SD and ES.
+- **Muzzle** (chrono) and **Target** (ShotMarker) velocity: average, SD and ES.
 - **Timing:** first shot to last, and the gaps between shots. ShotMarker doesn't record the start command, so the time to the first shot isn't known.
 - **Time limits:** on a match stage with a time limit, it shows the limit and flags a string that went over it, or that has fewer shots than the stage calls for. In fast fire, a pause of more than 20 seconds (the magazine change) starts a new string, and each string is timed on its own.
 - The **load strip** at the bottom: cartridge, bullet, powder and charge, COAL, BTO, jump and primer.
@@ -357,7 +357,7 @@ The arrow on a match expands its stages: score, string times against the limit, 
 
 ## 9. Settings
 
-- **Backup & Restore:** **Download database backup** saves the whole database (loads, inventory, firearms, sessions, ShotMarker and Garmin data, settings) as one file. Download one before big changes, and keep copies somewhere else.
+- **Backup & Restore:** **Download database backup** saves the whole database (loads, inventory, firearms, sessions, ShotMarker and chrono data, settings) as one file. Download one before big changes, and keep copies somewhere else.
 - **Label Generation:** your name, the label size, and which fields print. The public label access key lets printing apps fetch label PDFs without logging in; regenerating it breaks old links.
 - **Inventory:** whether building a load draws stock down, and which components count toward cost per round.
 - **Performance Data:** velocity in fps or m/s; group size in MOA or mil.
@@ -377,13 +377,13 @@ Settings are saved with the **Save** button on the Settings page.
 
 **"not in inventory" on a lands entry.** No inventory bullet has that name, maker and weight. It's only a warning; jump still works if your loads use the same name.
 
-**A Garmin note is orange.** The pairing is weak, or two strings would take the same Garmin shots. Open the session in the viewer and check that the muzzle speeds look right next to the shots, or pick another Garmin session for that string.
+**A chrono label is orange.** The pairing is weak, or two strings would take the same chrono shots. Open the session in the viewer and check that the muzzle speeds look right next to the shots, or pick another chrono session for that string.
 
 **A string is greyed out in Upload sessions.** All its shots are already saved. If only some are, it isn't greyed out; it imports the rest.
 
 **A firearm won't delete.** It still has sessions; the message says how many.
 
-**Times look shifted between ShotMarker and Garmin.** That's expected when the clocks differ. Pairing allows for a constant difference, such as a time zone.
+**Times look shifted between ShotMarker and the chrono.** That's expected when the clocks differ. Pairing allows for a constant difference, such as a time zone.
 
 **The report doesn't open.** Allow pop-ups for the site.
 

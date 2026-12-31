@@ -3123,7 +3123,7 @@ function pfChronoRefresh(){
       pfSetMuzzleFields(avg.toFixed(1),sd.toFixed(1),(Math.max(...speeds)-Math.min(...speeds)).toFixed(1));
     }else pfSetMuzzleFields('','','');
     document.getElementById('pf-ch-count').textContent=`${n} of ${pfChrono.shots.length} selected`;
-    st.innerHTML=`<span style="color:var(--ok)">✓ ${escHtml(pfChrono.title||'Garmin file')} · ${pfChrono.shots.length} shots read${pfChronoAlign?` · aligned to ShotMarker (${pfChronoAlign})`:''}</span>`;
+    st.innerHTML=`<span style="color:var(--ok)">✓ ${escHtml(pfChrono.title||'Chrono file')} · ${pfChrono.shots.length} shots read${pfChronoAlign?` · aligned to ShotMarker (${pfChronoAlign})`:''}</span>`;
     btn.textContent='Replace file…'; clr.style.display=''; selector.style.display='';
   }else{
     selector.style.display='none';
@@ -4479,7 +4479,7 @@ function renderRounds(info){
     </div>
     <div>
       ${row('Before tracking',info.start,'Set in the firearm form')}
-      ${row('Performance sessions',info.sessions,'The most of the typed count, saved ShotMarker shots (sighters included) and Garmin shots')}
+      ${row('Performance sessions',info.sessions,'The most of the typed count, saved ShotMarker shots (sighters included) and chrono shots')}
       ${row('Matches',info.matches,'Stages scored by hand with no linked session')}
       ${row('Logged elsewhere',info.logged,'Entries below')}
     </div>
@@ -5284,7 +5284,7 @@ function smvExportReport(){
     head=['#','Speed','Time','Notes','Counted'];
     rows=smvChrono.map((c,i)=>[c.idx, fmtVel(c.speed_fps), c.time||'', c.notes||'', smvChronoOn(i)?'✓':'']);
   }else{
-    head=['Shot','Score','Across','Up','Velocity','Garmin','Time','Counted'];
+    head=['Shot','Score','Across','Up','Velocity','Chrono','Time','Counted'];
     rows=smvShots.map((s,i)=>{
       const c=smvChrono.find(k=>k.sm_idx===s.idx);
       return [shotShort(s,i), smvScoreText(s), s.x_mm!=null?smvLen(s.x_mm):'', s.y_mm!=null?smvLen(s.y_mm):'',
@@ -5487,7 +5487,7 @@ function miSplitStrip(pi){ return splitStrip(miSource[pi],miSplit[pi],'miSplitAt
 function splitStrip(s,set,fn,pi,garmin){
   set=set||new Set();
   let part=0;
-  return `<div style="margin-top:6px;font-size:12px;color:var(--osv)">Tap the shot where each new load starts${garmin&&set.size&&!set.hand?' (suggested from the Garmin sessions)':''}:</div>
+  return `<div style="margin-top:6px;font-size:12px;color:var(--osv)">Tap the shot where each new load starts${garmin&&set.size&&!set.hand?' (suggested from the chrono sessions)':''}:</div>
     <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">${s.shots.map((x,k)=>{
       const start=k>0&&set.has(k); if(start) part++;
       return `${start?'<span style="width:2px;align-self:stretch;background:var(--p);margin:0 3px;border-radius:1px"></span>':''}<button class="btn btn-sm ${part%2?'btn-tonal':'btn-outlined'}" style="min-width:34px;padding:0 6px;height:28px${x.saved?';opacity:.45':''}${k?'':';cursor:default'}" ${k?`onclick="${fn}(${pi},${k})"`:''} title="${k?(start?'Join to the load before':'Start a new load here'):'The first load starts here'}">${escHtml(x.label||String(k+1))}</button>`;
@@ -5713,7 +5713,7 @@ function miRender(){
   const btn=(icon,label,click,title)=>`<button class="btn btn-text btn-sm" onclick="${click}"${title?` title="${title}"`:''}><span class="mi material-icons-round">${icon}</span>${label}</button>`;
   // Garmin file but no ShotMarker file: each Garmin session can be looked at
   if(!n&&miTabs.length){
-    document.getElementById('mi-rows').innerHTML=`<div style="font-size:12px;color:var(--osv)">Garmin sessions only. To save one, use <b>Add a session by hand</b> below.</div>`+
+    document.getElementById('mi-rows').innerHTML=`<div style="font-size:12px;color:var(--osv)">Chrono sessions only. To save one, use <b>Add a session by hand</b> below.</div>`+
       miTabs.map((t,k)=>`<div class="mi-row"><div class="mi-rh"><strong>${escHtml(miTabLabel(t))}</strong><span style="margin-left:auto"></span>${btn('visibility','Preview',`miPreviewTab(${k})`)}</div></div>`).join('');
   }else document.getElementById('mi-rows').innerHTML=miStrings.map((s,i)=>{
     const r=miRows[i], shots=miShots(s), st=miStats(s,r), first=shots.find(x=>x.ts)||s.shots.find(x=>x.ts);
@@ -5738,16 +5738,16 @@ function miRender(){
       <div style="font-size:12px;color:var(--osv);margin-top:4px">Already saved${s.part?'':' as '+escHtml(done)}</div></div>${split}</div>`;
     const part=s.saved&&!s.part?`<div style="font-size:12px;color:var(--warn);margin-top:4px">${s.saved.shots} of ${s.shots.length} shots already saved (${escHtml(done)}). Saving takes the other ${shots.length}.</div>`:'';
     // Garmin pairing note, and whether two strings would take the same Garmin shots
-    let gNote='', gWarn=false, gLabel='Garmin: none';
+    let gNote='', gWarn=false, gLabel='Chrono: none';
     if(miTabs.length&&r.tab>=0){
       const c=miTabs[r.tab].shots, a=autoChronoPlan(shots,c), paired=a.plan.map.filter(j=>j!=null).length;
       const mine=miChronoTakes(i), shared=miRows.map((x,j)=>j!==i&&x.on&&x.tab===r.tab?j:-1).filter(j=>j>=0);
       const clash=shared.filter(j=>[...miChronoTakes(j)].some(k=>mine.has(k)));
       const nm=j=>miStrings[j].name||'string '+(j+1);
       gWarn=a.weak||clash.length>0;
-      gNote=`${paired} of ${c.length} paired by ${a.how}`+(clash.length?`: some of the same Garmin shots go to ${clash.map(nm).join(', ')}, pick the right session for each`
+      gNote=`${paired} of ${c.length} paired by ${a.how}`+(clash.length?`: some of the same chrono shots go to ${clash.map(nm).join(', ')}, pick the right session for each`
         :a.weak?': check it with Preview':shared.length?' (the rest belong to other strings)':'');
-      gLabel=`Garmin ${miTabLabel(miTabs[r.tab]).split(' · ')[0]} · ${paired} paired`;
+      gLabel=`Chrono ${miTabLabel(miTabs[r.tab]).split(' · ')[0]} · ${paired} paired`;
     }
     const recAll=shots.filter(x=>!x.sighter).length;
     const pills=r.open?'':`<div class="mi-pills">${[
@@ -5785,13 +5785,13 @@ function miRender(){
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" ${miUseScore(s,r)?'checked':''} onchange="miSet(${i},'useScore',this.checked)"> Use score${st.score?` <b>(${escHtml(st.score)})</b>`:''}</label>
         <div style="font-size:11px;color:var(--osv)">${miDistChanged(s,r)&&r.useScore==null?`The distance isn't the ${s.distance} ${miSmUnit(s)} ShotMarker was set to, so the score isn't used unless you tick it. `:''}${r.face&&r.face!==s.face_id?`Saving scores the shots again on ${escHtml(faceName(r.face))} and keeps ShotMarker's own score.`:'A different target face scores the shots again when saved.'}</div>
         <label class="sg-f"><span>Notes</span><input class="sg-in" value="${escHtml(r.notes)}" placeholder="Notes…" onchange="miRows[${i}].notes=this.value"></label>`;
-      if(r.view==='garmin') body=miTabs.length?`<label class="sg-f"><span>Garmin session</span>${sel([[-1,'— none —'],...miTabs.map((t,k)=>{
+      if(r.view==='garmin') body=miTabs.length?`<label class="sg-f"><span>Chrono session</span>${sel([[-1,'— none —'],...miTabs.map((t,k)=>{
           const others=miRows.map((x,j)=>j!==i&&x.tab===k?miStrings[j].name||'string '+(j+1):null).filter(Boolean);
           return [k, miTabLabel(t)+(others.length?` (also on ${others.join(', ')})`:'')];
         })],r.tab,`miSet(${i},'tab',+this.value)`)}</label>${gNote?`<div style="font-size:12px;color:${gWarn?'var(--warn)':'var(--osv)'}">${escHtml(gNote)}</div>`:''}
-        <div style="font-size:11px;color:var(--osv)">The Garmin shots follow the shots ticked on the Shots tab.</div>`
-        :`<div style="font-size:12px;color:var(--osv)">No Garmin file loaded. Choose one at the top to pair muzzle velocities.</div>`;
-      editor=`<div class="mi-edit"><div class="mi-tabs">${tab('shots','Shots')}${tab('details','Details')}${tab('garmin','Garmin')}</div>${body}</div>`;
+        <div style="font-size:11px;color:var(--osv)">The chrono shots follow the shots ticked on the Shots tab.</div>`
+        :`<div style="font-size:12px;color:var(--osv)">No chrono file loaded. Choose one at the top to pair muzzle velocities.</div>`;
+      editor=`<div class="mi-edit"><div class="mi-tabs">${tab('shots','Shots')}${tab('details','Details')}${tab('garmin','Chrono')}</div>${body}</div>`;
     }
     return `<div class="mi-row${r.on?' on':''}">${head}${part}${pills}${editor}</div>`;
   }).join('');
@@ -5927,7 +5927,7 @@ async function smvOpenChronoOnly(perf){
   smvShots=[]; smvSession=null; smvPinned=-1; smvHoverIdx=-1; smvNear=[]; smvRenderCard();
   smvCSel=new Set(smvChrono.map((_,i)=>i));
   smvSetMode('chrono');
-  document.getElementById('smv-info').textContent=`${smvChrono.length} Garmin shots · `+(smvPerfId==null?'not saved':'no ShotMarker string yet (use Replace to add one)');
+  document.getElementById('smv-info').textContent=`${smvChrono.length} chrono shots · `+(smvPerfId==null?'not saved':'no ShotMarker string yet (use Replace to add one)');
   openModal('sm-view-overlay');
   const C=document.getElementById('smv-canvas');
   if(C._icTeardown) C._icTeardown();
