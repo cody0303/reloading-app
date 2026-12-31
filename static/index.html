@@ -204,6 +204,7 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
 .manual blockquote{border-left:3px solid var(--p);background:var(--sfv);padding:8px 12px;border-radius:var(--rsm)} .manual blockquote p{margin:0}
 .manual code{font-family:'Roboto Mono',monospace;font-size:12.5px;background:var(--sfv);padding:1px 4px;border-radius:4px}
 .manual hr{border:none;border-top:1px solid var(--olv);margin:16px 0} .manual hr+h2{border-top:none;padding-top:0} .manual a{color:var(--p)}
+.lb-f:not(:last-child)::after{content:"·";margin-left:12px;color:var(--osv)}
 .manual img{display:block;max-width:min(100%,420px);height:auto;margin:8px 0 14px;border:1px solid var(--olv);border-radius:12px}
 @media(min-width:701px){#loads-body td,#perf-body td,#firearms-body td{white-space:nowrap}}
 .no-data{display:none;flex-direction:column;align-items:center;justify-content:center;padding:60px 24px;gap:10px;color:var(--osv)}
@@ -4559,7 +4560,7 @@ Promise.all([fetchLoads(),fetchFirearms(),fetchAC(),fetchAppSettings(),fetchCour
         </div>
         <div id="smv-shot-items" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:0 4px"></div>
       </div>
-      <div id="smv-load-bar" style="display:none;gap:12px;padding:6px 14px;border-top:1px solid var(--olv);font-size:11px;color:var(--osv);flex-wrap:wrap;background:var(--surface);align-items:center"></div>
+      <div id="smv-load-bar" style="display:none;gap:4px 12px;padding:6px 14px;border-top:1px solid var(--olv);font-size:11px;color:var(--osv);flex-wrap:wrap;background:var(--surface);align-items:center"></div>
     </div>
   </div>
   <div class="mfooter" style="flex-wrap:wrap;gap:6px">
@@ -5033,7 +5034,7 @@ function smvExportParts(){
   }
   if(loose.length) stats.unshift(loose.filter(Boolean).join('   '));
   const load=document.getElementById('smv-load-bar');
-  const loadText=load.style.display==='none'?'':load.innerText.replace(/fiber_manual_record/g,'').replace(/\s*\n\s*/g,' · ').trim();
+  const loadText=load.style.display==='none'?'':load.innerText.replace(/^Load\s*/,'Load: ').replace(/\s*\n\s*/g,' · ').replace('Load: · ','Load: ').trim();
   const p=allPerf.find(x=>x.id===smvPerfId);
   const first=smvShots.find(x=>x.ts);
   const date=p&&p.date?p.date:first?new Date(first.ts).toLocaleDateString():'';
@@ -5484,9 +5485,9 @@ async function smvShowLoadBar(perf){
       jumpText(perf),
       load.primer,
     ].filter(Boolean);
-    loadBar.innerHTML = fields.map(f=>
-      `<span style="display:flex;align-items:center;gap:4px"><span style="color:var(--p);font-size:14px" class="mi material-icons-round">fiber_manual_record</span>${escHtml(f)}</span>`
-    ).join('');
+    // One label for the whole line: a dot before each detail read like a legend of many loads in one colour
+    loadBar.innerHTML = `<span style="font-weight:600;color:var(--os)">Load</span>`+
+      fields.map(f=>`<span class="lb-f">${escHtml(f)}</span>`).join('');
     loadBar.style.display='flex';
   }catch(e){}
 }
