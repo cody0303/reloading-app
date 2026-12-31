@@ -299,14 +299,14 @@ def compute_score(shots, face_id=""):
     if not n:
         return None, None
     # A face with no X or V ring (ISSF C200, Target Rifle D/F) shows just the total, as the device does
-    fd = FACES.get(face_id)
+    fd = get_face(face_id)
     if fd and len(fd.get("score") or []) < 2:
         return total, str(total)
     return total, f"{total}-{count}{kind}"
 
 def _special_value(face_id, marker):
     """Points for an X (or V) hit: the face's own value from faces.js, or the usual one if the face isn't listed."""
-    sc = (FACES.get(face_id) or {}).get("score") or []
+    sc = (get_face(face_id) or {}).get("score") or []
     if len(sc) > 1 and str(sc[1]).upper() == marker and isinstance(sc[0], (int, float)):
         return int(sc[0])
     if marker == "V":
@@ -338,6 +338,27 @@ try:
     FACES = json.loads(_txt[_txt.index("{", _txt.index("SM_FACES")):_txt.rindex("}") + 1])
 except (OSError, ValueError):
     FACES = {}
+
+def get_face(face_id):
+    """A face from faces.js, or one scaled from it for a target printed at another distance: "NRA_SR@0.5" is SR at
+    half size, "NRA_SR@0.5r0.308" the same with its rings reduced for a 0.308 in bullet the way NRA reduced targets
+    are (see target_layout). None for an unknown face."""
+    f = FACES.get(face_id)
+    if f or not face_id or "@" not in face_id:
+        return f
+    base, _, rest = face_id.partition("@")
+    b, m = FACES.get(base), re.fullmatch(r"([0-9.]+)(?:r([0-9.]+))?", rest)
+    if not b or not m or b.get("polys"):
+        return None
+    try:
+        sc, cal = float(m.group(1)), float(m.group(2) or 0)
+    except ValueError:
+        return None
+    sh = (1 - sc) * cal * 25.4 / 2 if cal and sc < 1 else 0.0
+    rings = [{**r, "r": round(r["r"] * sc - sh, 3)} for r in b["rings"] if r["r"] * sc - sh > 0]
+    board = b.get("board") or {}
+    board = {**board, "w": (board.get("w") or 0) * sc, "h": (board.get("h") or 0) * sc} if board else board
+    return {**b, "name": f"{b['name']} x{sc:g}" + (" reduced" if sh else ""), "rings": rings, "board": board}
 
 def ring_score(x_mm, y_mm, bullet_d_mm, face):
     """'X', 'V', or the ring value as text; '0' for a miss. None when the position isn't known.
@@ -400,7 +421,7 @@ def _apply_rescore(conn, pid):
         return
     face = shots[0]["face_id"]
     orig = conn.execute("SELECT orig_face FROM performance WHERE id=?", (pid,)).fetchone()["orig_face"]
-    face_def = FACES.get(face)
+    face_def = get_face(face)
     # Unknown faces, and any flagged rescore:false (scored with polygons, which rings can't describe; no face in
     # faces.js is), can't be re-scored from rings
     if not face_def or face_def.get("rescore") is False or (orig and orig == face):
@@ -1788,13 +1809,17 @@ def target_layout(face, scale, nra, cal_in, paper):
 def target_equivalent(rings):
     """The official NRA/CMP face these printed rings are, within 0.3 mm on every ring; None if there isn't one.
     ShotMarker's own scaled variants ("MR-1 x2/3", "NRA LR x0.8") aren't official targets, so they're left out."""
+    key = target_equivalent_key(rings)
+    return re.sub(r"\s*\(.*\)$", "", FACES[key]["name"]) if key else None
+
+def target_equivalent_key(rings):
     want = [(rg["r"], str(rg["score"]), bool(rg.get("dark"))) for rg in rings]
     for key, f in FACES.items():
         if not key.startswith("NRA_") or " x" in f["name"] or f.get("polys"):
             continue
         have = sorted((rg["r"], str(rg["score"]), bool(rg.get("dark"))) for rg in f["rings"])
         if len(have) == len(want) and all(abs(a[0] - b[0]) <= 0.3 and a[1:] == b[1:] for a, b in zip(want, have)):
-            return re.sub(r"\s*\(.*\)$", "", f["name"])
+            return key
     return None
 
 @app.route("/api/target.pdf")
@@ -1906,6 +1931,45 @@ def target_pdf():
     name = re.sub(r"[^A-Za-z0-9]+", "_", f"target {face['name']} {dist_txt}").strip("_")
     return Response(buf.read(), mimetype="application/pdf",
         headers={"Content-Disposition": f"inline; filename={name}.pdf"})
+
+# ── Paper target photos ───────────────────────────────────────
+@app.route("/api/paper/scan", methods=["POST"])
+def paper_scan_photo():
+    """A photo of a paper target: straightened, with the aim point, the rings and suggested holes (paper_scan.py).
+    A target printed by the app is read from its code; for an official face the person picks `face`."""
+    f = request.files.get("photo")
+    if not f:
+        return jsonify({"error": "No photo"}), 400
+    try:
+        bullet_mm = float(request.form.get("bullet_in") or 0.308) * 25.4
+    except ValueError:
+        return jsonify({"error": "The bullet diameter must be a number"}), 400
+    import paper_scan
+
+    def printed(code):
+        face = FACES.get(code["face"])
+        if not face or face.get("polys") or code["paper"] not in PAPER_IN or not 0.05 <= code["scale"] <= 4:
+            return None
+        L = target_layout(face, code["scale"], code["nra"], code["cal"], code["paper"])
+        page = {"W": L["W"], "H": L["H"], "mark_center": TGT_MARGIN + TGT_MARK / 2, "cx": L["cx"],
+                "cy_top": L["H"] - L["cy"], "top": TGT_TOP, "bottom": TGT_BOTTOM, "margin": TGT_MARGIN}
+        return page, [{"r": rg["r"], "score": rg["score"], "dark": bool(rg.get("dark"))} for rg in L["rings"]]
+    try:
+        res = paper_scan.scan(f.stream.read(), FACES, printed, request.form.get("face") or None, bullet_mm)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    # The face the shots are scored on: the official one these rings are, or the printed face at its scale
+    code = res.get("code")
+    if code:
+        key = target_equivalent_key(res["rings"])
+        if not key:
+            key = f"{code['face']}@{code['scale']:g}" + (f"r{code['cal']:g}" if code["nra"] and code["scale"] < 1 else "")
+        res["face_id"] = key
+    else:
+        res["face_id"] = res["face"]
+    res["face_name"] = (get_face(res["face_id"]) or {}).get("name", res["face_id"])
+    res["bullet_mm"] = round(bullet_mm, 2)
+    return jsonify(res)
 
 # ── ShotMarker ────────────────────────────────────────────────
 
@@ -2022,11 +2086,12 @@ def save_perf_shots(pid):
         group_x    = mm_to_angular(stats["group_x_mm"],   dist_yd, grp_unit)
         group_y    = mm_to_angular(stats["group_y_mm"],   dist_yd, grp_unit)
 
-        sets += ["num_shots=?","avg_velocity=?","std_dev=?","extreme_spread=?",
-                 "group_size=?","group_x=?","group_y=?"]
-        vals += [stats["num_shots"], stats["avg_velocity"],
-                 stats["std_dev"], stats["extreme_spread"],
-                 group_size, group_x, group_y]
+        sets += ["num_shots=?", "group_size=?","group_x=?","group_y=?"]
+        vals += [stats["num_shots"], group_size, group_x, group_y]
+        # Shots with no speeds (a paper target) leave the session's velocities as they are
+        if stats["avg_velocity"] is not None:
+            sets += ["avg_velocity=?","std_dev=?","extreme_spread=?"]
+            vals += [stats["avg_velocity"], stats["std_dev"], stats["extreme_spread"]]
 
     if sets:
         conn.execute(f"UPDATE performance SET {','.join(sets)} WHERE id=?", vals+[pid])

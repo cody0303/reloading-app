@@ -257,6 +257,22 @@ For load development, for example five shots of each charge in one string:
 - **Fully saved** strings are grayed out with "Already saved as …" and can't be checked.
 - **Partly saved** strings (some shots saved in an earlier session) show, for example, "12 of 22 shots already saved (A1). Saving takes the other 10." They start unchecked; check one to save the remaining shots as a new session.
 
+### Paper targets (a photo)
+
+In **Upload Sessions**, the **Paper target** line turns a photo of a paper target into a string, like one from ShotMarker. Each photo is one string.
+
+1. Pick the target face: **Printed by this app** for a target from ☰ → **Print a target** (its corner squares and code give the face and scale), or the official face you shot on (SR-1, for example).
+2. Enter the **bullet diameter** in inches.
+3. **Choose photo…** and take or pick the photo. Hold the camera square to the target, with the whole page in the picture. An app-printed target can be at an angle or upside down; an official face needs to be photographed square on and upright.
+4. The straightened target opens with the holes it found circled in green. Check them:
+   - **Add**, then tap a hole it missed. Holes in the black are the easiest to miss.
+   - **Remove**, then tap a circle that isn't a hole (a staple, a mark on the backer).
+   - **Two here**, then tap a hole two bullets went through; tap again to make it one. Orange circles are ones you added or that it thinks are two.
+   - The zoom buttons make small holes easier to tap; the count at the top is the number of shots.
+5. **Use these shots** adds the string to the list. **Holes** on its row opens the photo again.
+
+From there it's like any other string: **Preview**, **Edit** (load, rifle, distance, leaving shots out), the chrono file, and **Save**. Shots are numbered left to right, since a photo can't tell their order, so a chrono session pairs by shot count only. The distance starts at the face's own (100 yd for SR-1, or the distance the target was printed for); change it on the Details tab if it's wrong. A target printed for a distance that matches no official face is scored on the rings as printed.
+
 ### Add a session by hand
 
 For a session with no ShotMarker file:
@@ -422,6 +438,10 @@ Settings are saved with the **Save** button on the Settings page.
 **"The black doesn't fit on this paper."** The target's black is wider than the page. Pick larger paper or a shorter shooting distance.
 
 **A printed target measures wrong.** The printer scaled it. Print again at **Actual size** (100%), with no **Fit to page** or **Shrink oversized pages**.
+
+**A paper target photo says to pick the target face.** The app's code or corner squares weren't all in the photo. Take it again with the whole page in it, or pick the face.
+
+**"The black wasn't found."** Photograph an official face square on, with all of the black in the picture and no strong shadow across it.
 
 **The report doesn't open.** Allow pop-ups for the site.
 

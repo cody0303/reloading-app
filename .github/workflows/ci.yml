@@ -3,7 +3,8 @@ name: CI
 # Kept cheap on purpose (GitHub Free gives 2,000 Actions minutes a month, billed per job rounded up):
 # - runs only for pushes to main that change code, tests or the Dockerfile, so docs-only commits cost nothing
 # - cancels an older run when a newer push arrives
-# - installs nothing: the tests stub Flask and use the Python and Node already on the runner
+# - installs only OpenCV and NumPy, for the paper target photo tests; the other tests stub Flask and use the
+#   Python and Node already on the runner
 # - gives up after 5 minutes
 # Release builds (release.yml) run the same tests before publishing, so a tag can never ship untested code.
 on:
@@ -12,6 +13,7 @@ on:
     paths:
       - 'app.py'
       - 'sm_decode.py'
+      - 'paper_scan.py'
       - 'static/**'
       - 'tests/**'
       - 'requirements.txt'
@@ -34,3 +36,8 @@ jobs:
 
       - name: Frontend tests
         run: node tests/frontend.test.js
+
+      - name: Paper target photo tests
+        run: |
+          python3 -m pip install --quiet --break-system-packages opencv-python-headless==5.1.0.95 numpy==2.4.6
+          python3 tests/test_paper.py

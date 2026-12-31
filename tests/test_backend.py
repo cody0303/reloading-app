@@ -848,6 +848,9 @@ check("target: NRA/CMP equivalents found from the rings", [TE("NRA_SR", 0.5, Tru
       == ["SR-1", "MR-31", "MR-52", "SR"], [TE("NRA_SR", 0.5, True), TE("NRA_MR1", 100 / 600, True)])
 check("target: no equivalent without the reduction, with a small bullet, or for ShotMarker's scaled variants",
       [TE("NRA_SR", 0.5, False), TE("NRA_SR", 0.5, True, 0.224), TE("NRA_MR1", 2 / 3, False)] == [None, None, None])
+gf = ns["get_face"]("NRA_SR@0.5r0.308")
+check("faces: a printed target's scaled face matches SR-1, the same as the page's", gf and [round(2 * r["r"] / 25.4, 2) for r in gf["rings"][:3]] == [1.35, 3.35, 6.35]
+      and ns["get_face"]("NRA_SR@0.5")["rings"][0]["r"] == 19.05 and ns["get_face"]("NRA_SR@x") is None and ns["get_face"]("TRD@0.5") is None, gf and gf["rings"][:2])
 request.args = {"face": "TRD", "dist": "100", "fdist": "100"}
 r = ns["target_pdf"]()
 check("target: a face drawn with shapes, not rings, is refused", isinstance(r, tuple) and r[1] == 400, r)

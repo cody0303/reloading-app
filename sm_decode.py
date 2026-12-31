@@ -160,9 +160,12 @@ def compute_stats(shots):
       group_x_mm        - horizontal spread: max_x - min_x (mm)
       group_y_mm        - vertical spread:   max_y - min_y (mm)
     """
-    rec = [s for s in shots if not s.get('sighter') and s.get('v_fps')]
+    # Every record shot counts toward the group; the speeds come from those that have one (a paper target has
+    # none, and ShotMarker sometimes misses one)
+    rec_all = [s for s in shots if not s.get('sighter')]
+    rec = [s for s in rec_all if s.get('v_fps')]
     n = len(rec)
-    if n == 0:
+    if not rec_all:
         return {
             'num_shots': 0, 'avg_velocity': None, 'std_dev': None,
             'extreme_spread': None, 'group_size_mm': None,
@@ -171,12 +174,12 @@ def compute_stats(shots):
 
     # Velocity stats
     vs  = [s['v_fps'] for s in rec]
-    avg = sum(vs) / n
-    sd  = math.sqrt(sum((v - avg) ** 2 for v in vs) / n) if n > 1 else 0
-    es_vel = round(max(vs) - min(vs), 1) if n > 1 else 0
+    avg = sum(vs) / n if n else None
+    sd  = math.sqrt(sum((v - avg) ** 2 for v in vs) / n) if n > 1 else (0 if n else None)
+    es_vel = round(max(vs) - min(vs), 1) if n > 1 else (0 if n else None)
 
     # Group measurements (mm) — only for shots with valid coordinates
-    coord_shots = [s for s in rec if s.get('x_mm') is not None and s.get('y_mm') is not None]
+    coord_shots = [s for s in rec_all if s.get('x_mm') is not None and s.get('y_mm') is not None]
     group_size_mm = None
     group_x_mm    = None
     group_y_mm    = None
@@ -195,9 +198,9 @@ def compute_stats(shots):
         group_size_mm = round(max_dist, 2)
 
     return {
-        'num_shots':      n,
-        'avg_velocity':   round(avg, 1),
-        'std_dev':        round(sd, 1),
+        'num_shots':      len(rec_all),
+        'avg_velocity':   round(avg, 1) if avg is not None else None,
+        'std_dev':        round(sd, 1) if sd is not None else None,
         'extreme_spread': es_vel,
         'group_size_mm':  group_size_mm,
         'group_x_mm':     group_x_mm,

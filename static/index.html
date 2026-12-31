@@ -372,6 +372,17 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
 .tgt-info{display:grid;gap:8px;font-size:13px;min-width:0}
 .tgt-fit{padding:6px 10px;border-radius:8px;font-size:12px}
 @media(max-width:480px){.tgt-prev{grid-template-columns:1fr}.tgt-prev svg{max-width:260px;justify-self:center}}
+.pt-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 16px;border-bottom:1px solid var(--olv)}
+.pt-tools{display:flex;border:1px solid var(--ol);border-radius:999px;overflow:hidden}
+.pt-tools button{border:none;background:transparent;color:var(--osv);font:500 13px 'Roboto',sans-serif;padding:0 14px;min-height:36px;cursor:pointer}
+.pt-tools button+button{border-left:1px solid var(--ol)}
+.pt-tools button.on{background:var(--p);color:#fff}
+.pt-zoom{display:flex}
+.pt-count{margin-left:auto;font:500 14px 'Roboto Mono',monospace}
+.pt-stage{overflow:auto;flex:1;min-height:0;background:#777;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+.pt-canvas{position:relative;width:100%;margin:0 auto}
+.pt-canvas img{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none;pointer-events:none}
+.pt-canvas svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
 .toggle-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--olv);gap:12px}
 .toggle-row:last-child{border-bottom:none}
 .toggle-label{font-size:14px;color:var(--os)}
@@ -858,6 +869,30 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
   <div class="mfooter">
     <button class="btn btn-tonal" onclick="closeModal('tgt-overlay')">Cancel</button>
     <button class="btn btn-filled" id="tgt-make" onclick="tgtMake()"><span class="mi material-icons-round">picture_as_pdf</span>Make PDF</button>
+  </div>
+</div>
+</div>
+
+<!-- Paper target: check the holes found in a photo -->
+<div class="overlay modal-lg" id="pt-overlay" style="z-index:530">
+<div class="modal" style="max-width:860px;width:96vw">
+  <div class="mhdr">
+    <div class="mhdr-icon"><span class="mi material-icons-round">adjust</span></div>
+    <div class="mtitle">Paper target <span id="pt-face-name" style="font-size:13px;color:var(--osv);font-weight:400"></span></div>
+    <button class="icon-btn" onclick="closeModal('pt-overlay')"><span class="mi material-icons-round">close</span></button>
+  </div>
+  <div class="pt-bar">
+    <div class="pt-tools" role="group" aria-label="Tool">
+      <button data-tool="add" class="on" onclick="ptTool('add')">Add</button><button data-tool="del" onclick="ptTool('del')">Remove</button><button data-tool="two" onclick="ptTool('two')">Two here</button>
+    </div>
+    <div class="pt-zoom"><button class="icon-btn" onclick="ptZoom(-1)" title="Zoom out"><span class="mi material-icons-round">zoom_out</span></button><button class="icon-btn" onclick="ptZoom(1)" title="Zoom in"><span class="mi material-icons-round">zoom_in</span></button></div>
+    <div class="pt-count" id="pt-count"></div>
+  </div>
+  <div class="pt-stage" id="pt-stage"><div class="pt-canvas" id="pt-canvas"><img id="pt-img" alt="The target, straightened"><svg id="pt-svg"></svg></div></div>
+  <div class="mfooter">
+    <span id="pt-note" style="flex:1;font-size:12px;color:var(--osv)">Found holes are green. Check each one; add any missed, especially in the black.</span>
+    <button class="btn btn-tonal" onclick="closeModal('pt-overlay')">Cancel</button>
+    <button class="btn btn-filled" onclick="ptDone()"><span class="mi material-icons-round">check</span>Use these shots</button>
   </div>
 </div>
 </div>
@@ -1392,6 +1427,19 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
         <input type="file" accept=".tar" id="mi-sm-file" style="display:none" onchange="miLoadShotMarker(event)">
       </label>
       <button class="btn btn-text btn-sm" id="mi-sm-clear" style="display:none" onclick="miClearShotMarker()"><span class="mi material-icons-round">close</span>Clear</button>
+    </div>
+    <div style="padding:10px 16px;border-bottom:1px solid var(--olv);background:var(--sfv);display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <span class="mi material-icons-round" style="color:var(--p);font-size:20px">adjust</span>
+      <div style="flex:1 1 200px;min-width:0">
+        <div style="font-size:13px;font-weight:500">Paper target</div>
+        <div style="font-size:11px;color:var(--osv)" id="pt-status">A photo of the target, square on. Each photo is one string.</div>
+      </div>
+      <select class="sg-in" id="pt-face" style="flex:0 1 190px;height:36px" title="Target face"></select>
+      <label class="sg-f" style="flex:0 0 86px;flex-direction:row;align-items:center;gap:4px" title="Bullet diameter (in)"><input class="sg-in" id="pt-bullet" type="number" step=".001" inputmode="decimal" value="0.308" style="height:36px"></label>
+      <label class="btn btn-tonal btn-sm" style="cursor:pointer;margin:0">
+        <span class="mi material-icons-round">photo_camera</span>Choose photo…
+        <input type="file" accept="image/*" id="pt-file" style="display:none" onchange="ptLoadPhoto(event)">
+      </label>
     </div>
     <div style="padding:10px 16px;border-bottom:1px solid var(--olv);background:var(--sfv);display:flex;align-items:center;gap:10px;flex-wrap:wrap">
       <span class="mi material-icons-round" style="color:var(--p);font-size:20px">speed</span>
@@ -3335,7 +3383,7 @@ function pfFillFaceOptions(selected){
   const sel=document.getElementById('pf-face');
   const ids=Object.keys(SM_FACES);
   if(selected&&!ids.includes(selected)) ids.unshift(selected);
-  sel.innerHTML='<option value="">—</option>'+ids.map(k=>`<option value="${escHtml(k)}">${escHtml((SM_FACES[k]&&SM_FACES[k].name)||k)}</option>`).join('');
+  sel.innerHTML='<option value="">—</option>'+ids.map(k=>`<option value="${escHtml(k)}">${escHtml(faceName(k))}</option>`).join('');
   sel.value=selected||'';
 }
 
@@ -4214,7 +4262,21 @@ function shotScoreLabel(device,rescore,showDevice){
   if(rescore!=null&&rescore!==''&&String(rescore)!==String(device)) return dev?`${dev} → ${rescore}`:String(rescore);
   return dev;
 }
-function faceName(id){ return (SM_FACES[id]&&SM_FACES[id].name)||id||''; }
+// A face from faces.js, or one scaled from it for a target printed at another distance: "NRA_SR@0.5" is SR at
+// half size, "NRA_SR@0.5r0.308" the same with its rings reduced for a 0.308" bullet the NRA way (get_face in app.py)
+function getFace(id){
+  if(!id) return null;
+  if(SM_FACES[id]) return SM_FACES[id];
+  const FACE_CACHE=getFace.cache||(getFace.cache={});
+  if(id in FACE_CACHE) return FACE_CACHE[id];
+  const [base,rest]=id.split('@'), b=SM_FACES[base], m=/^([0-9.]+)(?:r([0-9.]+))?$/.exec(rest||'');
+  if(!b||!m||b.polys) return FACE_CACHE[id]=null;
+  const sc=+m[1], cal=+(m[2]||0), sh=cal&&sc<1?(1-sc)*cal*25.4/2:0;
+  const board=b.board?{...b.board, w:(b.board.w||0)*sc, h:(b.board.h||0)*sc}:b.board;
+  return FACE_CACHE[id]={...b, name:`${b.name} x${+sc.toFixed(5)}${sh?' reduced':''}`,
+    rings:b.rings.filter(r=>r.r*sc-sh>0).map(r=>({...r, r:+(r.r*sc-sh).toFixed(3)})), board};
+}
+function faceName(id){ const f=getFace(id); return (f&&f.name)||id||''; }
 
 // "95-3X" -> 3. Anything not in ShotMarker's total-count style gives null.
 function parseXCount(txt){
@@ -5122,12 +5184,12 @@ const SM_SUPPORTED=new Set(Object.keys(SM_FACES));
 const SM_GRAY='#888884', SM_WHITE='#ffffff';
 // Default fallback = NRA MR-1
 function smGetRings(face_id){
-  return (SM_FACES[face_id]||SM_FACES["NRA_MR1"]).rings;
+  return (getFace(face_id)||SM_FACES["NRA_MR1"]).rings;
 }
 // How far out the target reaches, in mm, which sets the drawing scale. For a circular face this is its outermost ring,
 // exactly what the code used before shapes existed; a face with no rings (Target Rifle D/F) uses its outline instead.
 function smFaceExtent(face_id){
-  const f=SM_FACES[face_id]||SM_FACES["NRA_MR1"];
+  const f=getFace(face_id)||SM_FACES["NRA_MR1"];
   let r=f.rings&&f.rings.length?f.rings[f.rings.length-1].r:0;
   (f.polys||[]).forEach(p=>p.pts.forEach(q=>{ r=Math.max(r,Math.hypot(q[0],q[1])); }));
   return r||500;
@@ -5538,7 +5600,7 @@ async function smvShow(title, perfId, perf, shots, chrono, session){
   document.getElementById('smv-view-toggle').style.display=both?'flex':'none';
   document.querySelectorAll('#smv-view-toggle button').forEach(b=>b.classList.toggle('on',b.dataset.kind==='target'));
   const rec=shots.filter(s=>!s.sighter);
-  document.getElementById('smv-info').textContent=`${rec.length} record · ${smvSession.face_id} · ${smvSession.distance}${smvSession.dist_unit}`+(perfId==null?' · not saved':'');
+  document.getElementById('smv-info').textContent=`${rec.length} record · ${faceName(smvSession.face_id)} · ${smvSession.distance}${smvSession.dist_unit}`+(perfId==null?' · not saved':'');
   smvBuildShotList();
   smvUpdateStats();
 
@@ -5841,12 +5903,106 @@ function splitStrip(s,set,fn,pi,garmin){
     }).join('')}</div>`;
 }
 
+// ── Paper target photos ──
+// A photo is straightened on the server (paper_scan.py), which suggests holes. Here they're checked, added or
+// removed, and become a string in Upload Sessions like a ShotMarker one: shots in mm from the aim point, y up.
+let ptScan=null, ptHoles=[], ptToolNow='add', ptZoomLvl=1, ptEditPi=-1;
+function ptFill(){
+  const sel=document.getElementById('pt-face'); if(sel.options.length) return;
+  sel.innerHTML='<option value="">Printed by this app</option>'+Object.entries(SM_FACES).filter(([,f])=>!f.polys)
+    .map(([k,f])=>`<option value="${escHtml(k)}">${escHtml(f.name)}</option>`).join('');
+}
+async function ptLoadPhoto(event){
+  const file=event.target.files[0]; event.target.value=''; if(!file) return;
+  const st=document.getElementById('pt-status'), was=st.textContent;
+  st.textContent='Reading the target…';
+  const form=new FormData(); form.append('photo',file);
+  form.append('face',document.getElementById('pt-face').value);
+  form.append('bullet_in',document.getElementById('pt-bullet').value||'0.308');
+  try{
+    const r=await fetch('/api/paper/scan',{method:'POST',body:form}), d=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(d.error||'The photo could not be read');
+    ptEditPi=-1; ptOpen(d, d.holes.flatMap(h=>Array.from({length:h.n},(_,k)=>({x:h.x_mm+k*0.3, y:h.y_mm, found:true}))));
+    st.textContent=was;
+  }catch(e){ st.textContent=was; snack(e.message,'err'); }
+}
+function ptOpen(scan, holes){
+  ptScan=scan; ptHoles=holes; ptZoomLvl=1;
+  document.getElementById('pt-img').src=scan.image;
+  document.getElementById('pt-svg').setAttribute('viewBox',`0 0 ${scan.size[0]} ${scan.size[1]}`);
+  document.getElementById('pt-face-name').textContent=scan.face_name||'';
+  ptApplyZoom(); ptTool('add'); ptDraw(); openModal('pt-overlay');
+}
+function ptTool(t){ ptToolNow=t; document.querySelectorAll('.pt-tools button').forEach(b=>b.classList.toggle('on',b.dataset.tool===t)); }
+function ptZoom(d){ ptZoomLvl=Math.min(4,Math.max(1,ptZoomLvl*(d>0?1.5:1/1.5))); ptApplyZoom(); }
+function ptApplyZoom(){ document.getElementById('pt-canvas').style.width=(ptZoomLvl*100)+'%'; }
+function ptDraw(){
+  const s=ptScan, k=s.px_per_mm, [cx,cy]=s.center, svg=document.getElementById('pt-svg');
+  const rr=(s.bullet_mm||7.82)/2*k+6, sw=Math.max(2,s.size[0]/400);
+  let h=s.rings.map(r=>`<circle cx="${cx}" cy="${cy}" r="${r.r*k}" fill="none" stroke="#2fbf5b" stroke-opacity=".55" stroke-width="${sw/2}"/>`).join('');
+  // Holes on the same spot (marked as two) are drawn once with their count
+  const spots=[];
+  ptHoles.forEach(p=>{ const q=spots.find(o=>Math.hypot(o.x-p.x,o.y-p.y)<1); q?q.n++:spots.push({...p,n:1}); });
+  h+=spots.map(p=>{ const X=cx+p.x*k, Y=cy-p.y*k, col=p.found&&p.n===1?'#2fbf5b':'#ff9d2e';
+    return `<circle cx="${X}" cy="${Y}" r="${rr}" fill="none" stroke="${col}" stroke-width="${sw}"/>`+
+      (p.n>1?`<text x="${X+rr}" y="${Y-rr}" fill="${col}" font-size="${rr*1.1}" font-weight="700" font-family="Roboto,sans-serif">×${p.n}</text>`:''); }).join('');
+  svg.innerHTML=h;
+  document.getElementById('pt-count').textContent=`${ptHoles.length} shot${ptHoles.length===1?'':'s'}`;
+}
+function ptNear(x,y){
+  let best=-1, bd=(ptScan.bullet_mm||7.82)*0.9;
+  ptHoles.forEach((p,i)=>{ const d=Math.hypot(p.x-x,p.y-y); if(d<bd){ bd=d; best=i; } });
+  return best;
+}
+document.addEventListener('click',e=>{
+  const svg=e.target.closest&&e.target.closest('#pt-svg'); if(!svg||!ptScan) return;
+  const b=svg.getBoundingClientRect(), s=ptScan;
+  const px=(e.clientX-b.left)/b.width*s.size[0], py=(e.clientY-b.top)/b.height*s.size[1];
+  const x=(px-s.center[0])/s.px_per_mm, y=(s.center[1]-py)/s.px_per_mm, i=ptNear(x,y);
+  if(ptToolNow==='add'){ if(i<0) ptHoles.push({x:+x.toFixed(1), y:+y.toFixed(1)}); }
+  else if(ptToolNow==='del'){ if(i>=0) ptHoles.splice(i,1); }
+  else if(i>=0){
+    // Two here: a second bullet through the same hole; tapped again, back to one
+    const p=ptHoles[i], same=ptHoles.filter(q=>Math.hypot(q.x-p.x,q.y-p.y)<1);
+    if(same.length>1) ptHoles.splice(ptHoles.indexOf(same[same.length-1]),1);
+    else ptHoles.push({x:p.x+0.3, y:p.y, found:p.found});
+  }
+  ptDraw();
+});
+// The shots as a string for Upload Sessions, numbered left to right
+function ptShots(scan, holes){
+  const face=getFace(scan.face_id), bul=scan.bullet_mm||7.82;
+  return [...holes].sort((a,b)=>a.x-b.x||b.y-a.y).map((p,i)=>({idx:i, label:String(i+1), sighter:false,
+    score:ringScore(p.x,p.y,bul,face)??'', x_mm:+p.x.toFixed(1), y_mm:+p.y.toFixed(1), x_moa:null, y_moa:null, v_fps:null, temp_c:null, ts:null}));
+}
+// The distance a target is shot at: the face's own distance, times the scale it was printed at
+function ptDistance(scan){
+  const base=SM_FACES[(scan.face_id||'').split('@')[0]], d=base&&tgtFaceDist(base.name);
+  if(!d) return {d:100, u:'y'};
+  const sc=scan.code&&!SM_FACES[scan.face_id]?scan.code.scale:1;
+  return {d:+(d.d*sc).toFixed(1), u:d.u==='m'?'m':'y'};
+}
+function ptDone(){
+  if(!ptHoles.length){ snack('Add the holes first','err'); return; }
+  const scan=ptScan, shots=ptShots(scan,ptHoles);
+  if(ptEditPi>=0){
+    const src=miSource[ptEditPi]; src.shots=shots; src.paper.holes=ptHoles.map(p=>({...p}));
+    const r=miRowState[ptEditPi+':0']; if(r) r.excl=new Set();
+  }else{
+    const n=miSource.filter(x=>x.paper).length+1, dist=ptDistance(scan);
+    miSource.push({name:`Paper target ${n}`, paper:{scan, holes:ptHoles.map(p=>({...p}))}, face_id:scan.face_id, distance:dist.d,
+      dist_unit:dist.u, bullet_d_mm:scan.bullet_mm, saved:null, shots});
+    miRowState[(miSource.length-1)+':0']=miNewRow(true);
+  }
+  closeModal('pt-overlay'); miBuild(); miRender();
+}
+function ptEdit(pi){ const src=miSource[pi]; ptEditPi=pi; ptOpen(src.paper.scan, src.paper.holes.map(p=>({...p}))); }
 function openMultiImport(){
   const opt=(v,t)=>`<option value="${escHtml(v)}">${escHtml(t)}</option>`;
   document.getElementById('mi-lot').innerHTML=opt('','— pick a load —')+allLoads.filter(l=>l.lot_number).map(l=>opt(l.lot_number,[l.lot_number,l.cartridge,l.bullet_type].filter(Boolean).join(' · '))).join('');
   document.getElementById('mi-gun').innerHTML=opt('','— no rifle —')+allFirearms.map(f=>opt(f.id,f.name)).join('');
   document.getElementById('mi-pos').innerHTML=[...document.getElementById('pf-position').options].map(o=>opt(o.value,o.textContent)).join('');
-  miRender();
+  ptFill(); miRender();
   openModal('mi-overlay');
 }
 
@@ -5854,13 +6010,14 @@ async function miLoadShotMarker(event){
   const file=event.target.files[0]; event.target.value=''; if(!file) return;
   document.getElementById('mi-sm-status').textContent='Decoding…';
   try{
-    miSource=(await readUpload('/api/shotmarker/upload',file)).filter(s=>s.shots.length);
-    if(!miSource.length) throw new Error('No shots found in this export');
+    const sm=(await readUpload('/api/shotmarker/upload',file)).filter(s=>s.shots.length);
+    if(!sm.length) throw new Error('No shots found in this export');
+    miSource=[...sm, ...miSource.filter(s=>s.paper)];         // paper targets already added stay
     miSplit={}; miSplitOpen={}; miRowState={};
     // Strings already saved can't be checked; one split between loads (some shots saved) starts unchecked
     miSource.forEach((s,pi)=>{ miRowState[pi+':0']=miNewRow(!s.saved); });
     document.getElementById('mi-sm-status').textContent=`${file.name} · ${miSource.length} string${miSource.length===1?'':'s'}`;
-  }catch(e){ miSource=[]; snack(e.message,'err'); document.getElementById('mi-sm-status').textContent='A .tar export: every string in it is listed'; }
+  }catch(e){ miSource=miSource.filter(s=>s.paper); snack(e.message,'err'); document.getElementById('mi-sm-status').textContent='A .tar export: every string in it is listed'; }
   miSuggestSplits(); miBuild(); miAutoMatch(); miRender();
 }
 
@@ -5884,7 +6041,7 @@ function miSuggestSplits(){
     if(pts.length) miSplitOpen[pi]=true;
   });
 }
-function miClearShotMarker(){ miSource=[]; miSplit={}; miSplitOpen={}; miRowState={}; miStrings=[]; miRows=[]; miRender();
+function miClearShotMarker(){ miSource=miSource.filter(s=>s.paper); miSplit={}; miSplitOpen={}; miRowState={}; miSource.forEach((s,pi)=>{ miRowState[pi+':0']=miNewRow(true); }); miBuild(); miRender();
   document.getElementById('mi-sm-status').textContent='A .tar export: every string in it is listed'; }
 function miClearGarmin(){ miTabs=[]; miSuggestSplits(); miBuild(); miRows.forEach(r=>r.tab=-1); miRender();
   document.getElementById('mi-ch-status').textContent='Optional: the .xlsx export (one tab per session) or a CSV, matched to the strings by time'; }
@@ -6080,7 +6237,7 @@ function miRender(){
         <span style="color:var(--osv);font-size:12px">${miDist(s,r)} ${miUnit(s,r)} · ${full?s.shots.filter(x=>!x.sighter).length:st.n} shots</span>
         ${s.group_text&&!s.saved&&!s.part&&!r.excl.size?`<span style="color:var(--p);font-size:12px;font-weight:500">${escHtml(s.group_text)}</span>`:''}</label>
         <span style="color:var(--osv);font-size:11px;margin-left:auto">${escHtml(when)}</span>
-        ${full?'':btn('visibility','Preview',`miPreview(${i})`,'Open in the shot viewer without saving')+btn(r.open?'expand_less':'edit',r.open?'Done':'Edit',`miSet(${i},'open',${!r.open})`)}
+        ${full?'':(miSource[s.pi].paper&&!s.part?btn('adjust','Holes',`ptEdit(${s.pi})`,'Check the holes on the photo'):'')+btn('visibility','Preview',`miPreview(${i})`,'Open in the shot viewer without saving')+btn(r.open?'expand_less':'edit',r.open?'Done':'Edit',`miSet(${i},'open',${!r.open})`)}
       </div>`;
     // The split control sits on a string's first row (its first part, once split)
     const lead=!s.part||s.part===1, src=miSource[s.pi];
@@ -6133,7 +6290,7 @@ function miRender(){
           <label class="sg-f" style="flex:1 1 130px"><span>Date</span><input class="sg-in" type="date" value="${escHtml(r.date||(first?localDate(first.ts):''))}" onchange="miSet(${i},'date',this.value)"></label>
           <label class="sg-f" style="flex:1 1 90px"><span>Distance</span><input class="sg-in" type="number" inputmode="decimal" value="${miDist(s,r)}" onchange="miSet(${i},'dist',this.value===''||+this.value===+miStrings[${i}].distance?'':this.value)"></label>
           <label class="sg-f" style="flex:0 1 80px"><span>Unit</span>${sel([['yd','yd'],['m','m']],miUnit(s,r),`miSet(${i},'unit',this.value===miSmUnit(miStrings[${i}])?'':this.value)`)}</label>
-          <label class="sg-f" style="flex:1 1 170px"><span>Target face</span>${sel(faces.some(([k])=>k===miFace(s,r))?faces:[[miFace(s,r),miFace(s,r)],...faces],miFace(s,r),`miSet(${i},'face',this.value===miStrings[${i}].face_id?'':this.value)`)}</label>
+          <label class="sg-f" style="flex:1 1 170px"><span>Target face</span>${sel(faces.some(([k])=>k===miFace(s,r))?faces:[[miFace(s,r),faceName(miFace(s,r))],...faces],miFace(s,r),`miSet(${i},'face',this.value===miStrings[${i}].face_id?'':this.value)`)}</label>
         </div>
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" ${miUseScore(s,r)?'checked':''} onchange="miSet(${i},'useScore',this.checked)"> Use score${st.score?` <b>(${escHtml(st.score)})</b>`:''}</label>
         <div style="font-size:11px;color:var(--osv)">${miDistChanged(s,r)&&r.useScore==null?`The distance isn't the ${s.distance} ${miSmUnit(s)} ShotMarker was set to, so the score isn't used unless you check it. `:''}${r.face&&r.face!==s.face_id?`Scored again on ${escHtml(faceName(r.face))} (the score above, and in Preview); ShotMarker's own score is kept too.`:'A different target face scores the shots again on it.'}</div>
@@ -6179,7 +6336,7 @@ async function miSave(){
         date:r.date||(first?localDate(first.ts):new Date().toISOString().slice(0,10)), notes:r.notes||null,
         distance:dist, distance_unit:unit, group_unit:settingsCache.perf_angle||'MOA'});
       await api('POST',`/api/performance/${perf.id}/shots`,{shots:send, face_id:s.face_id, distance:dist, dist_unit:unit==='yd'?'y':'m',
-        bullet_d_mm:s.bullet_d_mm, use_score:miUseScore(s,r), resync:miDistChanged(s,r), face_override:r.face||null});
+        bullet_d_mm:s.bullet_d_mm, use_score:miUseScore(s,r), resync:!!s.paper||miDistChanged(s,r), face_override:r.face||null});
       // Paired as a single import would pair them; Garmin shots outside the string, or paired with shots left
       // out, are left out too
       if(r.tab>=0) await api('POST',`/api/performance/${perf.id}/chrono`,{shots:miChronoFor(s,r)});
@@ -6469,7 +6626,7 @@ function smRender(canvasId, shots, selected, zl, panX, panY, bulletD, faceId, hi
     ctx.lineWidth=Math.max(0.8,2); ctx.stroke();
   }
   // Faces scored with shapes (Target Rifle D/F): the scoring outline(s). Listed inner first, so drawn last-to-first
-  const shapes=(SM_FACES[faceKey]||{}).polys||[];
+  const shapes=(getFace(faceKey)||{}).polys||[];
   for(let i=shapes.length-1;i>=0;i--){
     const sh=shapes[i];
     ctx.beginPath();
@@ -6840,7 +6997,7 @@ function hitsPoly(x,y,radius,pts){
 }
 // Shots scored again on another face, ShotMarker's own score kept as score; unchanged when it's the face they came on
 function rescoreOn(shots,faceId,origFace){
-  const face=SM_FACES[faceId];
+  const face=getFace(faceId);
   if(!face||face.rescore===false||faceId===origFace) return shots;
   return shots.map(x=>({...x, rescore:ringScore(x.x_mm,x.y_mm,x.bullet_d_mm,face)}));
 }
@@ -6856,7 +7013,7 @@ function scoreOf(shots,faceId){
     else if(/^\d+$/.test(sc)){ total+=parseInt(sc,10); n++; }
   });
   // A face with no X or V (ISSF C200, Target Rifle D/F) shows just the total, like the device and the server do
-  const def=(typeof SM_FACES!=='undefined'&&SM_FACES[faceId])||null;
+  const def=(typeof SM_FACES!=='undefined'&&getFace(faceId))||null;
   if(n&&def&&(def.score||[]).length<2) return String(total);
   return n?`${total}-${count}${kind}`:null;
 }
