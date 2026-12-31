@@ -38,6 +38,9 @@
   --s1:0 1px 3px rgba(0,0,0,.4),0 1px 2px rgba(0,0,0,.3);
   --s2:0 3px 6px rgba(0,0,0,.4);--s3:0 8px 24px rgba(0,0,0,.5);
 }
+/* Taps act at once on iPad/iPhone: no waiting to see if a tap is the first half of a double-tap zoom, which
+   swallowed the second of two quick taps (ticking shots one after another). Pinch zoom still works. */
+html{touch-action:manipulation}
 body{font-family:'Roboto',sans-serif;background:var(--bg);color:var(--os);min-height:100vh;display:flex;flex-direction:column;transition:background .25s,color .25s}
 
 /* ── Nav ── */
