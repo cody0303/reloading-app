@@ -844,7 +844,7 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
     <div class="field"><select class="fselect" id="tgt-paper" onchange="tgtDraw()">
       <option value="letter">Letter 8.5 × 11</option><option value="legal">Legal 8.5 × 14</option><option value="tabloid">Tabloid 11 × 17</option><option value="a4">A4</option><option value="a3">A3</option>
     </select><label class="flabel">Paper</label></div>
-    <div class="field" id="tgt-cal-f"><input class="finput" type="number" inputmode="decimal" step=".001" id="tgt-cal" value="0.308" placeholder=" " oninput="tgtDraw()"><label class="flabel">Bullet diameter (in)</label></div>
+    <div class="field" id="tgt-cal-f"><input class="finput" type="number" inputmode="decimal" step=".001" id="tgt-cal" value="0.308" placeholder=" " oninput="tgtDraw()"><label class="flabel">Bullet diameter, in (official targets use 0.308)</label></div>
     <label class="toggle-sub f-full" id="tgt-nra-row" style="display:flex;gap:8px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="tgt-nra" checked onchange="tgtDraw()" style="margin-top:2px">
       <span><b style="color:var(--os);font-weight:500">Score like full distance</b>: shrinks each ring by the bullet the way NRA reduced targets are made, so scores match the full-size face</span></label>
     <div class="f-full tgt-prev">
