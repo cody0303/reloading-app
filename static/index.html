@@ -95,6 +95,10 @@ body{font-family:'Roboto',sans-serif;background:var(--bg);color:var(--os);min-he
 /* Desktop: the table scrolls inside its card, so the horizontal scrollbar stays at the bottom of the screen
    (not the bottom of a long list) and the header row stays visible while scrolling down. */
 @media(min-width:701px){.table-wrap{max-height:calc(100vh - 230px);min-height:200px}}
+/* Pages with a floating Add button. Phones: room below the last card. Desktop: the table runs to the bottom of the
+   window (see fitTables) so the button floats over its rows, with room inside to scroll the last row clear of it. */
+.fab-body{margin:12px;padding-bottom:80px}
+@media(min-width:701px){.fab-body{padding-bottom:0} .fab-body .table-wrap{padding-bottom:76px}}
 /* Slim scrollbars in the theme colours (Firefox, then Chrome/Safari/Edge) */
 *{scrollbar-width:thin;scrollbar-color:var(--ol) transparent}
 ::-webkit-scrollbar{width:10px;height:10px}
@@ -436,7 +440,7 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
     </div>
     <button class="btn btn-text btn-sm" onclick="clearLoadsFilter()"><span class="mi material-icons-round">filter_alt_off</span>Clear</button>
   </div>
-  <div style="margin:12px;padding-bottom:80px">
+  <div class="fab-body">
     <div class="card table-wrap cardable">
       <div class="row-cards" id="loads-cards"></div>
       <table><thead><tr id="loads-head"></tr></thead><tbody id="loads-body"></tbody></table>
@@ -503,7 +507,7 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
     <button class="btn btn-filled btn-sm" style="margin-left:8px" onclick="openCompare()"><span class="mi material-icons-round">compare</span>Compare</button>
     <button class="btn btn-text btn-sm" onclick="clearPerfSelection()"><span class="mi material-icons-round">close</span>Cancel</button>
   </div>
-  <div style="margin:12px;padding-bottom:80px">
+  <div class="fab-body">
     <div class="card table-wrap cardable">
       <div class="row-cards" id="perf-cards"></div>
       <table>
@@ -1413,6 +1417,7 @@ function navigate(page,skipFetch) {
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.nav-link').forEach(l=>l.classList.toggle('active',l.dataset.page===page));
   document.getElementById('page-'+page).classList.add('active');
+  fitTables();
   if(skipFetch) return;
   if(page==='loads')       fetchLoads();
   if(page==='inventory')   fetchInventory();
@@ -1532,6 +1537,13 @@ function colScreenChanged(){
 }
 if(narrowMQ.addEventListener) narrowMQ.addEventListener('change',colScreenChanged);
 window.addEventListener('resize',colScreenChanged);
+// Desktop: each table's box reaches down to the bottom of the window, whatever sits above it on that page
+function fitTables(){
+  requestAnimationFrame(()=>document.querySelectorAll('.page.active .table-wrap').forEach(el=>{
+    el.style.maxHeight=narrowMQ.matches?'':Math.max(200,innerHeight-(el.getBoundingClientRect().top+scrollY)-12)+'px';
+  }));
+}
+window.addEventListener('resize',fitTables);
 
 COL_TABLES.loads={defs:LOAD_COLS,defaults:LOAD_COL_DEFAULTS,redraw:()=>{
   buildLoadsHead();
@@ -2392,6 +2404,7 @@ const CMP_COLORS=['#185FA5','#993C1D','#0F6E56','#533AB7'];
 
 function updatePerfSelUI(){
   const n=perfSelected.size;
+  fitTables();                                  // the selection bar above the table comes and goes
   const bar=document.getElementById('perf-sel-bar');
   const addFab=document.getElementById('perf-add-fab');
   const cmpFab=document.getElementById('perf-compare-fab');
