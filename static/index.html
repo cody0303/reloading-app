@@ -416,11 +416,6 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
   </div>
   <div class="nav-end">
     <button class="icon-btn" onclick="openHelp()" title="Help: the user manual"><span class="mi material-icons-round">help_outline</span></button>
-    <button class="icon-btn" onclick="exportCSV()" title="Export CSV"><span class="mi material-icons-round">download</span></button>
-    <label class="icon-btn" title="Import CSV" style="cursor:pointer">
-      <span class="mi material-icons-round">upload</span>
-      <input type="file" accept=".csv" style="display:none" onchange="importCSV(event)">
-    </label>
   </div>
 </nav>
 
@@ -603,7 +598,7 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
     <!-- Backup & Restore -->
     <div class="settings-card">
       <h3><span class="mi material-icons-round">backup</span>Backup & Restore</h3>
-      <div class="toggle-row" style="border-bottom:none">
+      <div class="toggle-row">
         <div>
           <div class="toggle-label">Download database backup</div>
           <div class="toggle-sub">Downloads the complete SQLite database — all loads, inventory, firearms, performance, settings, and ShotMarker data.</div>
@@ -611,6 +606,17 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
         <a class="btn btn-tonal btn-sm" href="/api/backup" download="reloading_backup.db" style="text-decoration:none">
           <span class="mi material-icons-round">download</span>Backup
         </a>
+      </div>
+      <div class="toggle-row" style="flex-wrap:wrap;gap:8px;border-bottom:none">
+        <div style="flex:1 1 240px">
+          <div class="toggle-label">Loads as a spreadsheet (CSV)</div>
+          <div class="toggle-sub">Export downloads the Loads table as a CSV file. Import adds the loads in a CSV file to the table.</div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-tonal btn-sm" onclick="exportCSV()"><span class="mi material-icons-round">download</span>Export</button>
+          <label class="btn btn-tonal btn-sm" style="cursor:pointer;margin:0"><span class="mi material-icons-round">upload</span>Import
+            <input type="file" accept=".csv" style="display:none" onchange="importCSV(event)"></label>
+        </div>
       </div>
     </div>
 

@@ -135,7 +135,7 @@ The **label** button on a load's row makes a 50 × 30 mm PDF label (sized for a 
 ### Find, sort, export
 
 - Type in the search boxes above the table to filter; tap a column heading to sort.
-- The download and upload buttons at the top right of the screen export the loads table as CSV and import one.
+- Settings → Backup & Restore → **Loads as a spreadsheet (CSV)**: **Export** downloads the Loads table as a CSV file, and **Import** adds the loads in a CSV file.
 - The **target** button on a load's row lists that lot's performance sessions.
 
 ## 5. Firearms
