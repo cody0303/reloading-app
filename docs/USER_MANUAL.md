@@ -374,6 +374,7 @@ The arrow on a match expands its stages: score, string times against the limit, 
 ## 9. Settings
 
 - **Backup & Restore:** **Download database backup** saves the whole database (loads, inventory, firearms, sessions, ShotMarker and chrono data, settings) as one file. Download one before big changes, and keep copies somewhere else. **Loads as a spreadsheet (CSV)** exports the Loads table, or imports loads from a CSV; loads whose lot number is already in the log are skipped, so importing an export again adds nothing twice.
+- **Paper Targets:** **Print a target** makes an exact-size PDF of a target face (see below).
 - **Label Generation:** your name, the label size, and which fields print. The public label access key lets printing apps fetch label PDFs without logging in; regenerating it breaks old links.
 - **Inventory:** whether building a load draws stock down, and which components count toward cost per round.
 - **Performance Data:** velocity in fps or m/s; group size in MOA or mil.
@@ -382,6 +383,17 @@ The arrow on a match expands its stages: score, string times against the limit, 
 - **About:** the version running.
 
 Settings are saved with the **Save** button on the Settings page.
+
+### Print a target
+
+Settings → Paper Targets → **Print a target**.
+
+1. Pick the **Target face**. **Face is made for** fills in from the face's name (SR is 200 yd, for example); type it in when the name doesn't say.
+2. Enter the distance you're **Shooting at**, and pick the **Paper**.
+3. When the face is reduced, **Score like full distance** (checked to start) shrinks each ring slightly to allow for the bullet, the way NRA reduced targets are made, so a shot scores what it would at full distance. Enter your **Bullet diameter**. SR at 100 yd with a 0.308" bullet comes out as an SR-1 (X 1.35", 10 3.35", 9 6.35"). Uncheck it for a straight scale.
+4. The preview shows the page and the printed ring sizes. **Make PDF** opens it.
+
+Print it at **Actual size** (100%), not **Fit to page**, and check the scale bar at the bottom with a ruler: it should measure exactly 4 in (10 cm on A4 and A3). Each page also has four corner squares and a small code with the face and scale; they're for reading a photo of the target later. The heading has blanks for the date, load and rifle.
 
 ## 10. Questions and fixes
 
@@ -404,6 +416,10 @@ Settings are saved with the **Save** button on the Settings page.
 **A CSV import skipped loads.** Their lot numbers are already in the log. If the file came from Excel and nothing imported, save it again as **CSV UTF-8**.
 
 **Times look shifted between ShotMarker and the chrono.** That's expected when the clocks differ. Pairing allows for a constant difference, such as a time zone.
+
+**"The black doesn't fit on this paper."** The target's black is wider than the page. Pick larger paper or a shorter shooting distance.
+
+**A printed target measures wrong.** The printer scaled it. Print again at **Actual size** (100%), with no **Fit to page** or **Shrink oversized pages**.
 
 **The report doesn't open.** Allow pop-ups for the site.
 

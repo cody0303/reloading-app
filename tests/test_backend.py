@@ -832,6 +832,28 @@ r = ns["import_csv"]()
 check("CSV import: a file that isn't UTF-8 gets a clear 400", isinstance(r, tuple) and r[1] == 400, r)
 request.files = {}
 
+# ── printed targets ───────────────────────────────────────────
+TL = ns["target_layout"]
+L = TL(FACES["NRA_SR"], 0.5, True, 0.308, "letter")
+dia = [round(2 * rg["r"] / 25.4, 2) for rg in L["rings"][:4]]
+check("target: SR at 100 yd with NRA reduction prints the official SR-1 rings", dia == [1.35, 3.35, 6.35, 9.35] and "error" not in L, dia)
+dia = [round(2 * rg["r"] / 25.4, 2) for rg in TL(FACES["NRA_SR"], 0.5, False, 0.308, "letter")["rings"][:3]]
+check("target: without the reduction it's a straight half size", dia == [1.5, 3.5, 6.5], dia)
+dia = [round(2 * rg["r"] / 25.4, 2) for rg in TL(FACES["NRA_SR"], 1.0, True, 0.308, "letter")["rings"][:3]]
+check("target: full size is never reduced", dia == [3.0, 7.0, 13.0], dia)
+check("target: a black too big for the paper is refused", "doesn't fit" in TL(FACES["NRA_MR1"], 1.0, False, 0.308, "letter").get("error", ""))
+check("target: it fits on bigger paper once it's small enough", "error" not in TL(FACES["NRA_MR1"], 100 / 600, True, 0.308, "letter"))
+request.args = {"face": "TRD", "dist": "100", "fdist": "100"}
+r = ns["target_pdf"]()
+check("target: a face drawn with shapes, not rings, is refused", isinstance(r, tuple) and r[1] == 400, r)
+request.args = {"face": "NRA_SR", "dist": "abc", "fdist": "200"}
+r = ns["target_pdf"]()
+check("target: a distance that isn't a number gets a 400", isinstance(r, tuple) and r[1] == 400, r)
+request.args = {"face": "NRA_SR", "dist": "100", "fdist": "200", "paper": "napkin"}
+r = ns["target_pdf"]()
+check("target: an unknown paper size gets a 400", isinstance(r, tuple) and r[1] == 400, r)
+request.args = {}
+
 shutil.rmtree(TMP, ignore_errors=True)
 print("\n%d/%d passed" % (sum(results), len(results)))
 sys.exit(0 if all(results) else 1)

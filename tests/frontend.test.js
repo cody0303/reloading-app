@@ -248,6 +248,18 @@ function runTests(scripts) {
   const rsShots = [{ x_mm: 5, y_mm: 5, bullet_d_mm: 7.82, score: 'X' }];
   check('re-score: the shots keep ShotMarker\'s score and gain the new face\'s', rs.rescoreOn(rsShots, 'NRA_MR1FC', 'NRA_MR1')[0].score === 'X' && rs.rescoreOn(rsShots, 'NRA_MR1FC', 'NRA_MR1')[0].rescore != null);
   check('re-score: nothing to do on the face they came on', rs.rescoreOn(rsShots, 'NRA_MR1', 'NRA_MR1') === rsShots);
+  // Printed targets: the face's own distance from its name, and the same printed rings as target_layout in app.py
+  const tg = new Function(facesSrc + '\n' + grab('tgtFaceDist') + '\n' + grab('tgtCalc') +
+    '\nconst TGT_PAPER={letter:[8.5,11]},TGT_MARGIN=0.4,TGT_TOP=1.45,TGT_BOTTOM=1.0;\nreturn {tgtFaceDist, tgtCalc, SM_FACES};')();
+  const fd = (n) => JSON.stringify(tg.tgtFaceDist(n));
+  check('target: face distances read from their names',
+    fd('SR-1 (100)') === '{"d":100,"u":"yd"}' && fd('C-1 (300m)') === '{"d":300,"u":"m"}' && fd('C-2 (200y)') === '{"d":200,"u":"yd"}' &&
+    fd('LR (800-1000)') === '{"d":1000,"u":"yd"}' && fd('FC 600m/700y') === '{"d":600,"u":"m"}' && fd('IBS 600 BR') === '{"d":600,"u":"yd"}' &&
+    fd('MR-1 x2/3') === 'null' && fd('ISSF C50') === 'null', [fd('SR-1 (100)'), fd('MR-1 x2/3')]);
+  const tc = tg.tgtCalc(tg.SM_FACES.NRA_SR, 100, 'yd', 200, 'yd', true, 0.308, 'letter');
+  check('target: SR at 100 yd with the NRA reduction is an SR-1', tc.rings.slice(0, 3).map((r) => (2 * r.r / 25.4).toFixed(2)).join() === '1.35,3.35,6.35' && !tc.error);
+  check('target: meters and yards mix', Math.abs(tg.tgtCalc(tg.SM_FACES.NRA_SR, 100, 'm', 200, 'yd', false, 0.308, 'letter').scale - 100 / 182.88) < 1e-9);
+  check('target: a black too big for the paper is an error', /doesn't fit/.test(tg.tgtCalc(tg.SM_FACES.NRA_MR1, 600, 'yd', 600, 'yd', true, 0.308, 'letter').error || ''));
   // Load development: one string, a Garmin session per load. The string splits where each session starts.
   const ld = mkString(0, [0, 20, 16, 15, 14, 57, 54, 13, 12, 19, 53, 35, 24, 34, 13, 45, 27, 17, 13, 15]);
   const ldTabs = [ld.slice(15), ld.slice(10, 15), ld.slice(5, 10), ld.slice(0, 5)].map((p) => mkTab(p, 1));   // newest first, like the xlsx

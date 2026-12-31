@@ -355,6 +355,12 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
 .settings-card h3 .mi{color:var(--p);font-size:20px}
 .settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media(max-width:480px){.settings-grid{grid-template-columns:1fr}}
+.tgt-pair{display:grid;grid-template-columns:1fr 84px;gap:8px}
+.tgt-prev{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:14px;align-items:start}
+.tgt-prev svg{width:100%;height:auto;background:#fff;box-shadow:var(--s1);border-radius:2px}
+.tgt-info{display:grid;gap:8px;font-size:13px;min-width:0}
+.tgt-fit{padding:6px 10px;border-radius:8px;font-size:12px}
+@media(max-width:480px){.tgt-prev{grid-template-columns:1fr}.tgt-prev svg{max-width:260px;justify-self:center}}
 .toggle-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--olv);gap:12px}
 .toggle-row:last-child{border-bottom:none}
 .toggle-label{font-size:14px;color:var(--os)}
@@ -669,6 +675,18 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
       </div>
     </div>
 
+    <!-- Paper targets -->
+    <div class="settings-card">
+      <h3><span class="mi material-icons-round">adjust</span>Paper Targets</h3>
+      <div class="toggle-row" style="flex-wrap:wrap;gap:8px;border-bottom:none">
+        <div style="flex:1 1 240px">
+          <div class="toggle-label">Print a target</div>
+          <div class="toggle-sub">Makes an exact-size PDF of any target face, scaled to the distance you'll shoot it at.</div>
+        </div>
+        <button class="btn btn-tonal btn-sm" onclick="tgtOpen()"><span class="mi material-icons-round">print</span>Print a target</button>
+      </div>
+    </div>
+
     <!-- Label settings -->
     <div class="settings-card">
       <h3><span class="mi material-icons-round">label</span>Label Generation</h3>
@@ -804,6 +822,43 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
 <!-- ══════════════════════════════════════════════════════════ -->
 <!--  MODALS                                                   -->
 <!-- ══════════════════════════════════════════════════════════ -->
+
+<!-- Print a target -->
+<div class="overlay modal-lg" id="tgt-overlay" onclick="overlayClick(event,'tgt-overlay')">
+<div class="modal">
+  <div class="mhdr">
+    <div class="mhdr-icon"><span class="mi material-icons-round">adjust</span></div>
+    <div class="mtitle">Print a target</div>
+    <button class="icon-btn" onclick="closeModal('tgt-overlay')"><span class="mi material-icons-round">close</span></button>
+  </div>
+  <div class="mbody">
+    <div class="field f-full"><select class="fselect" id="tgt-face" onchange="tgtFaceChanged()"></select><label class="flabel">Target face</label></div>
+    <div class="tgt-pair">
+      <div class="field"><input class="finput" type="number" inputmode="decimal" id="tgt-dist" value="100" placeholder=" " oninput="tgtDraw()"><label class="flabel">Shooting at</label></div>
+      <div class="field"><select class="fselect" id="tgt-unit" onchange="tgtDraw()"><option value="yd">yd</option><option value="m">m</option></select><label class="flabel">Unit</label></div>
+    </div>
+    <div class="tgt-pair">
+      <div class="field"><input class="finput" type="number" inputmode="decimal" id="tgt-fdist" placeholder=" " oninput="tgtDraw()"><label class="flabel">Face is made for</label></div>
+      <div class="field"><select class="fselect" id="tgt-funit" onchange="tgtDraw()"><option value="yd">yd</option><option value="m">m</option></select><label class="flabel">Unit</label></div>
+    </div>
+    <div class="field"><select class="fselect" id="tgt-paper" onchange="tgtDraw()">
+      <option value="letter">Letter 8.5 × 11</option><option value="legal">Legal 8.5 × 14</option><option value="tabloid">Tabloid 11 × 17</option><option value="a4">A4</option><option value="a3">A3</option>
+    </select><label class="flabel">Paper</label></div>
+    <div class="field" id="tgt-cal-f"><input class="finput" type="number" inputmode="decimal" step=".001" id="tgt-cal" value="0.308" placeholder=" " oninput="tgtDraw()"><label class="flabel">Bullet diameter (in)</label></div>
+    <label class="toggle-sub f-full" id="tgt-nra-row" style="display:flex;gap:8px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="tgt-nra" checked onchange="tgtDraw()" style="margin-top:2px">
+      <span><b style="color:var(--os);font-weight:500">Score like full distance</b>: shrinks each ring by the bullet the way NRA reduced targets are made, so scores match the full-size face</span></label>
+    <div class="f-full tgt-prev">
+      <svg id="tgt-svg" role="img" aria-label="Page preview"></svg>
+      <div class="tgt-info"><div id="tgt-rings"></div><div id="tgt-fit"></div>
+        <div class="toggle-sub">Print the PDF at Actual size (100%), not Fit to page. Check the scale bar at the bottom with a ruler.</div></div>
+    </div>
+  </div>
+  <div class="mfooter">
+    <button class="btn btn-tonal" onclick="closeModal('tgt-overlay')">Cancel</button>
+    <button class="btn btn-filled" id="tgt-make" onclick="tgtMake()"><span class="mi material-icons-round">picture_as_pdf</span>Make PDF</button>
+  </div>
+</div>
+</div>
 
 <!-- Load Modal -->
 <div class="overlay" id="load-overlay" onclick="overlayClick(event,'load-overlay')">
@@ -1898,6 +1953,82 @@ async function fetchAppSettings(){
     Object.values(COL_TABLES).forEach(t=>t.redraw());
     if(allMatches.length) renderRecords();            // the saved course chip may only be known now
   }catch(e){}
+}
+// ── Print a target ──
+const TGT_PAPER={letter:[8.5,11],legal:[8.5,14],tabloid:[11,17],a4:[8.27,11.69],a3:[11.69,16.54]};
+const TGT_MARGIN=0.4,TGT_TOP=1.45,TGT_BOTTOM=1.0;   // inches, the same as the PDF
+// The distance a face is made for, read from its name: "SR-1 (100)" is 100 yd, "C-1 (300m)" 300 m,
+// "LR (800-1000)" 1000 yd; null when the name doesn't say
+function tgtFaceDist(name){
+  let m=name.match(/(\d+)\s*(m|y)\b/i); if(m) return {d:+m[1],u:m[2].toLowerCase()==='m'?'m':'yd'};
+  m=name.match(/\((\d+)(?:-(\d+))?\)/); if(m) return {d:+(m[2]||m[1]),u:'yd'};
+  m=name.match(/^IBS (\d+)/); if(m) return {d:+m[1],u:'yd'};
+  return null;
+}
+// Printed ring radii (mm) and whether they fit; the same sums as target_layout in app.py
+function tgtCalc(face,dist,unit,fdist,funit,nra,cal,paper){
+  const toM=(v,u)=>u==='yd'?v*0.9144:v;
+  if(!(dist>0)||!(fdist>0)) return {error:'Enter both distances'};
+  const scale=toM(dist,unit)/toM(fdist,funit);
+  if(scale<0.05||scale>4) return {error:'Those distances are too far apart'};
+  const shrink=nra&&scale<1?(1-scale)*(cal||0)*25.4/2:0;
+  const rings=face.rings.map(r=>({...r,r:r.r*scale-shrink})).filter(r=>r.r>0).sort((a,b)=>a.r-b.r);
+  const [W,H]=TGT_PAPER[paper],room=Math.min(W-2*TGT_MARGIN,H-TGT_TOP-TGT_BOTTOM);
+  const dark=rings.filter(r=>r.dark).map(r=>r.r),blackD=dark.length?2*Math.max(...dark)/25.4:0;
+  const out={scale,shrink,rings,W,H,room,blackD};
+  if(!rings.length) out.error='The rings shrink to nothing at this distance';
+  else if(blackD>room) out.error=`The black (${blackD.toFixed(2)}") doesn't fit on this paper (${room.toFixed(2)}" across). Pick larger paper or a shorter shooting distance.`;
+  return out;
+}
+function tgtOpen(){
+  const sel=document.getElementById('tgt-face');
+  if(!sel.options.length){
+    sel.innerHTML=Object.entries(SM_FACES).filter(([,f])=>!f.polys).map(([k,f])=>`<option value="${k}">${escHtml(f.name)}</option>`).join('');
+    sel.value='NRA_SR'; tgtFaceChanged();
+  }
+  tgtDraw(); openModal('tgt-overlay');
+}
+function tgtFaceChanged(){
+  const f=SM_FACES[document.getElementById('tgt-face').value],d=tgtFaceDist(f.name);
+  document.getElementById('tgt-fdist').value=d?d.d:'';
+  document.getElementById('tgt-funit').value=d?d.u:'yd';
+  tgtDraw();
+}
+function tgtVals(){
+  const v=id=>document.getElementById(id);
+  return {face:v('tgt-face').value,dist:parseFloat(v('tgt-dist').value),unit:v('tgt-unit').value,fdist:parseFloat(v('tgt-fdist').value),
+    funit:v('tgt-funit').value,nra:v('tgt-nra').checked,cal:parseFloat(v('tgt-cal').value),paper:v('tgt-paper').value};
+}
+function tgtDraw(){
+  const o=tgtVals(),face=SM_FACES[o.face],c=tgtCalc(face,o.dist,o.unit,o.fdist,o.funit,o.nra,o.cal,o.paper);
+  const reduced=c.scale<1;
+  document.getElementById('tgt-nra-row').style.display=reduced?'flex':'none';
+  document.getElementById('tgt-cal-f').style.display=reduced&&o.nra?'':'none';
+  const fit=document.getElementById('tgt-fit'),svg=document.getElementById('tgt-svg');
+  document.getElementById('tgt-make').disabled=!!c.error;
+  fit.className='tgt-fit';
+  fit.style.cssText='background:var(--sfv)'+(c.error?';color:var(--err)':'');
+  if(c.error){fit.textContent=c.error; document.getElementById('tgt-rings').textContent=''; if(!c.W){svg.innerHTML='';return}}
+  else fit.textContent=c.scale===1?'Full size.':`Scaled ×${c.scale.toFixed(3)}${c.shrink?`; rings reduced for a ${o.cal.toFixed(3)}" bullet`:''}.`;
+  if(!c.error) document.getElementById('tgt-rings').innerHTML='Printed rings: '+c.rings.slice(0,4).map(r=>`${escHtml(String(r.score))} ${(2*r.r/25.4).toFixed(2)}"`).join(' · ');
+  // Page preview in inches, y down
+  const {W,H}=c,cx=W/2,cy=H-(TGT_BOTTOM+(H-TGT_TOP-TGT_BOTTOM)/2),k=1/25.4;
+  let h=`<clipPath id="tgt-clip"><rect x="${TGT_MARGIN}" y="${TGT_MARGIN}" width="${W-2*TGT_MARGIN}" height="${H-2*TGT_MARGIN}"/></clipPath><g clip-path="url(#tgt-clip)">`;
+  for(const r of [...c.rings].reverse()) h+=`<circle cx="${cx}" cy="${cy}" r="${r.r*k}" fill="${r.dark?'#000':'#fff'}" stroke="${r.dark?'#fff':'#000'}" stroke-width="0.012"/>`;
+  h+=`</g><rect width="${W}" height="${TGT_TOP}" fill="#fff"/><rect y="${H-TGT_BOTTOM}" width="${W}" height="${TGT_BOTTOM}" fill="#fff"/>`;
+  for(const [x,y] of [[TGT_MARGIN,TGT_MARGIN],[W-TGT_MARGIN-0.5,TGT_MARGIN],[TGT_MARGIN,H-TGT_MARGIN-0.5],[W-TGT_MARGIN-0.5,H-TGT_MARGIN-0.5]])
+    h+=`<rect x="${x}" y="${y}" width="0.5" height="0.5"/><rect x="${x+0.15}" y="${y+0.15}" width="0.2" height="0.2" fill="#fff"/>`;
+  h+=`<rect x="${W-TGT_MARGIN-0.5-0.15-0.8}" y="${TGT_MARGIN}" width="0.8" height="0.8" fill="none" stroke="#000" stroke-width="0.03" stroke-dasharray="0.08 0.05"/>`;
+  h+=`<text x="${TGT_MARGIN+0.7}" y="${TGT_MARGIN+0.28}" font-size="0.2" font-weight="700" font-family="Helvetica,Arial,sans-serif">${escHtml(face.name)} at ${o.dist||''} ${o.unit}</text>`;
+  const bl=o.paper.startsWith('a')?10/2.54:4;
+  h+=`<path d="M${(W-bl)/2} ${H-TGT_MARGIN-0.32}h${bl}" stroke="#000" stroke-width="0.02"/>`;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.innerHTML=h;
+}
+function tgtMake(){
+  const o=tgtVals(),c=tgtCalc(SM_FACES[o.face],o.dist,o.unit,o.fdist,o.funit,o.nra,o.cal,o.paper);
+  if(c.error){snack(c.error,'err');return}
+  const q=new URLSearchParams({face:o.face,dist:o.dist,unit:o.unit,fdist:o.fdist,funit:o.funit,paper:o.paper,nra:c.shrink?'1':'0',cal:o.cal||0.308});
+  window.open('/api/target.pdf?'+q,'_blank');
 }
 function printLabel(id){window.open(`/api/loads/${id}/label?key=${encodeURIComponent(labelKey)}`,'_blank')}
 

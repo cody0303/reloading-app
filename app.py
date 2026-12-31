@@ -1759,6 +1759,137 @@ def print_label(load_id):
     return Response(buf.read(), mimetype="application/pdf",
         headers={"Content-Disposition": f"inline; filename=label_{load_id}.pdf"})
 
+# ── Target PDF ────────────────────────────────────────────────
+# An exact-size target from any ring face, scaled from the distance the face is made for to the distance it's shot
+# at. Corner marks and a code on the page tell the photo tool the face and scale.
+PAPER_IN = {"letter": (8.5, 11.0), "legal": (8.5, 14.0), "tabloid": (11.0, 17.0), "a4": (8.27, 11.69), "a3": (11.69, 16.54)}
+TGT_MARGIN, TGT_MARK = 0.4, 0.5      # inches: the edge printers can't reach, and the corner mark's size
+TGT_TOP, TGT_BOTTOM = 1.45, 1.0      # inches kept clear for the heading and for the scale bar
+
+def target_layout(face, scale, nra, cal_in, paper):
+    """Where everything goes on the page, in inches from the bottom left. Ring radii stay in mm.
+    With `nra`, a reduced face shrinks each ring by (1 - scale) bullet radii, the way NRA reduced targets are made,
+    so a shot scores what it would at full distance."""
+    W, H = PAPER_IN[paper]
+    shrink = (1 - scale) * cal_in * 25.4 / 2 if nra and scale < 1 else 0.0
+    rings = sorted(({**rg, "r": rg["r"] * scale - shrink} for rg in face["rings"]), key=lambda rg: rg["r"])
+    rings = [rg for rg in rings if rg["r"] > 0]
+    room = min(W - 2 * TGT_MARGIN, H - TGT_TOP - TGT_BOTTOM)
+    dark = [rg["r"] for rg in rings if rg.get("dark")]
+    black_d = 2 * max(dark) / 25.4 if dark else 0.0
+    out = {"W": W, "H": H, "cx": W / 2, "cy": TGT_BOTTOM + (H - TGT_TOP - TGT_BOTTOM) / 2,
+           "rings": rings, "room": room, "black_d": black_d, "shrink": shrink}
+    if not rings:
+        out["error"] = "The rings shrink to nothing at this distance"
+    elif black_d > room:
+        out["error"] = f"The black ({black_d:.2f} in) doesn't fit on this paper ({room:.2f} in across). Pick larger paper or a shorter shooting distance."
+    return out
+
+@app.route("/api/target.pdf")
+def target_pdf():
+    a = request.args
+    key = a.get("face", "")
+    face = FACES.get(key)
+    if not face or face.get("polys"):
+        return jsonify({"error": "Pick a target face with rings"}), 400
+    paper = a.get("paper", "letter")
+    if paper not in PAPER_IN:
+        return jsonify({"error": "Unknown paper size"}), 400
+    to_m = lambda v, u: v * 0.9144 if u == "yd" else v
+    try:
+        dist, fdist = float(a.get("dist")), float(a.get("fdist"))
+        cal = float(a.get("cal") or 0.308)
+    except (TypeError, ValueError):
+        return jsonify({"error": "Distances must be numbers"}), 400
+    if dist <= 0 or fdist <= 0:
+        return jsonify({"error": "Distances must be more than 0"}), 400
+    unit, funit = a.get("unit", "yd"), a.get("funit", "yd")
+    scale = to_m(dist, unit) / to_m(fdist, funit)
+    if not 0.05 <= scale <= 4 or not 0.1 <= cal <= 0.6:
+        return jsonify({"error": "That distance or bullet size is out of range"}), 400
+    L = target_layout(face, scale, a.get("nra") == "1", cal, paper)
+    if "error" in L:
+        return jsonify({"error": L["error"]}), 400
+    from reportlab.graphics.barcode import qr
+    from reportlab.graphics.shapes import Drawing
+    from reportlab.graphics import renderPDF
+
+    W, H, IN, MM = L["W"], L["H"], inch, inch / 25.4
+    cx, cy = L["cx"] * IN, L["cy"] * IN
+    dist_txt = f"{dist:g} {unit}"
+    buf = io.BytesIO()
+    c = rl_canvas.Canvas(buf, pagesize=(W * IN, H * IN))
+    c.setTitle(f"{face['name']} at {dist_txt}")
+    # Rings, outermost first, each filled with its own color so the inner ones sit on top; clipped to the margin
+    c.saveState()
+    clip = c.beginPath(); clip.rect(TGT_MARGIN * IN, TGT_MARGIN * IN, (W - 2 * TGT_MARGIN) * IN, (H - 2 * TGT_MARGIN) * IN)
+    c.clipPath(clip, stroke=0, fill=0)
+    c.setLineWidth(0.6)
+    for rg in reversed(L["rings"]):
+        dark = rg.get("dark")
+        c.setFillColor(colors.black if dark else colors.white)
+        c.setStrokeColor(colors.white if dark else colors.black)
+        c.circle(cx, cy, rg["r"] * MM, stroke=1, fill=1)
+    # Ring values along the right-hand side, the innermost one in the middle
+    inner = 0.0
+    for i, rg in enumerate(L["rings"]):
+        band = (rg["r"] - inner) * MM
+        size = min(14.0, band * (0.5 if i else 0.4))
+        if size >= 5:
+            c.setFillColor(colors.white if rg.get("dark") else colors.black)
+            c.setFont("Helvetica-Bold", size)
+            x = cx if i == 0 else cx + (inner + rg["r"]) / 2 * MM
+            c.drawCentredString(x, cy - size * 0.35, str(rg["score"]))
+        inner = rg["r"]
+    c.restoreState()
+    # Clear bands for the heading and the scale bar
+    c.setFillColor(colors.white)
+    c.rect(0, (H - TGT_TOP) * IN, W * IN, TGT_TOP * IN, stroke=0, fill=1)
+    c.rect(0, 0, W * IN, TGT_BOTTOM * IN, stroke=0, fill=1)
+    # Corner marks: solid squares with a white center, for straightening a photo
+    for x, y in ((TGT_MARGIN, TGT_MARGIN), (W - TGT_MARGIN - TGT_MARK, TGT_MARGIN),
+                 (TGT_MARGIN, H - TGT_MARGIN - TGT_MARK), (W - TGT_MARGIN - TGT_MARK, H - TGT_MARGIN - TGT_MARK)):
+        c.setFillColor(colors.black); c.rect(x * IN, y * IN, TGT_MARK * IN, TGT_MARK * IN, stroke=0, fill=1)
+        c.setFillColor(colors.white); c.rect((x + 0.15) * IN, (y + 0.15) * IN, 0.2 * IN, 0.2 * IN, stroke=0, fill=1)
+    # Heading
+    tx, ty = (TGT_MARGIN + TGT_MARK + 0.2) * IN, (H - TGT_MARGIN - 0.2) * IN
+    c.setFillColor(colors.black); c.setFont("Helvetica-Bold", 12)
+    c.drawString(tx, ty, f"{face['name']} at {dist_txt}")
+    c.setFont("Helvetica", 7.5); c.setFillColor(colors.HexColor("#555555"))
+    how = "Full size" if abs(scale - 1) < 1e-6 else f"Scaled x{scale:.3f}"
+    if L["shrink"]:
+        how += f", rings reduced for a {cal:.3f} in bullet"
+    c.drawString(tx, ty - 0.22 * IN, how)
+    c.setFillColor(colors.black); c.setFont("Helvetica", 8)
+    c.drawString(tx, ty - 0.55 * IN, "Date ____________   Load ____________   Rifle ____________")
+    # Code with the face and scale, for the photo tool
+    code = f"RLT1|{key}|{scale:.5f}|{1 if L['shrink'] else 0}|{cal:.3f}|{paper}"
+    w = qr.QrCodeWidget(code, barLevel="M")
+    b = w.getBounds(); size = 0.8 * IN
+    d = Drawing(size, size, transform=[size / (b[2] - b[0]), 0, 0, size / (b[3] - b[1]), 0, 0]); d.add(w)
+    renderPDF.draw(d, c, (W - TGT_MARGIN - TGT_MARK - 0.15) * IN - size, (H - TGT_MARGIN) * IN - size)
+    # Scale bar: 4 in, or 10 cm on metric paper
+    metric = paper.startswith("a")
+    length, step, labels, unit_txt = (10 / 2.54, 1 / 2.54, 10, "cm") if metric else (4.0, 0.25, 4, "in")
+    bx, by = (W - length) / 2 * IN, (TGT_MARGIN + 0.32) * IN
+    c.setStrokeColor(colors.black); c.setLineWidth(0.6); c.line(bx, by, bx + length * IN, by)
+    ticks = round(length / step)
+    per = ticks // labels
+    c.setFont("Helvetica", 6.5); c.setFillColor(colors.black)
+    for i in range(ticks + 1):
+        big = i % per == 0
+        c.line(bx + i * step * IN, by, bx + i * step * IN, by + (0.12 if big else 0.06) * IN)
+        if big:
+            c.drawCentredString(bx + i * step * IN, by + 0.16 * IN, str(i // per))
+    c.drawString(bx + length * IN + 4, by + 0.16 * IN, unit_txt)
+    c.setFillColor(colors.HexColor("#555555"))
+    c.drawCentredString(W / 2 * IN, by - 0.18 * IN,
+        f"Print at Actual size (100%). This bar should measure exactly {'10 cm' if metric else '4 in'}.")
+    c.showPage(); c.save(); buf.seek(0)
+    name = re.sub(r"[^A-Za-z0-9]+", "_", f"target {face['name']} {dist_txt}").strip("_")
+    return Response(buf.read(), mimetype="application/pdf",
+        headers={"Content-Disposition": f"inline; filename={name}.pdf"})
+
 # ── ShotMarker ────────────────────────────────────────────────
 
 @app.route("/api/shotmarker/upload", methods=["POST"])
