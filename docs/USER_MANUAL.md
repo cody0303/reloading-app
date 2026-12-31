@@ -287,6 +287,8 @@ A session with Garmin data but no ShotMarker string opens a speed plot in place 
 
 Each session gets a card with its load, numbers and target side by side.
 
+**Image** saves a picture of the comparison (the target or targets as shown, then each session's muzzle and target velocities and group); on an iPhone or iPad it opens the share sheet, where **Save Image** puts it in Photos. **Report** opens a printable page with the same, as a table; print it or save it as a PDF from there.
+
 ### Edit or delete a session
 
 The row buttons open the shot viewer, the edit form, or delete the session. In the edit form you can also change the **target face** of saved ShotMarker shots; see [Re-scoring](#re-scoring-on-another-target-face).

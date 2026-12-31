@@ -579,7 +579,7 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
 
 <!-- Compare Modal -->
 <div class="overlay modal-lg" id="compare-overlay" style="z-index:520" onclick="overlayClick(event,'compare-overlay')">
-<div class="modal" style="max-width:900px;width:98vw;max-height:96vh">
+<div class="modal" style="max-width:900px;width:98vw;max-height:96vh;max-height:100%;max-height:min(96dvh,100%)">
   <div class="mhdr">
     <div class="mhdr-icon"><span class="mi material-icons-round">compare</span></div>
     <div class="mtitle">Session Comparison</div>
@@ -608,6 +608,11 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
   </div>
   <div class="mbody" style="padding:0;display:block;overflow-y:auto;-webkit-overflow-scrolling:touch">
     <div id="cmp-content" style="padding:12px"></div>
+  </div>
+  <div class="mfooter">
+    <button class="btn btn-tonal" onclick="cmpExportImage()" title="Save a picture of the comparison"><span class="mi material-icons-round">image</span>Image</button>
+    <button class="btn btn-tonal" onclick="cmpExportReport()" title="Open a printable page"><span class="mi material-icons-round">print</span>Report</button>
+    <button class="btn btn-tonal" onclick="closeModal('compare-overlay')">Close</button>
   </div>
 </div>
 </div>
@@ -3579,7 +3584,7 @@ function setCmpMode(m){
 }
 
 // cmpLive: strings from Upload sessions, compared before they're saved ({sessions, shots, loads}); null for saved sessions
-let cmpLive=null;
+let cmpLive=null, cmpShown=null;   // cmpShown: what Compare is showing, for its exports
 // Turning the iPad switches between target-beside-cards and target-above-cards
 // (only on a real turn: phones and tablets also fire resize as the address bar slides, which mustn't reset a zoom)
 let cmpUpright=innerHeight>innerWidth;
@@ -3656,6 +3661,7 @@ async function renderCompare(){
     catch(e){ return null; }
   }));
 
+  cmpShown={sessions, shots:allShots, loads:allLoads2};
   const showSighters=document.getElementById('cmp-sighters')?.checked;
   const content=document.getElementById('cmp-content');
   if(!content) return;
@@ -3718,6 +3724,72 @@ async function renderCompare(){
       initInteractiveCanvas(cvId, getTagged, ()=>bulletD, null);
     }),50);
   }
+}
+
+// ── Compare exports: the target(s) as drawn, and each session's numbers ──
+function cmpLines(){
+  const r1=v=>v==null||v===''?'—':Math.round(v*10)/10;
+  return cmpShown.sessions.map((s,i)=>{
+    const load=cmpShown.loads[i], rec=(cmpShown.shots[i]||[]).filter(x=>!x.sighter);
+    return {color:CMP_COLORS[i], name:s.lot_number||'Session '+s.id, when:`${s.distance||''}${s.distance_unit||''} · ${s.date||''}`,
+      load:load?[load.cartridge,[load.bullet_manufacturer,load.bullet_type,load.bullet_weight?load.bullet_weight+'gr':null].filter(Boolean).join(' '),
+        load.powder_type&&load.powder_weight?`${load.powder_type} ${load.powder_weight}gr`:load.powder_type,load.primer].filter(Boolean).join(' · '):'',
+      muzzle:s.muzzle_avg_velocity?`${Math.round(s.muzzle_avg_velocity)} fps · SD ${r1(s.muzzle_std_dev)} · ES ${r1(s.muzzle_extreme_spread)}`:'',
+      target:s.avg_velocity?`${Math.round(s.avg_velocity)} fps · SD ${r1(s.std_dev)} · ES ${r1(s.extreme_spread)}`:'',
+      group:s.group_size?`${s.group_size} ${s.group_unit} · X ${s.group_x??'—'} · Y ${s.group_y??'—'}`:'',
+      shots:rec.length||s.num_shots||''};
+  });
+}
+function cmpCanvases(){ return [...document.querySelectorAll('#cmp-content canvas')].filter(c=>c.width); }
+function cmpExportImage(){
+  if(!cmpShown) return;
+  const cv=cmpCanvases(); if(!cv.length) return snack('Nothing to export yet','err');
+  const cols=cv.length===1?1:2, cell=Math.min(900,Math.max(...cv.map(c=>c.width))), W=cell*cols;
+  const pad=Math.round(W*0.03), fs=Math.max(14,Math.round(W/55)), lh=fs*1.4, lines=cmpLines();
+  const rows=Math.ceil(cv.length/cols), per=5;            // name, then when/load, muzzle, target and group lines
+  const head=pad+fs*1.5+pad/2, imgH=rows*cell, foot=pad+lines.length*(per*lh+lh*0.6)+pad/2;
+  const C=document.createElement('canvas'), ctx=C.getContext('2d');
+  C.width=W; C.height=Math.round(head+imgH+foot);
+  ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,C.width,C.height);
+  ctx.textBaseline='top'; ctx.fillStyle='#1b1b1f'; ctx.font=`600 ${Math.round(fs*1.2)}px system-ui,sans-serif`;
+  ctx.fillText('Session comparison',pad,pad);
+  cv.forEach((c,k)=>ctx.drawImage(c,(k%cols)*cell,head+Math.floor(k/cols)*cell,cell,cell));
+  let y=head+imgH+pad/2;
+  lines.forEach(l=>{
+    ctx.fillStyle=l.color; ctx.beginPath(); ctx.arc(pad+fs*0.4,y+fs*0.55,fs*0.4,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#1b1b1f'; ctx.font=`600 ${fs}px system-ui,sans-serif`; ctx.fillText(l.name,pad+fs*1.2,y,W-2*pad-fs*1.2);
+    ctx.fillStyle='#5f5f66'; ctx.font=`${fs}px system-ui,sans-serif`;
+    [l.when+(l.load?' · '+l.load:''), l.muzzle&&'Muzzle  '+l.muzzle, l.target&&'Target  '+l.target, l.group&&'Group  '+l.group]
+      .filter(Boolean).forEach((t,k)=>ctx.fillText(t,pad+fs*1.2,y+lh*(k+1),W-2*pad-fs*1.2));
+    y+=per*lh+lh*0.6;
+  });
+  savePng(C,'comparison.png');
+}
+function cmpExportReport(){
+  if(!cmpShown) return;
+  const cv=cmpCanvases(); if(!cv.length) return snack('Nothing to export yet','err');
+  const w=window.open('','_blank');
+  if(!w) return snack('Allow pop-ups for this site to open the report','err');
+  const e=escHtml, lines=cmpLines();
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Session comparison</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  body{font-family:system-ui,sans-serif;color:#1b1b1f;background:#fff;margin:24px auto;max-width:900px;padding:0 16px}
+  h1{font-size:20px;margin:0 0 12px} .imgs{display:grid;grid-template-columns:repeat(${cv.length===1?1:2},1fr);gap:8px;margin-bottom:14px}
+  .imgs img{width:100%;border:1px solid #ddd}${cv.length===1?' .imgs{max-width:560px;margin:0 auto 14px}':''} table{border-collapse:collapse;width:100%;font-size:12px}
+  th,td{border-bottom:1px solid #e3e3e8;padding:5px 6px;text-align:left;vertical-align:top} th{background:#f4f4f7}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px} .sub{color:#5f5f66;font-size:11px}
+  .bar{margin-bottom:16px} button{font:inherit;padding:6px 14px;cursor:pointer}
+  @media print{.bar{display:none} body{margin:0} .imgs{grid-template-columns:repeat(${cv.length===1?1:2},1fr)}}
+</style></head><body>
+<div class="bar"><button onclick="print()">Print / save as PDF</button></div>
+<h1>Session comparison</h1>
+<div class="imgs">${cv.map(c=>`<img src="${c.toDataURL('image/png')}" alt="Target">`).join('')}</div>
+<table><thead><tr><th>Session</th><th>Muzzle</th><th>Target velocity</th><th>Group</th><th>Shots</th></tr></thead><tbody>
+${lines.map(l=>`<tr><td><span class="dot" style="background:${l.color}"></span><b>${e(l.name)}</b><div class="sub">${e(l.when)}${l.load?'<br>'+e(l.load):''}</div></td>
+<td>${e(l.muzzle||'—')}</td><td>${e(l.target||'—')}</td><td>${e(l.group||'—')}</td><td>${e(String(l.shots||'—'))}</td></tr>`).join('')}
+</tbody></table></body></html>`);
+  w.document.close();
 }
 
 function buildCmpCard(s,load,shots,i){
@@ -5181,7 +5253,11 @@ function smvExportImage(){
   ctx.drawImage(src,0,head);
   ctx.fillStyle='#1b1b1f';
   lines.forEach((l,i)=>ctx.fillText(l,pad,head+src.height+pad/2+i*fs*1.35,W-2*pad));
-  const url=C.toDataURL('image/png'), name=smvFileName('png');
+  savePng(C, smvFileName('png'));
+}
+// Hand a finished picture to the person: the share sheet on iPhone/iPad, a download elsewhere
+function savePng(C,name){
+  const url=C.toDataURL('image/png');
   // iPhone and iPad save a download to Files; the share sheet has "Save Image", which puts it in Photos. The file
   // is built synchronously so the share still counts as part of the tap (Safari refuses it otherwise).
   const bin=atob(url.split(',')[1]), bytes=new Uint8Array(bin.length);
