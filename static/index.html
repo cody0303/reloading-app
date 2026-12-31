@@ -273,10 +273,13 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
 /* ── Modal ── */
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:500;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .22s;padding:16px}
 .overlay.open{opacity:1;pointer-events:all}
-.modal{background:var(--sf);border-radius:var(--rlg);box-shadow:var(--s3);width:100%;max-width:560px;max-height:92vh;display:flex;flex-direction:column;transform:translateY(16px) scale(.97);transition:transform .22s cubic-bezier(.05,.7,.1,1);overflow:hidden}
+.modal{background:var(--sf);border-radius:var(--rlg);box-shadow:var(--s3);width:100%;max-width:560px;max-height:92vh;max-height:92dvh;display:flex;flex-direction:column;transform:translateY(16px) scale(.97);transition:transform .22s cubic-bezier(.05,.7,.1,1);overflow:hidden}
 .overlay.open .modal{transform:translateY(0) scale(1)}
 .modal-sm .modal{max-width:420px}
 .modal-lg .modal{max-width:680px}
+/* Phones: 16px text in boxes, or iOS zooms the page in when one is tapped and the dialog's buttons end up off
+   screen. Dialog heights use dvh (the part of the screen not under the browser's own bars) where it's known. */
+@media(max-width:700px){.finput,.fselect,.ftextarea,.fi,.sg-in{font-size:16px}}
 .mhdr{display:flex;align-items:center;padding:14px 18px 10px;border-bottom:1px solid var(--olv);gap:10px;flex-shrink:0}
 .mhdr-icon{color:var(--p)}
 .mhdr-icon .mi{font-size:22px}
@@ -1116,7 +1119,7 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
 
 <!-- Performance Modal -->
 <div class="overlay modal-lg" id="perf-overlay" onclick="overlayClick(event,'perf-overlay')">
-<div class="modal" id="perf-modal-inner" style="max-height:92vh;display:flex;flex-direction:column">
+<div class="modal" id="perf-modal-inner" style="max-height:92vh;max-height:92dvh;display:flex;flex-direction:column">
   <div class="mhdr">
     <div class="mhdr-icon"><span class="mi ms">target</span></div>
     <div class="mtitle" id="perf-modal-title">Add Performance Session</div>
