@@ -213,6 +213,8 @@ Each row shows small labels for its load, chrono session and anything you change
 
 #### Changing one string before saving
 
+<img src="images/upload.png" alt="Upload sessions with one string open on its Shots tab, one shot left out" width="420">
+
 Tap **Edit** on a row. Its editor has three tabs:
 
 - **Shots:** every shot as a button. Tap one to leave it out; left-out shots aren't saved. **Record**, **Sighters**, **All** and **None** check groups at once. Sighters start checked: they're saved, but they don't count toward the score or stats. The shot count, group and score follow what's checked. **Split between loads** is here too (below).
@@ -287,6 +289,8 @@ A session with chrono data but no ShotMarker string opens a speed plot in place 
 
 Each session gets a card with its load, numbers and target side by side.
 
+<img src="images/compare.png" alt="Two sessions overlaid in Compare" width="420">
+
 **Load development** (the third button, next to Overlay and Side by side) lines the sessions up by powder charge, taken from each load's powder weight:
 
 - A table with each load's charge, muzzle average, SD and ES, the **step** in speed from the load before, group size and **vertical** center (how far the group's center sits above or below aim).
@@ -294,6 +298,8 @@ Each session gets a card with its load, numbers and target side by side.
 - Two charts against charge: **Muzzle velocity** (average, with a bar for ± 1 SD) and **Vertical center of the group**. A flat stretch in the first is a velocity node; a flat stretch in the second is a forgiving charge.
 - **Along the bottom** switches between **Charge** and **Load order**. If any load has no powder weight, the loads are shown in order.
 - **Image** and **Report** export this view too.
+
+<img src="images/loaddev.png" alt="Load development: table by charge and two charts" width="420">
 
 **Image** saves a picture of the comparison (the target or targets as shown, then each session's muzzle and target velocities and group); on an iPhone or iPad it opens the share sheet, where **Save Image** puts it in Photos. **Report** opens a printable page with the same, as a table; print it or save it as a PDF from there.
 
@@ -367,7 +373,7 @@ The arrow on a match expands its stages: score, string times against the limit, 
 
 ## 9. Settings
 
-- **Backup & Restore:** **Download database backup** saves the whole database (loads, inventory, firearms, sessions, ShotMarker and chrono data, settings) as one file. Download one before big changes, and keep copies somewhere else.
+- **Backup & Restore:** **Download database backup** saves the whole database (loads, inventory, firearms, sessions, ShotMarker and chrono data, settings) as one file. Download one before big changes, and keep copies somewhere else. **Loads as a spreadsheet (CSV)** exports the Loads table, or imports loads from a CSV; loads whose lot number is already in the log are skipped, so importing an export again adds nothing twice.
 - **Label Generation:** your name, the label size, and which fields print. The public label access key lets printing apps fetch label PDFs without logging in; regenerating it breaks old links.
 - **Inventory:** whether building a load draws stock down, and which components count toward cost per round.
 - **Performance Data:** velocity in fps or m/s; group size in MOA or mil.
@@ -392,6 +398,10 @@ Settings are saved with the **Save** button on the Settings page.
 **A string is grayed out in Upload sessions.** All its shots are already saved. If only some are, it isn't grayed out; it imports the rest.
 
 **A firearm won't delete.** It still has sessions; the message says how many.
+
+**"Lot number … is already used by another load."** Every load needs its own lot number. Pick another, or leave it blank for the next one.
+
+**A CSV import skipped loads.** Their lot numbers are already in the log. If the file came from Excel and nothing imported, save it again as **CSV UTF-8**.
 
 **Times look shifted between ShotMarker and the chrono.** That's expected when the clocks differ. Pairing allows for a constant difference, such as a time zone.
 

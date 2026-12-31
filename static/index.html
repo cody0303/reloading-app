@@ -3860,14 +3860,17 @@ function ldChart(id,pts,o){
   if(o.title){ g.fillStyle='#1b1b1f'; g.font='600 13px system-ui,sans-serif'; g.textBaseline='top'; g.textAlign='left'; g.fillText(o.title,8,6); }
   let lo=Math.min(...pts.map(p=>p.y-(p.err||0))), hi=Math.max(...pts.map(p=>p.y+(p.err||0)));
   if(o.zero){ lo=Math.min(lo,0); hi=Math.max(hi,0); }
-  const pad=(hi-lo)*0.12||1; lo-=pad; hi+=pad;
+  // Round grid steps (1, 2 or 5 times a power of ten), so the labels are values the axis really passes
+  const raw=((hi-lo)||1)/4, mag=10**Math.floor(Math.log10(raw)), step=[1,2,5,10].map(m=>m*mag).find(v=>v>=raw);
+  lo=Math.floor(lo/step)*step; hi=Math.ceil(hi/step)*step; if(hi===lo) hi=lo+step;
+  const dig=Math.max(0,-Math.floor(Math.log10(step)+1e-9));
   const xv=pts.map(p=>p.x), xs0=Math.min(...xv), xs1=Math.max(...xv), xp=(xs1-xs0)*0.08||0.5, x0=xs0-xp, x1=xs1+xp;
   const X=x=>ml+(x-x0)/(x1-x0)*(W-ml-mr), Y=y=>mt+(hi-y)/(hi-lo)*(H-mt-mb);
   g.font='11px system-ui,sans-serif'; g.textBaseline='middle';
   if(o.shade){ g.fillStyle='#e3f1e4'; g.fillRect(X(o.shade[0]),mt,X(o.shade[1])-X(o.shade[0]),H-mt-mb); }
-  for(let t=0;t<5;t++){ const v=lo+(hi-lo)*t/4, y=Y(v);
+  for(let v=lo;v<=hi+step/2;v+=step){ const y=Y(v);
     g.strokeStyle='#e1e3ea'; g.lineWidth=1; g.beginPath(); g.moveTo(ml,y); g.lineTo(W-mr,y); g.stroke();
-    g.fillStyle='#5d6170'; g.textAlign='right'; g.fillText(v.toFixed(o.digits),ml-6,y); }
+    g.fillStyle='#5d6170'; g.textAlign='right'; g.fillText((Math.abs(v)<step/1e6?0:v).toFixed(dig),ml-6,y); }
   if(o.zero){ g.strokeStyle='#5d6170'; g.setLineDash([4,4]); g.beginPath(); g.moveTo(ml,Y(0)); g.lineTo(W-mr,Y(0)); g.stroke(); g.setLineDash([]); }
   g.textAlign='center'; g.textBaseline='top'; g.fillStyle='#5d6170';
   [...new Set(xv)].forEach(x=>g.fillText(o.xFmt(x),X(x),H-mb+6));

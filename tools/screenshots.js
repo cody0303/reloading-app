@@ -57,7 +57,21 @@ async function seedDemo() {
   }
   await api('POST', `/api/performance/${perf.id}/shots`, { shots, face_id: 'NRA_MR1', distance: 600, dist_unit: 'y', bullet_d_mm: bullet });
   await api('POST', `/api/performance/${perf.id}/chrono`, { shots: chrono });
-  return { perfId: perf.id, gunId: gun.id };
+
+  // A second string with the 42.0 gr load, a little faster and higher, for Compare and Load development
+  const perfB = await api('POST', '/api/performance', { lot_number: 'DEMO-B', firearm_id: gun.id, date: '2026-12-05',
+    distance: 600, distance_unit: 'yd', position: 'Prone, sling supported', group_unit: 'MOA' });
+  const shotsB = [], chronoB = [];
+  t = Date.UTC(2026, 11, 5, 15, 30, 0);
+  for (let i = 0; i < 12; i++) {
+    t += (40 + rand() * 30) * 1000;
+    const sighter = i < 2, x = 10 + gauss() * 45, y = 60 + gauss() * 55, label = sighter ? 'S' + (i + 1) : String(i - 1);
+    shotsB.push({ idx: i, label, sighter, x_mm: +x.toFixed(1), y_mm: +y.toFixed(1), score: score(x, y, bullet), v_fps: Math.round(2112 + gauss() * 7), ts: t });
+    chronoB.push({ idx: i + 1, speed_fps: +(2731 + gauss() * 6).toFixed(1), time: new Date(t).toISOString().slice(11, 19), sm_idx: i });
+  }
+  await api('POST', `/api/performance/${perfB.id}/shots`, { shots: shotsB, face_id: 'NRA_MR1', distance: 600, dist_unit: 'y', bullet_d_mm: bullet });
+  await api('POST', `/api/performance/${perfB.id}/chrono`, { shots: chronoB });
+  return { perfId: perf.id, perfB: perfB.id, gunId: gun.id };
 }
 
 (async () => {
@@ -83,6 +97,29 @@ async function seedDemo() {
   await page.evaluate(() => closeModal('lands-overlay'));
   await go('performance');
   await page.evaluate((id) => openShotViewer(id), demo.perfId); await page.waitForTimeout(800); await shot('viewer');
+  await page.evaluate(() => closeModal('sm-view-overlay'));
+
+  // Upload sessions with one string open in its editor. The string is the demo one, handed to the dialog as if its
+  // ShotMarker and Garmin files had just been loaded (the demo data has no files)
+  await page.evaluate(async (id) => {
+    const shots = (await api('GET', `/api/performance/${id}/shots`)).map((x) => ({ ...x, saved: false }));
+    const chrono = await api('GET', `/api/performance/${id}/chrono`);
+    openMultiImport();
+    miSource = [{ name: '12-05-2026 600y', face_id: 'NRA_MR1', distance: 600, dist_unit: 'y', bullet_d_mm: 6.71, group_text: '96-3X', shots, saved: null }];
+    miTabs = [{ tab: 'Rifle session', title: 'Rifle session', shots: chrono.map((c) => ({ ...c, sm_idx: null })) }];
+    document.getElementById('mi-sm-status').textContent = 'SM_export_demo.tar · 1 string';
+    document.getElementById('mi-ch-status').textContent = 'Sessions_demo.xlsx · 1 session';
+    document.getElementById('mi-lot').value = 'DEMO-A';
+    miRowState = { '0:0': miNewRow(true) }; miBuild(); miAutoMatch();
+    miRows[0].open = true; miRows[0].excl.add(shots[2].idx); miRender();
+  }, demo.perfId);
+  await shot('upload');
+  await page.evaluate(() => closeModal('mi-overlay'));
+
+  // Compare, then its Load development view
+  await page.evaluate((ids) => { perfSelected = new Set(ids); openCompare(); }, [demo.perfId, demo.perfB]);
+  await page.waitForTimeout(1000); await shot('compare');
+  await page.evaluate(() => setCmpMode('loaddev')); await page.waitForTimeout(800); await shot('loaddev');
 
   await browser.close();
   if (errors.length) { console.error('page errors:', errors); process.exit(1); }
