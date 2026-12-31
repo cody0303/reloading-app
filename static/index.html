@@ -382,7 +382,7 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
 #pt-overlay .mfooter{flex-wrap:wrap}
 @media(max-width:600px){.pt-note{flex-basis:100%}}
 .pt-count{margin-left:auto;font:500 14px 'Roboto Mono',monospace}
-.pt-stage{overflow:auto;flex:1;min-height:0;background:#777;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+.pt-stage{overflow:auto;flex:1;min-height:0;background:#777;touch-action:none;overscroll-behavior:contain;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .pt-canvas{position:relative;width:100%;margin:0 auto}
 .pt-canvas img{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none;pointer-events:none}
 .pt-canvas svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
@@ -904,7 +904,7 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
   </div>
   <div class="pt-stage" id="pt-stage"><div class="pt-canvas" id="pt-canvas"><img id="pt-img" alt="The target, straightened"><svg id="pt-svg"></svg></div></div>
   <div class="mfooter">
-    <span id="pt-note" class="pt-note">Found holes are green. Check each one; add any missed, especially in the black.</span>
+    <span id="pt-note" class="pt-note">Found holes are green. Add any missed, especially in the black. Pinch to zoom; hold a hole, then drag to move it.</span>
     <button class="btn btn-tonal" onclick="closeModal('pt-overlay')">Cancel</button>
     <button class="btn btn-filled" onclick="ptDone()"><span class="mi material-icons-round">check</span>Use these shots</button>
   </div>
@@ -5989,7 +5989,7 @@ function ptOpen(scan, holes){
   document.getElementById('pt-face-name').textContent=scan.face_name||'';
   ptApplyZoom(); ptTool('add'); ptDraw(); openModal('pt-overlay');
 }
-const PT_NOTE='Found holes are green. Check each one; add any missed, especially in the black.';
+const PT_NOTE='Found holes are green. Add any missed, especially in the black. Pinch to zoom; hold a hole, then drag to move it.';
 function ptTool(t){
   ptToolNow=t; ptScaleAt=null;
   document.querySelectorAll('.pt-tools button').forEach(b=>b.classList.toggle('on',b.dataset.tool===t));
@@ -6008,16 +6008,23 @@ function ptSetScale(px,py){
     return {...p, x:+((X-ptScaleAt[0])/k).toFixed(1), y:+((ptScaleAt[1]-Y)/k).toFixed(1)}; });
   s.center=ptScaleAt; s.px_per_mm=k; ptTool('add');
 }
-function ptZoom(d){ ptZoomLvl=Math.min(4,Math.max(1,ptZoomLvl*(d>0?1.5:1/1.5))); ptApplyZoom(); }
+function ptZoom(d){ const st=document.getElementById('pt-stage').getBoundingClientRect(); ptZoomAt(ptZoomLvl*(d>0?1.5:1/1.5), st.left+st.width/2, st.top+st.height/2); }
 function ptApplyZoom(){ document.getElementById('pt-canvas').style.width=(ptZoomLvl*100)+'%'; }
-function ptDraw(){
+// Zoom keeping the point under (clientX, clientY) where it is on screen
+function ptZoomAt(z, cx, cy){
+  const st=document.getElementById('pt-stage'), b=st.getBoundingClientRect(), cv=document.getElementById('pt-canvas');
+  const ox=cx-b.left, oy=cy-b.top, fx=(st.scrollLeft+ox)/cv.offsetWidth, fy=(st.scrollTop+oy)/Math.max(1,cv.offsetHeight);
+  ptZoomLvl=Math.min(8,Math.max(1,z)); ptApplyZoom();
+  st.scrollLeft=fx*cv.offsetWidth-ox; st.scrollTop=fy*cv.offsetHeight-oy;
+}
+function ptDraw(moving){
   const s=ptScan, k=s.px_per_mm, [cx,cy]=s.center, svg=document.getElementById('pt-svg');
   const rr=(s.bullet_mm||7.82)/2*k+6, sw=Math.max(2,s.size[0]/400);
   let h=s.rings.map(r=>`<circle cx="${cx}" cy="${cy}" r="${r.r*k}" fill="none" stroke="#2fbf5b" stroke-opacity=".55" stroke-width="${sw/2}"/>`).join('');
   // Holes on the same spot (marked as two) are drawn once with their count
   const spots=[];
   ptHoles.forEach(p=>{ const q=spots.find(o=>Math.hypot(o.x-p.x,o.y-p.y)<1); q?q.n++:spots.push({...p,n:1}); });
-  h+=spots.map(p=>{ const X=cx+p.x*k, Y=cy-p.y*k, col=p.found&&p.n===1?'#2fbf5b':'#ff9d2e';
+  h+=spots.map(p=>{ const X=cx+p.x*k, Y=cy-p.y*k, col=moving&&Math.hypot(p.x-moving.x,p.y-moving.y)<1?'#3d8bff':p.found&&p.n===1?'#2fbf5b':'#ff9d2e';
     return `<circle cx="${X}" cy="${Y}" r="${rr}" fill="none" stroke="${col}" stroke-width="${sw}"/>`+
       (p.n>1?`<text x="${X+rr}" y="${Y-rr}" fill="${col}" font-size="${rr*1.1}" font-weight="700" font-family="Roboto,sans-serif">×${p.n}</text>`:''); }).join('');
   svg.innerHTML=h;
@@ -6028,12 +6035,20 @@ function ptNear(x,y){
   ptHoles.forEach((p,i)=>{ const d=Math.hypot(p.x-x,p.y-y); if(d<bd){ bd=d; best=i; } });
   return best;
 }
-document.addEventListener('click',e=>{
-  const svg=e.target.closest&&e.target.closest('#pt-svg'); if(!svg||!ptScan) return;
-  const b=svg.getBoundingClientRect(), s=ptScan;
-  const px=(e.clientX-b.left)/b.width*s.size[0], py=(e.clientY-b.top)/b.height*s.size[1];
+// Touch and mouse on the photo, handled here so a pinch zooms the photo, not the page:
+//  - tap: the tool (Add, Remove, Two here, Scale)
+//  - drag with one finger: move around the photo; two fingers: pinch to zoom
+//  - press and hold on a hole, then drag: move that hole
+//  - mouse wheel: zoom
+const ptPtrs=new Map(); let ptGest=null;
+function ptAt(clientX, clientY){
+  const b=document.getElementById('pt-svg').getBoundingClientRect(), s=ptScan;
+  const px=(clientX-b.left)/b.width*s.size[0], py=(clientY-b.top)/b.height*s.size[1];
+  return {px, py, x:(px-s.center[0])/s.px_per_mm, y:(s.center[1]-py)/s.px_per_mm};
+}
+function ptTap(clientX, clientY){
+  const {px,py,x,y}=ptAt(clientX,clientY), i=ptNear(x,y);
   if(ptToolNow==='scale'){ ptSetScale(px,py); ptDraw(); return; }
-  const x=(px-s.center[0])/s.px_per_mm, y=(s.center[1]-py)/s.px_per_mm, i=ptNear(x,y);
   if(ptToolNow==='add'){ if(i<0) ptHoles.push({x:+x.toFixed(1), y:+y.toFixed(1)}); }
   else if(ptToolNow==='del'){ if(i>=0) ptHoles.splice(i,1); }
   else if(i>=0){
@@ -6043,7 +6058,56 @@ document.addEventListener('click',e=>{
     else ptHoles.push({x:p.x+0.3, y:p.y, found:p.found});
   }
   ptDraw();
-});
+}
+(()=>{
+  const st=document.getElementById('pt-stage');
+  st.addEventListener('pointerdown',e=>{
+    if(!ptScan) return;
+    st.setPointerCapture(e.pointerId);
+    ptPtrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    clearTimeout(ptGest&&ptGest.hold);
+    if(ptPtrs.size===2){
+      const [a,b]=[...ptPtrs.values()];
+      ptGest={kind:'pinch', d:Math.hypot(a.x-b.x,a.y-b.y), z:ptZoomLvl};
+      return;
+    }
+    const g={kind:'tap', x0:e.clientX, y0:e.clientY, sl:st.scrollLeft, sc:st.scrollTop};
+    // Held still on a hole: pick it up
+    const {x,y}=ptAt(e.clientX,e.clientY), i=ptNear(x,y);
+    if(i>=0) g.hold=setTimeout(()=>{ if(ptGest===g&&g.kind==='tap'){ g.kind='drag'; g.hole=ptHoles[i]; g.same=ptHoles.filter(q=>Math.hypot(q.x-g.hole.x,q.y-g.hole.y)<1); g.orig=g.same.map(q=>[q.x,q.y]); ptDraw(g.hole); } },450);
+    ptGest=g;
+  });
+  st.addEventListener('pointermove',e=>{
+    if(!ptPtrs.has(e.pointerId)||!ptGest) return;
+    ptPtrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    const g=ptGest;
+    if(g.kind==='pinch'&&ptPtrs.size>=2){
+      const [a,b]=[...ptPtrs.values()];
+      ptZoomAt(g.z*Math.hypot(a.x-b.x,a.y-b.y)/Math.max(1,g.d), (a.x+b.x)/2, (a.y+b.y)/2);
+      return;
+    }
+    const dx=e.clientX-g.x0, dy=e.clientY-g.y0;
+    if(g.kind==='tap'&&Math.hypot(dx,dy)>8){ clearTimeout(g.hold); g.kind='pan'; }
+    if(g.kind==='pan'){ st.scrollLeft=g.sl-dx; st.scrollTop=g.sc-dy; }
+    if(g.kind==='drag'){
+      const k=document.getElementById('pt-svg').getBoundingClientRect().width/ptScan.size[0]*ptScan.px_per_mm;   // screen px per mm
+      g.same.forEach((q,j)=>{ q.x=+(g.orig[j][0]+dx/k).toFixed(1); q.y=+(g.orig[j][1]-dy/k).toFixed(1); q.found=false; });
+      ptDraw(g.hole);
+    }
+  });
+  const end=e=>{
+    if(!ptPtrs.has(e.pointerId)) return;
+    ptPtrs.delete(e.pointerId);
+    const g=ptGest; if(!g) return;
+    clearTimeout(g.hold);
+    if(g.kind==='pinch'){ if(!ptPtrs.size) ptGest=null; return; }
+    if(g.kind==='tap'&&e.type==='pointerup') ptTap(e.clientX,e.clientY);
+    if(g.kind==='drag') ptDraw();
+    ptGest=null;
+  };
+  st.addEventListener('pointerup',end); st.addEventListener('pointercancel',end);
+  st.addEventListener('wheel',e=>{ if(!ptScan) return; e.preventDefault(); ptZoomAt(ptZoomLvl*(e.deltaY<0?1.15:1/1.15), e.clientX, e.clientY); },{passive:false});
+})();
 // The shots as a string for Upload Sessions, numbered left to right
 function ptShots(scan, holes){
   const face=getFace(scan.face_id), bul=scan.bullet_mm||7.82;

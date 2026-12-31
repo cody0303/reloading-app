@@ -279,7 +279,8 @@ In **Upload Sessions**, the **Paper target** line turns a photo of a paper targe
    - **Add**, then tap a hole it missed. Holes in the black are the easiest to miss.
    - **Remove**, then tap a circle that isn't a hole (a printed logo, a mark on the backer). Staples are left out on their own.
    - **Two here**, then tap a hole two bullets went through; tap again to make it one. Orange circles are ones you added or that it thinks are two.
-   - The zoom buttons make small holes easier to tap; the count at the top is the number of shots.
+   - **Pinch** to zoom (or the zoom buttons, or the mouse wheel), and drag with one finger to move around. The count at the top is the number of shots.
+   - **Press and hold** a circle, then drag it to move it onto the middle of its hole.
    - If the green rings don't sit on the printed ones, tap **Scale**, then the center of the target, then the edge of the black. The holes are measured again from there.
 5. **Use these shots** adds the string to the list, dated the day the photo was taken (from the photo itself, or the file's date if the photo doesn't say). **Holes** on its row opens the photo again.
 
