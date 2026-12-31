@@ -863,6 +863,22 @@ request.args = {"kind": "factory"}; fk = ns["list_loads"]()
 request.args = {"kind": "hand"}; hk = ns["list_loads"]()
 request.args = {}
 check("factory: the Kind filter splits factory lots from handloads", {x["kind"] for x in fk} == {"factory"} and all(x["kind"] != "factory" for x in hk) and len(hk) > 0)
+# ── paper target photos kept with their session ───────────────
+import base64
+pp = call(ns["create_performance"], {"lot_number": "PHOTO", "distance": 100, "distance_unit": "yd"})
+jpg = b"\xff\xd8\xff\xe0fake-jpeg-body\xff\xd9"
+r = call(ns["save_paper_photo"], {"image": "data:image/jpeg;base64," + base64.b64encode(jpg).decode(), "px_per_mm": 6,
+                                  "center": [640, 820], "size": [1280, 1640]}, pp["id"])
+info = call(ns["paper_photo_info"], None, pp["id"])["photo"]
+ns["Response"] = lambda body, **k: body
+got = ns["paper_photo"](pp["id"])
+ns["Response"] = real_response
+check("photo: kept with the session, with its scale and aim point", r.get("ok") and got == jpg and info["px_per_mm"] == 6 and info["center"] == [640, 820], (r, info))
+request.json = {"image": "data:image/png;base64,iVBORw0KGgo=", "px_per_mm": 6, "center": [1, 1], "size": [2, 2]}
+r = ns["save_paper_photo"](pp["id"])
+check("photo: only a JPEG is kept", isinstance(r, tuple) and r[1] == 400, r)
+call(ns["delete_performance"], None, pp["id"])
+check("photo: deleting the session deletes its photo", call(ns["paper_photo_info"], None, pp["id"])["photo"] is None)
 request.args = {"face": "TRD", "dist": "100", "fdist": "100"}
 r = ns["target_pdf"]()
 check("target: a face drawn with shapes, not rings, is refused", isinstance(r, tuple) and r[1] == 400, r)

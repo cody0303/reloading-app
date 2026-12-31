@@ -5164,7 +5164,7 @@ Promise.all([fetchLoads(),fetchFirearms(),fetchAC(),fetchAppSettings(),fetchCour
       <div style="position:relative;background:#e8e8e8;overflow:hidden" id="smv-canvas-wrap">
         <canvas id="smv-canvas" style="position:absolute;top:0;left:0;touch-action:none;cursor:grab"></canvas>
         <div id="smv-view-toggle" style="position:absolute;top:8px;left:8px;display:none;z-index:5;background:var(--sf);border:1px solid var(--olv);border-radius:var(--rsm);overflow:hidden">
-          <button class="fchip" data-kind="target" onclick="smvSetView('target')" style="border:0;border-radius:0">Target</button><button class="fchip" data-kind="velocity" onclick="smvSetView('velocity')" style="border:0;border-radius:0">Velocity</button>
+          <button class="fchip" data-kind="target" onclick="smvSetView('target')" style="border:0;border-radius:0">Target</button><button class="fchip" data-kind="velocity" onclick="smvSetView('velocity')" style="border:0;border-radius:0">Velocity</button><button class="fchip" data-kind="photo" onclick="smvSetView('photo')" style="border:0;border-radius:0">Photo</button>
         </div>
         <div id="smv-zoom-btns" style="position:absolute;bottom:8px;right:8px;display:flex;flex-direction:column;gap:4px">
           <button class="icon-btn" style="background:var(--sf);border:1px solid var(--olv);border-radius:var(--rsm);width:32px;height:32px" onclick="smvZoom(1.25)"><span class="mi material-icons-round" style="font-size:18px">zoom_in</span></button>
@@ -5650,9 +5650,11 @@ async function smvShow(title, perfId, perf, shots, chrono, session){
   openModal('sm-view-overlay');
   smvResetView();
   requestAnimationFrame(()=>smvInitCanvas());
-  const both=smvChrono.length>0;
-  document.getElementById('smv-view-toggle').style.display=both?'flex':'none';
-  document.querySelectorAll('#smv-view-toggle button').forEach(b=>b.classList.toggle('on',b.dataset.kind==='target'));
+  // A paper target's photo: passed in for a string not saved yet, or kept with the session
+  smvPhoto=session&&session.photo||null;
+  if(!smvPhoto&&perfId!=null){ try{ smvPhoto=(await api('GET',`/api/performance/${perfId}/photo-info`)).photo; }catch(e){} }
+  smvPhotoView=null;
+  smvViewToggle();
   const rec=shots.filter(s=>!s.sighter);
   document.getElementById('smv-info').textContent=`${rec.length} record · ${faceName(smvSession.face_id)} · ${smvSession.distance}${smvSession.dist_unit}`+(perfId==null?' · not saved':'');
   smvBuildShotList();
@@ -6304,7 +6306,8 @@ async function miShowAt(){
   smvPreviewRe=shots.length&&shots[0].rescore!==undefined?{origFace:s.face_id}:null;
   await smvShow(`${s.name||'String'} · ${miDist(s,r)} ${miUnit(s,r)}`+(n>1?` (${smvSeq.at+1} of ${n})`:''), null, null,
     shots, miChronoFor(s,r),
-    {face_id:miFace(s,r), distance:miDist(s,r), dist_unit:miUnit(s,r)==='yd'?'y':'m', bullet_d_mm:s.bullet_d_mm});
+    {face_id:miFace(s,r), distance:miDist(s,r), dist_unit:miUnit(s,r)==='yd'?'y':'m', bullet_d_mm:s.bullet_d_mm,
+     photo:s.paper?{src:s.paper.scan.image, px_per_mm:s.paper.scan.px_per_mm, center:s.paper.scan.center, size:s.paper.scan.size}:null});
   smvNavUI();
 }
 function miPreviewTab(k){
@@ -6482,6 +6485,8 @@ async function miSave(){
       // Paired as a single import would pair them; Garmin shots outside the string, or paired with shots left
       // out, are left out too
       if(r.tab>=0) await api('POST',`/api/performance/${perf.id}/chrono`,{shots:miChronoFor(s,r)});
+      // A paper target keeps its photo, so the viewer can show the holes on it
+      if(s.paper){ const sc=s.paper.scan; await api('POST',`/api/performance/${perf.id}/photo`,{image:sc.image, px_per_mm:sc.px_per_mm, center:sc.center, size:sc.size}); }
       // So a retry after an error can't save it twice
       send.forEach(x=>{ const o=all.find(y=>y.idx===x.idx); if(o) o.saved=true; });
       s.saved={shots:s.shots.length, all:true, sessions:[...(s.saved?s.saved.sessions:[]), {id:perf.id, lot_number:perf.lot_number, date:perf.date}]};
@@ -6539,6 +6544,65 @@ function smvChronoHover(){
   return sh?smvChrono.findIndex(c=>c.sm_idx===sh.idx):-1;
 }
 
+// ── The photo of a paper target, with the shots drawn on it ──
+let smvPhoto=null, smvPhotoView=null, smvPhotoImg=null;
+// Target | Velocity | Photo: shown when there's more than the target to look at
+function smvViewToggle(){
+  const has={target:true, velocity:smvChrono.length>0, photo:!!smvPhoto};
+  document.querySelectorAll('#smv-view-toggle button').forEach(b=>{ b.style.display=has[b.dataset.kind]?'':'none'; b.classList.toggle('on',b.dataset.kind==='target'); });
+  document.getElementById('smv-view-toggle').style.display=(has.velocity||has.photo)?'flex':'none';
+}
+function smvDrawPhoto(){
+  const C=document.getElementById('smv-canvas'), ph=smvPhoto; if(!C||!ph) return;
+  const wrap=C.parentElement, W=wrap.clientWidth, H=wrap.clientHeight; if(!W||!H) return;
+  if(!smvPhotoImg||smvPhotoImg._src!==ph.src){
+    smvPhotoImg=new Image(); smvPhotoImg._src=ph.src; smvPhotoImg.onload=()=>smvDrawPhoto(); smvPhotoImg.src=ph.src; return;
+  }
+  if(!smvPhotoImg.complete) return;
+  const dpr=window.devicePixelRatio||1;
+  if(C.width!==Math.round(W*dpr)||C.height!==Math.round(H*dpr)){ C.width=Math.round(W*dpr); C.height=Math.round(H*dpr); C.style.width=W+'px'; C.style.height=H+'px'; }
+  const ctx=C.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
+  const k=ph.px_per_mm, [cx,cy]=ph.center;
+  // First look: the shots with room around them, and at least the black
+  if(!smvPhotoView){
+    const face=getFace(smvSession.face_id), dark=(face?face.rings:[]).filter(r=>r.dark).map(r=>r.r);
+    let r=dark.length?Math.max(...dark)*1.15:60;
+    smvShots.forEach(s=>{ if(s.x_mm!=null) r=Math.max(r,Math.abs(s.x_mm)+15,Math.abs(s.y_mm)+15); });
+    const z=Math.min(W,H)/(2*r*k);
+    smvPhotoView={z, ox:W/2-cx*z, oy:H/2-cy*z};
+  }
+  const v=smvPhotoView;
+  ctx.drawImage(smvPhotoImg, v.ox, v.oy, ph.size[0]*v.z, ph.size[1]*v.z);   // positions are in the scan's pixels
+  const R=Math.max(5,(smvSession.bullet_d_mm||7.82)/2*k*v.z+3), fs=Math.max(11,Math.min(16,R));
+  ctx.lineWidth=2; ctx.font=`600 ${fs}px Roboto,sans-serif`;
+  smvShots.forEach((s,i)=>{
+    if(s.x_mm==null) return;
+    const X=v.ox+(cx+s.x_mm*k)*v.z, Y=v.oy+(cy-s.y_mm*k)*v.z, on=smvSelected.has(i);
+    ctx.strokeStyle=on?'#3d8bff':'rgba(255,255,255,.7)'; ctx.setLineDash(on?[]:[4,3]);
+    ctx.beginPath(); ctx.arc(X,Y,R,0,Math.PI*2); ctx.stroke();
+    ctx.setLineDash([]); ctx.fillStyle=on?'#3d8bff':'#fff';
+    ctx.strokeStyle='rgba(0,0,0,.6)'; ctx.lineWidth=3; ctx.strokeText(s.label||String(i+1),X+R+2,Y-R+2);
+    ctx.fillText(s.label||String(i+1),X+R+2,Y-R+2); ctx.lineWidth=2;
+  });
+}
+// Drag to move around the photo; pinch or the wheel to zoom
+function smvPhotoInput(C){
+  const pts=new Map(); let g=null;
+  const zoomAt=(z,x,y)=>{ const v=smvPhotoView, b=C.getBoundingClientRect(), px=x-b.left, py=y-b.top, nz=Math.min(v.z*12,Math.max(v.z/12,z));
+    v.ox=px-(px-v.ox)*nz/v.z; v.oy=py-(py-v.oy)*nz/v.z; v.z=nz; smvDrawPhoto(); };
+  C.style.cursor='grab'; C.style.touchAction='none';
+  C.onpointerdown=e=>{ if(!smvPhotoView) return; C.setPointerCapture(e.pointerId); pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    const a=[...pts.values()];
+    g=a.length===2?{pinch:true, d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y), z:smvPhotoView.z}:{x:e.clientX,y:e.clientY,ox:smvPhotoView.ox,oy:smvPhotoView.oy}; };
+  C.onpointermove=e=>{ if(!pts.has(e.pointerId)||!g) return; pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    const a=[...pts.values()];
+    if(g.pinch&&a.length>=2){ zoomAt(g.z*Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)/Math.max(1,g.d),(a[0].x+a[1].x)/2,(a[0].y+a[1].y)/2); }
+    else if(!g.pinch){ smvPhotoView.ox=g.ox+e.clientX-g.x; smvPhotoView.oy=g.oy+e.clientY-g.y; smvDrawPhoto(); } };
+  C.onpointerup=C.onpointercancel=e=>{ pts.delete(e.pointerId); if(!pts.size) g=null; };
+  C.onmouseleave=null;
+  C.onwheel=e=>{ e.preventDefault(); zoomAt(smvPhotoView.z*(e.deltaY<0?1.15:1/1.15),e.clientX,e.clientY); };
+  C._icTeardown=()=>{ C.onpointerdown=C.onpointermove=C.onpointerup=C.onpointercancel=C.onwheel=null; C.style.touchAction=''; C._icTeardown=null; };
+}
 // Target | Velocity switch, offered when a session has both ShotMarker shots and Garmin data
 function smvSetView(kind){
   smvViewKind=kind;
@@ -6549,7 +6613,13 @@ function smvSetView(kind){
   document.getElementById('smv-tip').style.display='none';
   document.querySelectorAll('#smv-view-toggle button').forEach(b=>b.classList.toggle('on',b.dataset.kind===kind));
   smvCHover=-1;
-  if(chart){
+  if(kind==='photo'){
+    if(C._icTeardown) C._icTeardown();
+    document.getElementById('smv-zoom-btns').style.display='none';
+    document.getElementById('smv-canvas-wrap').style.background='#555';
+    smvResizeAndDraw=smvDrawPhoto; smvPhotoInput(C);
+    requestAnimationFrame(smvDrawPhoto);
+  }else if(chart){
     if(C._icTeardown) C._icTeardown();
     smvResizeAndDraw=smvDrawChrono;
     C.style.cursor='default'; C.onwheel=null; C.onpointerdown=smvChronoPoint; C.onpointermove=smvChronoPoint;

@@ -284,7 +284,7 @@ In **Upload Sessions**, the **Paper target** line turns a photo of a paper targe
    - If the green rings don't sit on the printed ones, tap **Scale**, then the center of the target, then the edge of the black. The holes are measured again from there.
 5. **Use these shots** adds the string to the list, dated the day the photo was taken (from the photo itself, or the file's date if the photo doesn't say). **Holes** on its row opens the photo again.
 
-From there it's like any other string: **Preview**, **Edit** (load, rifle, distance, leaving shots out), the chrono file, and **Save**. Shots are numbered left to right, since a photo can't tell their order, so a chrono session pairs by shot count only. The distance starts at the face's own (100 yd for SR-1, or the distance the target was printed for); change it on the Details tab if it's wrong. A target printed for a distance that matches no official face is scored on the rings as printed.
+The straightened photo is saved with the session, so the shot viewer can show it later (**Photo**, see [the shot viewer](#7-the-shot-viewer)); each one takes about half a megabyte in the database. From there it's like any other string: **Preview**, **Edit** (load, rifle, distance, leaving shots out), the chrono file, and **Save**. Shots are numbered left to right, since a photo can't tell their order, so a chrono session pairs by shot count only. The distance starts at the face's own (100 yd for SR-1, or the distance the target was printed for); change it on the Details tab if it's wrong. A target printed for a distance that matches no official face is scored on the rings as printed.
 
 ### Add a session by hand
 
@@ -359,6 +359,7 @@ The **Shots** list under the target has a box per shot. Unchecked shots are left
 
 - **Group** size, X and Y, in MOA or mil (Settings → Performance Data).
 - **Group center:** a blue cross with a line from the aiming point, and its offset, for example "0.6 MOA low · 0.5 MOA right".
+- **Photo** (paper targets): the switch at the top left shows the photo the shots came from, each shot circled and numbered (dashed when it's unchecked). Drag to move around; pinch or use the mouse wheel to zoom. Handy for checking the holes against the paper.
 - **Muzzle** (chrono) and **Target** (ShotMarker) velocity: average, SD and ES.
 - **Timing:** first shot to last, and the gaps between shots. ShotMarker doesn't record the start command, so the time to the first shot isn't known.
 - **Time limits:** on a match stage with a time limit, it shows the limit and flags a string that went over it, or that has fewer shots than the stage calls for. In fast fire, a pause of more than 20 seconds (the magazine change) starts a new string, and each string is timed on its own.

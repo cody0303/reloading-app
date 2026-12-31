@@ -128,6 +128,12 @@ def init_db():
             sm_idx INTEGER,
             FOREIGN KEY(performance_id) REFERENCES performance(id) ON DELETE CASCADE
         );
+        CREATE TABLE IF NOT EXISTS paper_photos (
+            performance_id INTEGER PRIMARY KEY,
+            jpeg BLOB NOT NULL,
+            px_per_mm REAL, cx REAL, cy REAL, w INTEGER, h INTEGER,
+            FOREIGN KEY(performance_id) REFERENCES performance(id) ON DELETE CASCADE
+        );
         CREATE TABLE IF NOT EXISTS courses (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL UNIQUE,
@@ -1275,6 +1281,7 @@ def _refresh_group_angles(conn, pid):
 @app.route("/api/performance/<int:pid>", methods=["DELETE"])
 def delete_performance(pid):
     conn = get_db()
+    conn.execute("DELETE FROM paper_photos WHERE performance_id=?", (pid,))
     conn.execute("DELETE FROM performance WHERE id=?", (pid,))
     conn.commit()
     conn.close()
@@ -2000,6 +2007,60 @@ def paper_scan_photo():
     res["face_name"] = (get_face(res["face_id"]) or {}).get("name", res["face_id"])
     res["bullet_mm"] = round(bullet_mm, 2)
     return jsonify(res)
+
+PHOTO_MAX_SIDE = 2000      # px: a stored target photo is about 0.1 mm a pixel or finer, and a few hundred KB
+
+@app.route("/api/performance/<int:pid>/photo", methods=["POST"])
+def save_paper_photo(pid):
+    """Keep a paper target's straightened photo with its session, so the viewer can show the holes on it.
+    Body: {image: a JPEG data URL, px_per_mm, center: [x, y], size: [w, h]} as the scan returned them."""
+    import base64
+    data = request.json or {}
+    try:
+        raw = base64.b64decode(str(data.get("image", "")).split(",", 1)[-1], validate=False)
+        k, (cx, cy), (w, h) = float(data["px_per_mm"]), data["center"], data["size"]
+        cx, cy, w, h = float(cx), float(cy), int(w), int(h)
+    except (KeyError, TypeError, ValueError):
+        return jsonify({"error": "The photo couldn't be read"}), 400
+    if raw[:2] != b"\xff\xd8":
+        return jsonify({"error": "The photo must be a JPEG"}), 400
+    if max(w, h) > PHOTO_MAX_SIDE:
+        import cv2, numpy as np
+        img = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
+        if img is None:
+            return jsonify({"error": "The photo couldn't be read"}), 400
+        f = PHOTO_MAX_SIDE / max(img.shape[:2])
+        img = cv2.resize(img, None, fx=f, fy=f, interpolation=cv2.INTER_AREA)
+        raw = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
+        k, cx, cy, w, h = k * f, cx * f, cy * f, img.shape[1], img.shape[0]
+    conn = get_db()
+    if not conn.execute("SELECT 1 FROM performance WHERE id=?", (pid,)).fetchone():
+        conn.close()
+        return jsonify({"error": "Performance record not found"}), 404
+    conn.execute("INSERT OR REPLACE INTO paper_photos (performance_id, jpeg, px_per_mm, cx, cy, w, h) VALUES (?,?,?,?,?,?,?)",
+                 (pid, raw, k, cx, cy, w, h))
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True, "bytes": len(raw)})
+
+@app.route("/api/performance/<int:pid>/photo-info")
+def paper_photo_info(pid):
+    conn = get_db()
+    r = conn.execute("SELECT px_per_mm, cx, cy, w, h FROM paper_photos WHERE performance_id=?", (pid,)).fetchone()
+    conn.close()
+    if not r:
+        return jsonify({"photo": None})
+    return jsonify({"photo": {"src": f"/api/performance/{pid}/photo", "px_per_mm": r["px_per_mm"],
+                              "center": [r["cx"], r["cy"]], "size": [r["w"], r["h"]]}})
+
+@app.route("/api/performance/<int:pid>/photo")
+def paper_photo(pid):
+    conn = get_db()
+    r = conn.execute("SELECT jpeg FROM paper_photos WHERE performance_id=?", (pid,)).fetchone()
+    conn.close()
+    if not r:
+        return jsonify({"error": "No photo"}), 404
+    return Response(bytes(r["jpeg"]), mimetype="image/jpeg", headers={"Cache-Control": "private, no-cache"})
 
 # ── ShotMarker ────────────────────────────────────────────────
 
