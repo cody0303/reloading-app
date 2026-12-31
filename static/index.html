@@ -1273,6 +1273,7 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
         <span class="mi material-icons-round">upload_file</span>Choose archive…
         <input type="file" accept=".tar" id="mi-sm-file" style="display:none" onchange="miLoadShotMarker(event)">
       </label>
+      <button class="btn btn-text btn-sm" id="mi-sm-clear" style="display:none" onclick="miClearShotMarker()"><span class="mi material-icons-round">close</span>Clear</button>
     </div>
     <div style="padding:10px 16px;border-bottom:1px solid var(--olv);background:var(--sfv);display:flex;align-items:center;gap:10px;flex-wrap:wrap">
       <span class="mi material-icons-round" style="color:var(--p);font-size:20px">speed</span>
@@ -5348,6 +5349,8 @@ async function miLoadGarmin(event){
   }catch(e){ miTabs=[]; snack(e.message,'err'); document.getElementById('mi-ch-status').textContent='Optional: the .xlsx export (one tab per session) or a CSV, matched to the strings by time'; }
   miAutoMatch(); miRender();
 }
+function miClearShotMarker(){ miStrings=[]; miRows=[]; miRender();
+  document.getElementById('mi-sm-status').textContent='A .tar export: every string in it is listed'; }
 function miClearGarmin(){ miTabs=[]; miRows.forEach(r=>r.tab=-1); miRender();
   document.getElementById('mi-ch-status').textContent='Optional: the .xlsx export (one tab per session) or a CSV, matched to the strings by time'; }
 
@@ -5403,6 +5406,7 @@ function miRender(){
   const n=miStrings.length;
   document.getElementById('mi-defaults').style.display=n?'':'none';
   document.getElementById('mi-ch-clear').style.display=miTabs.length?'':'none';
+  document.getElementById('mi-sm-clear').style.display=miStrings.length?'':'none';
   const top={lot:document.getElementById('mi-lot').value, gun:document.getElementById('mi-gun').value, pos:document.getElementById('mi-pos').value};
   const sel=(opts,val,change)=>`<select class="sg-in" onchange="${change}">${opts.map(([v,t])=>`<option value="${escHtml(String(v))}"${String(v)===String(val)?' selected':''}>${escHtml(t)}</option>`).join('')}</select>`;
   const lotName=v=>v||'none', gunName=v=>{ const f=allFirearms.find(x=>String(x.id)===String(v)); return f?f.name:'none'; };
