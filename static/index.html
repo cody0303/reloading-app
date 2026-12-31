@@ -3541,6 +3541,14 @@ function setCmpMode(m){
 
 // cmpLive: strings from Upload sessions, compared before they're saved ({sessions, shots, loads}); null for saved sessions
 let cmpLive=null;
+// Turning the iPad switches between target-beside-cards and target-above-cards
+// (only on a real turn: phones and tablets also fire resize as the address bar slides, which mustn't reset a zoom)
+let cmpUpright=innerHeight>innerWidth;
+window.addEventListener('resize',()=>{
+  if((innerHeight>innerWidth)===cmpUpright) return;
+  cmpUpright=innerHeight>innerWidth;
+  if(document.getElementById('compare-overlay').classList.contains('open')) renderCompare();
+});
 async function openCompare(){
   if(perfSelected.size<2){ snack('Select at least 2 sessions','warn'); return; }
   cmpLive=null;
@@ -3613,19 +3621,20 @@ async function renderCompare(){
   const content=document.getElementById('cmp-content');
   if(!content) return;
 
-  const isMobile=window.innerWidth<700;
+  // Target on top and cards below on phones and on an iPad held upright; side by side when there's width to spare
+  const isMobile=window.innerWidth<700, stacked=isMobile||window.innerWidth<1000&&window.innerHeight>window.innerWidth;
 
   if(cmpMode==='overlay'){
     // Mobile: canvas full width top, cards below in scrollable column
     // Desktop: canvas left, cards right side-by-side
-    content.innerHTML=isMobile?`
+    content.innerHTML=stacked?`
       <div>
-        <div style="background:var(--sf);border:1px solid var(--olv);border-radius:var(--rlg);overflow:hidden;margin-bottom:12px">
+        <div style="background:var(--sf);border:1px solid var(--olv);border-radius:var(--rlg);overflow:hidden;margin:0 auto 12px;max-width:min(100%,560px)">
           <div style="position:relative;aspect-ratio:1;background:#f0ede8">
             <canvas id="cmp-canvas-ov" style="position:absolute;inset:0;width:100%;height:100%"></canvas>
           </div>
         </div>
-        <div style="display:flex;flex-direction:column;gap:10px">
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px">
           ${sessions.map((s,i)=>buildCmpCard(s,allLoads2[i],allShots[i],i)).join('')}
         </div>
       </div>`:`
@@ -3645,7 +3654,7 @@ async function renderCompare(){
   } else {
     // Mobile: all stacked vertically (canvas then card per session)
     // Desktop: grid columns
-    const cols=isMobile?'1fr':sessions.length<=2?'1fr 1fr':'1fr 1fr 1fr';
+    const cols=isMobile?'1fr':stacked||sessions.length<=2?'1fr 1fr':'1fr 1fr 1fr';
     content.innerHTML=`
       <div style="display:grid;grid-template-columns:${cols};gap:12px">
         ${sessions.map((s,i)=>`
@@ -3673,6 +3682,8 @@ async function renderCompare(){
 }
 
 function buildCmpCard(s,load,shots,i){
+  const r1=v=>v==null?'—':Math.round(v*10)/10;
+  const vline=(a,sd,es)=>`${Math.round(a)} fps <span style="color:var(--osv);font-weight:400">· SD ${r1(sd)} · ES ${r1(es)}</span>`;
   const col=CMP_COLORS[i];
   const rec=(shots||[]).filter(sh=>!sh.sighter);
   const loadLine=load?[
@@ -3692,15 +3703,12 @@ function buildCmpCard(s,load,shots,i){
         <span style="font-size:11px;color:var(--osv);margin-left:auto">${escHtml(`${s.distance||''}${s.distance_unit||''} · ${s.date||''}`)}</span>
       </div>
       ${loadLine?`<div style="font-size:11px;color:var(--osv);margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--olv)">${escHtml(loadLine)}</div>`:''}
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:12px">
+      <div style="display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:12px">
         ${[
-          ...(s.muzzle_avg_velocity?[['Muzzle', s.muzzle_avg_velocity+' fps'],['Muzzle SD', s.muzzle_std_dev!=null?s.muzzle_std_dev+' fps':'—'],['Muzzle ES', s.muzzle_extreme_spread!=null?s.muzzle_extreme_spread+' fps':'—']]:[]),
-          ['Avg Vel', s.avg_velocity?s.avg_velocity+' fps':'—'],
-          ['SD',      s.std_dev?s.std_dev+' fps':'—'],
-          ['Vel ES',  s.extreme_spread?s.extreme_spread+' fps':'—'],
-          ['Group',   s.group_size?s.group_size+' '+s.group_unit:'—'],
-          ['Grp X',   s.group_x?s.group_x+' '+s.group_unit:'—'],
-          ['Grp Y',   s.group_y?s.group_y+' '+s.group_unit:'—'],
+          // One line each: speed with its SD and ES, group with its width and height
+          ...(s.muzzle_avg_velocity?[['Muzzle', vline(s.muzzle_avg_velocity,s.muzzle_std_dev,s.muzzle_extreme_spread)]]:[]),
+          ['Target vel', s.avg_velocity?vline(s.avg_velocity,s.std_dev,s.extreme_spread):'—'],
+          ['Group',   s.group_size?`${s.group_size} ${s.group_unit} <span style="color:var(--osv);font-weight:400">· X ${s.group_x??'—'} · Y ${s.group_y??'—'}</span>`:'—'],
           ['Shots',   rec.length||s.num_shots||'—'],
         ].map(([k,v])=>`<div style="color:var(--osv)">${k}</div><div style="font-weight:500">${v}</div>`).join('')}
       </div>
