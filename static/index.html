@@ -3255,6 +3255,8 @@ function editPerformance(id){
   api('GET',`/api/performance/${id}/shots`).then(shots=>{
     if(perfEditId!==id||!shots.length) return;
     pfSaved={shots, keep:new Set(shots.map(x=>x.idx))}; pfSavedRender();
+    // A chrono file added here pairs with the saved shots (and an .xlsx picks the session that lines up with them)
+    pfSmSelected={shots}; pfShotSelected=new Set(shots.map((_,i)=>i));
   }).catch(()=>{});
   openModal('perf-overlay');
 }
@@ -3321,7 +3323,10 @@ async function savePerformance(){
       const face=data.face_id||kept[0].face_id;
       await api('POST',`/api/performance/${perfEditId}/shots`,{shots:kept, face_id:row.orig_face||face, distance:data.distance,
         dist_unit:data.distance_unit==='m'?'m':'y', bullet_d_mm:kept[0].bullet_d_mm, use_score:data.use_score, resync:true, face_override:face});
-      if(!pfChrono&&!pfChronoRemove&&pfChronoLinked){
+      if(pfChrono){
+        const drop=new Set(gone.map(x=>x.idx));
+        pfChrono.shots.forEach((c,i)=>{ if(c.sm_idx!=null&&drop.has(c.sm_idx)) pfChronoSel.delete(i); });
+      }else if(!pfChronoRemove&&pfChronoLinked){
         const drop=new Set(gone.map(x=>x.idx)), ch=await api('GET',`/api/performance/${perfEditId}/chrono`);
         await api('POST',`/api/performance/${perfEditId}/chrono`,{shots:ch.filter(c=>c.sm_idx==null||!drop.has(c.sm_idx))});
       }
