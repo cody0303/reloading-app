@@ -219,6 +219,9 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
 .mi-row.on{border-color:var(--p)}
 .mi-rh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .mi-rh .btn{padding:0 8px}
+/* The tick box and the string's name are one target: a bare checkbox is too small to hit with a finger */
+.mi-pick{display:flex;align-items:center;gap:8px;flex-wrap:wrap;cursor:pointer;padding:4px 0;min-height:36px}
+.mi-pick input{width:20px;height:20px;accent-color:var(--p);flex-shrink:0}
 .mi-pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .mi-pill{font-size:11.5px;border-radius:999px;padding:2px 9px;background:var(--sfv);color:var(--osv);border:1px solid var(--olv)}
 .mi-pill.set{background:var(--pc);color:var(--p);border-color:transparent}
@@ -5515,10 +5518,11 @@ function miRender(){
     const full=s.saved&&s.saved.all;
     const when=first?new Date(first.ts).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
     const head=`<div class="mi-rh">
-        <input type="checkbox" ${r.on?'checked':''} ${full?'disabled':''} onchange="miSet(${i},'on',this.checked)" aria-label="Save ${escHtml(s.name||'string '+(i+1))}">
+        <label class="mi-pick">
+        <input type="checkbox" ${r.on?'checked':''} ${full?'disabled':''} onchange="miSet(${i},'on',this.checked)">
         <strong>${escHtml(s.name||'String '+(i+1))}</strong>
         <span style="color:var(--osv);font-size:12px">${miDist(s,r)} ${miUnit(s,r)} · ${full?s.shots.filter(x=>!x.sighter).length:st.n} shots</span>
-        ${s.group_text&&!s.saved&&!s.part&&!r.excl.size?`<span style="color:var(--p);font-size:12px;font-weight:500">${escHtml(s.group_text)}</span>`:''}
+        ${s.group_text&&!s.saved&&!s.part&&!r.excl.size?`<span style="color:var(--p);font-size:12px;font-weight:500">${escHtml(s.group_text)}</span>`:''}</label>
         <span style="color:var(--osv);font-size:11px;margin-left:auto">${escHtml(when)}</span>
         ${full?'':btn('visibility','Preview',`miPreview(${i})`,'Open in the shot viewer without saving')+btn(r.open?'expand_less':'edit',r.open?'Done':'Edit',`miSet(${i},'open',${!r.open})`)}
       </div>`;
