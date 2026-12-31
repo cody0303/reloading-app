@@ -2054,7 +2054,20 @@ function tgtMake(){
   const o=tgtVals(),c=tgtCalc(SM_FACES[o.face],o.dist,o.unit,o.fdist,o.funit,o.nra,o.cal,o.paper);
   if(c.error){snack(c.error,'err');return}
   const q=new URLSearchParams({face:o.face,dist:o.dist,unit:o.unit,fdist:o.fdist,funit:o.funit,paper:o.paper,nra:c.shrink?'1':'0',cal:o.cal||0.308});
-  window.open('/api/target.pdf?'+q,'_blank');
+  const url='/api/target.pdf?'+q;
+  if(!tgtCanAutoPrint()){window.open(url,'_blank');return}
+  // On a computer, load the PDF out of sight and open the print dialog on it
+  document.getElementById('tgt-print-frame')?.remove();
+  const f=document.createElement('iframe');
+  f.id='tgt-print-frame'; f.title='Target PDF'; f.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
+  f.onload=()=>setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){window.open(url,'_blank')}},400);
+  f.src=url; document.body.appendChild(f);
+}
+// Chrome, Edge and Firefox on a computer can print a PDF from a hidden frame. Phones and iPads can't (iOS ignores it,
+// Android downloads the file), and Safari prints the frame blank, so those open the PDF to print from its Share menu.
+function tgtCanAutoPrint(){
+  const ua=navigator.userAgent;
+  return /Chrome|Firefox/.test(ua)&&!/Mobile|Android|iPhone|iPad|CriOS|FxiOS/.test(ua)&&!(navigator.maxTouchPoints>1&&/Macintosh/.test(ua));
 }
 function printLabel(id){window.open(`/api/loads/${id}/label?key=${encodeURIComponent(labelKey)}`,'_blank')}
 
