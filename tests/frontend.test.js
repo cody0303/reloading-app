@@ -395,6 +395,10 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
   const ids = [...html.matchAll(/ id="([\w-]+)"/g)].map((m) => m[1]);
   const dup = [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i && !alt.has(id)))];
   res.total++; if (dup.length) { res.failed++; res.log.push('FAIL no id is used twice ' + dup.join(', ')); } else { res.passed++; res.log.push('PASS no id is used twice'); }
+  // Two functions with one name: the later silently replaces the earlier (the string arrows once called the shot arrows)
+  const fns = [...html.matchAll(/^(?:async )?function (\w+)\(/gm)].map((m) => m[1]);
+  const twice = [...new Set(fns.filter((f, i) => fns.indexOf(f) !== i))];
+  res.total++; if (twice.length) { res.failed++; res.log.push('FAIL no function is defined twice ' + twice.join(', ')); } else { res.passed++; res.log.push('PASS no function is defined twice'); }
   res.log.forEach((l) => console.log(l));
   console.log('\n' + res.passed + '/' + res.total + ' passed');
   process.exit(res.failed ? 1 : 0);

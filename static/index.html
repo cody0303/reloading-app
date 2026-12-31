@@ -573,7 +573,7 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
 </div>
 
 <!-- Compare Modal -->
-<div class="overlay modal-lg" id="compare-overlay" onclick="overlayClick(event,'compare-overlay')">
+<div class="overlay modal-lg" id="compare-overlay" style="z-index:520" onclick="overlayClick(event,'compare-overlay')">
 <div class="modal" style="max-width:900px;width:98vw;max-height:96vh">
   <div class="mhdr">
     <div class="mhdr-icon"><span class="mi material-icons-round">compare</span></div>
@@ -1332,6 +1332,7 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
   <div class="mfooter">
     <div id="mi-count" style="font-size:12px;color:var(--osv);flex:1"></div>
     <button class="btn btn-tonal" onclick="closeModal('mi-overlay')">Close</button>
+    <button class="btn btn-tonal" id="mi-viewall" disabled onclick="miViewAll()"><span class="mi material-icons-round">visibility</span>View all</button>
     <button class="btn btn-filled" id="mi-save" disabled onclick="miSave()"><span class="mi material-icons-round">save</span>Import</button>
   </div>
 </div>
@@ -3539,16 +3540,47 @@ function setCmpMode(m){
   renderCompare();
 }
 
+// cmpLive: strings from Upload sessions, compared before they're saved ({sessions, shots, loads}); null for saved sessions
+let cmpLive=null;
 async function openCompare(){
   if(perfSelected.size<2){ snack('Select at least 2 sessions','warn'); return; }
+  cmpLive=null;
   openModal('compare-overlay');
   setCmpMode(cmpMode);
   renderCompare();
 }
 
+// Compare strings from Upload sessions before saving: each made to look like a saved session, its numbers worked
+// out from the shots it would save
+function openCompareLive(rows){
+  const top={lot:document.getElementById('mi-lot').value};
+  const sessions=[], shots=[], loads=[];
+  rows.forEach(i=>{
+    const s=miStrings[i], r=miRows[i], d=miDist(s,r), unit=miUnit(s,r), sh=miSel(s,r), rec=sh.filter(x=>!x.sighter);
+    const yd=unit==='m'?d*1.09361:d, gu=settingsCache.perf_angle||'MOA', ang=mm=>mmToAngular(mm,yd,gu);
+    const xy=rec.filter(x=>x.x_mm!=null&&x.y_mm!=null), xs=xy.map(x=>x.x_mm), ys=xy.map(x=>x.y_mm);
+    let g=0; for(let a=0;a<xy.length;a++) for(let b=a+1;b<xy.length;b++) g=Math.max(g,Math.hypot(xs[a]-xs[b],ys[a]-ys[b]));
+    const tv=rec.map(x=>x.v_fps).filter(v=>v), ts=tv.length?chronoStats(tv):null;
+    const mv=miChronoFor(s,r).filter(c=>{ const x=sh.find(y=>y.idx===c.sm_idx); return !x||!x.sighter; }).map(c=>c.speed_fps).filter(v=>v);
+    const ms=mv.length?chronoStats(mv):null, lot=r.lot||top.lot, first=sh.find(x=>x.ts);
+    const f1=v=>v==null?null:+v.toFixed(1);
+    sessions.push({id:'s'+i, lot_number:lot?`${lot} · ${s.name}`:s.name, distance:d, distance_unit:unit,
+      date:r.date||(first?localDate(first.ts):''), group_unit:gu,
+      avg_velocity:ts&&f1(ts.avg), std_dev:ts&&f1(ts.sd), extreme_spread:ts&&f1(ts.es),
+      muzzle_avg_velocity:ms&&f1(ms.avg), muzzle_std_dev:ms&&f1(ms.sd), muzzle_extreme_spread:ms&&f1(ms.es),
+      group_size:xy.length>1?ang(g):null, group_x:xy.length>1?ang(Math.max(...xs)-Math.min(...xs)):null,
+      group_y:xy.length>1?ang(Math.max(...ys)-Math.min(...ys)):null, num_shots:rec.length});
+    shots.push(sh.map(x=>({...x, face_id:miFace(s,r), bullet_d_mm:s.bullet_d_mm, distance:d})));
+    loads.push(allLoads.find(l=>l.lot_number===lot)||null);
+  });
+  cmpLive={sessions, shots, loads};
+  openModal('compare-overlay');
+  setCmpMode(cmpMode);
+}
+
 async function renderCompare(){
   const ids=[...perfSelected];
-  const sessions=ids.map(id=>allPerf.find(p=>p.id===id)).filter(Boolean);
+  const sessions=cmpLive?cmpLive.sessions:ids.map(id=>allPerf.find(p=>p.id===id)).filter(Boolean);
   if(!sessions.length) return;
 
   // Pills
@@ -3570,10 +3602,9 @@ async function renderCompare(){
     else warn.style.display='none';
   }
 
-  // Fetch shots for all sessions
-  const allShots=await Promise.all(sessions.map(s=>api('GET',`/api/performance/${s.id}/shots`).catch(()=>[])));
-  // Fetch load data for all sessions
-  const allLoads2=await Promise.all(sessions.map(async s=>{
+  // Fetch shots and load data for all sessions (strings not saved yet bring their own)
+  const allShots=cmpLive?cmpLive.shots:await Promise.all(sessions.map(s=>api('GET',`/api/performance/${s.id}/shots`).catch(()=>[])));
+  const allLoads2=cmpLive?cmpLive.loads:await Promise.all(sessions.map(async s=>{
     if(!s.lot_number) return null;
     try{ const r=await api('GET',`/api/loads?search=${encodeURIComponent(s.lot_number)}`); return r.find(l=>l.lot_number===s.lot_number)||null; }
     catch(e){ return null; }
@@ -3664,6 +3695,7 @@ function buildCmpCard(s,load,shots,i){
       ${loadLine?`<div style="font-size:11px;color:var(--osv);margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--olv)">${escHtml(loadLine)}</div>`:''}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:12px">
         ${[
+          ...(s.muzzle_avg_velocity?[['Muzzle', s.muzzle_avg_velocity+' fps'],['Muzzle SD', s.muzzle_std_dev!=null?s.muzzle_std_dev+' fps':'—'],['Muzzle ES', s.muzzle_extreme_spread!=null?s.muzzle_extreme_spread+' fps':'—']]:[]),
           ['Avg Vel', s.avg_velocity?s.avg_velocity+' fps':'—'],
           ['SD',      s.std_dev?s.std_dev+' fps':'—'],
           ['Vel ES',  s.extreme_spread?s.extreme_spread+' fps':'—'],
@@ -4541,8 +4573,11 @@ Promise.all([fetchLoads(),fetchFirearms(),fetchAC(),fetchAppSettings(),fetchCour
   <div class="mhdr">
     <div class="mhdr-icon"><span class="mi material-icons-round">my_location</span></div>
     <div class="mtitle" id="sm-view-title">Shot Group</div>
+    <button class="icon-btn" id="smv-prev" style="display:none" onclick="smvStepString(-1)" title="Previous string"><span class="mi material-icons-round">chevron_left</span></button>
+    <button class="icon-btn" id="smv-next" style="display:none" onclick="smvStepString(1)" title="Next string"><span class="mi material-icons-round">chevron_right</span></button>
     <button class="icon-btn" onclick="closeModal('sm-view-overlay')"><span class="mi material-icons-round">close</span></button>
   </div>
+  <div id="smv-cmp-pick" style="display:none;padding:10px 16px;border-bottom:1px solid var(--olv);background:var(--sfv)"></div>
   <div class="mbody" style="padding:0;display:block">
     <div style="display:flex;flex-direction:column">
       <div style="position:relative;background:#e8e8e8;overflow:hidden" id="smv-canvas-wrap">
@@ -4589,6 +4624,7 @@ Promise.all([fetchLoads(),fetchFirearms(),fetchAC(),fetchAppSettings(),fetchCour
     <div id="smv-info" style="font-size:12px;color:var(--osv);flex:1;min-width:80px"></div>
     <button class="btn btn-tonal" onclick="smvExportImage()" title="Save the target and its numbers as a picture"><span class="mi material-icons-round">image</span>Image</button>
     <button class="btn btn-tonal" onclick="smvExportReport()" title="A printable page: save it as a PDF from the print dialog"><span class="mi material-icons-round">print</span>Report</button>
+    <button class="btn btn-tonal" id="smv-compare" style="display:none" onclick="smvComparePick()"><span class="mi material-icons-round">compare</span>Compare</button>
     <button class="btn btn-tonal" id="smv-replace" onclick="smvUploadNew()"><span class="mi material-icons-round">upload</span>Replace</button>
     <button class="btn btn-tonal" onclick="closeModal('sm-view-overlay')">Close</button>
   </div>
@@ -5004,6 +5040,7 @@ async function smSaveShots(){
 
 // ── Viewer (saved shots) ──────────────────────────────────────
 async function openShotViewer(perfId){
+  smvSeq=null; smvNavUI();
   const perf=allPerf.find(p=>p.id===perfId);
   setLoading(true);
   try{
@@ -5479,16 +5516,65 @@ function miQuick(i,which){
 
 // Open a row in the shot viewer as it would be saved, without saving: exports and the speed chart work as usual,
 // and closing the viewer comes back to this dialog as it was
-async function miPreview(i){
-  const s=miStrings[i], r=miRows[i];
-  const shots=miSel(s,r).map(x=>({...x}));
-  if(!shots.length){ snack('No shots ticked in this string','err'); return; }
-  await smvShow(`${s.name||'String'} · ${miDist(s,r)} ${miUnit(s,r)}`, null, null, shots, miChronoFor(s,r),
+// The strings the viewer steps through (its ‹ › buttons): the ticked ones that have shots to show, plus the one
+// Preview was tapped on even if it isn't ticked
+function miViewable(i){ return miRows[i]&&!(miStrings[i].saved&&miStrings[i].saved.all)&&miSel(miStrings[i],miRows[i]).length>0; }
+function miPreview(i){
+  if(!miViewable(i)){ snack('No shots ticked in this string','err'); return; }
+  const rows=miRows.map((r,k)=>k).filter(k=>k===i||(miRows[k].on&&miViewable(k)));
+  smvSeq={rows, at:rows.indexOf(i)};
+  miShowAt();
+}
+function miViewAll(){
+  const rows=miRows.map((r,k)=>k).filter(k=>miRows[k].on&&miViewable(k));
+  if(!rows.length) return;
+  smvSeq={rows, at:0}; miShowAt();
+}
+// Show the string at smvSeq.at in the viewer, as it would be saved; nothing is saved
+async function miShowAt(){
+  const i=smvSeq.rows[smvSeq.at], s=miStrings[i], r=miRows[i], n=smvSeq.rows.length;
+  document.getElementById('smv-cmp-pick').style.display='none';
+  await smvShow(`${s.name||'String'} · ${miDist(s,r)} ${miUnit(s,r)}`+(n>1?` (${smvSeq.at+1} of ${n})`:''), null, null,
+    miSel(s,r).map(x=>({...x})), miChronoFor(s,r),
     {face_id:miFace(s,r), distance:miDist(s,r), dist_unit:miUnit(s,r)==='yd'?'y':'m', bullet_d_mm:s.bullet_d_mm});
+  smvNavUI();
 }
 function miPreviewTab(k){
+  smvSeq=null; smvNavUI();
   const t=miTabs[k];
   smvShow(t.title||miTabLabel(t), null, null, [], t.shots.map(x=>({...x,sm_idx:null})));
+}
+let smvSeq=null;
+function smvNavUI(){
+  const many=!!(smvSeq&&smvSeq.rows.length>1);
+  ['smv-prev','smv-next','smv-compare'].forEach(id=>document.getElementById(id).style.display=many?'':'none');
+  if(many){
+    document.getElementById('smv-prev').disabled=smvSeq.at===0;
+    document.getElementById('smv-next').disabled=smvSeq.at===smvSeq.rows.length-1;
+  }
+  if(!many) document.getElementById('smv-cmp-pick').style.display='none';
+}
+function smvStepString(d){
+  if(!smvSeq) return;
+  const at=smvSeq.at+d; if(at<0||at>=smvSeq.rows.length) return;
+  smvSeq.at=at; miShowAt();
+}
+// Compare, from the viewer: pick which of the strings being stepped through to put on one target
+function smvComparePick(){
+  const el=document.getElementById('smv-cmp-pick');
+  if(el.style.display!=='none'){ el.style.display='none'; return; }
+  el.innerHTML=`<div style="font-size:12px;color:var(--osv);margin-bottom:6px">Compare these strings:</div>
+    <div style="display:flex;flex-direction:column;gap:2px">${smvSeq.rows.map(i=>`<label class="mi-pick" style="min-height:32px"><input type="checkbox" checked data-row="${i}"> ${escHtml(miStrings[i].name||'String '+(i+1))}</label>`).join('')}</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px">
+      <button class="btn btn-text btn-sm" onclick="document.getElementById('smv-cmp-pick').style.display='none'">Cancel</button>
+      <button class="btn btn-filled btn-sm" onclick="smvCompareGo()"><span class="mi material-icons-round">compare</span>Compare</button></div>`;
+  el.style.display='';
+}
+function smvCompareGo(){
+  const rows=[...document.querySelectorAll('#smv-cmp-pick input:checked')].map(x=>+x.dataset.row);
+  if(rows.length<2){ snack('Pick at least 2 strings','warn'); return; }
+  document.getElementById('smv-cmp-pick').style.display='none';
+  openCompareLive(rows);
 }
 // Adding a session by hand: the form without the ShotMarker part (it's here)
 function miByHand(){ closeModal('mi-overlay'); openPerfModal(); }
@@ -5596,6 +5682,7 @@ function miRender(){
   document.getElementById('mi-count').textContent=n?`${k} of ${n} selected`:'';
   document.getElementById('mi-save').disabled=!k;
   document.getElementById('mi-save').innerHTML=`<span class="mi material-icons-round">save</span>Save${k?' '+k:''}`;
+  document.getElementById('mi-viewall').disabled=!miRows.some((r,j)=>r.on&&miViewable(j));
 }
 
 // Garmin shots a string would take from its session (paired, or inside its time span), for spotting two strings
