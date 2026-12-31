@@ -98,7 +98,7 @@ body{font-family:'Roboto',sans-serif;background:var(--bg);color:var(--os);min-he
 /* Pages with a floating Add button. Phones: room below the last card. Desktop: the table runs to the bottom of the
    window (see fitTables) so the button floats over its rows, with room inside to scroll the last row clear of it. */
 .fab-body{margin:12px;padding-bottom:80px}
-@media(min-width:701px){.fab-body{padding-bottom:0} .fab-body .table-wrap{padding-bottom:76px}}
+@media(min-width:701px){.fab-body{padding-bottom:0} .fab-body .table-wrap.fab-pad{padding-bottom:76px}}
 /* Slim scrollbars in the theme colours (Firefox, then Chrome/Safari/Edge) */
 *{scrollbar-width:thin;scrollbar-color:var(--ol) transparent}
 ::-webkit-scrollbar{width:10px;height:10px}
@@ -457,12 +457,10 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
   <div class="page-header">
     <span class="mi material-icons-round" style="color:var(--p);font-size:26px">warehouse</span>
     <div class="page-title">Inventory</div>
-    <div class="page-actions">
-      <button class="btn btn-filled btn-sm" onclick="openInvModal()"><span class="mi material-icons-round">add</span>Add Item</button>
-    </div>
   </div>
   <div class="inv-filters" id="inv-filters"></div>
-  <div class="inv-grid" id="inv-grid"></div>
+  <div class="inv-grid" id="inv-grid" style="padding-bottom:88px"></div>
+  <button class="fab" onclick="openInvModal()"><span class="mi material-icons-round">add</span>Add Item</button>
 </div>
 
 <!-- ══════════════════════════════════════════════════════════ -->
@@ -472,11 +470,8 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
   <div class="page-header">
     <svg class="mi mi-svg" style="color:var(--p);font-size:26px"><use href="#i-rifle"/></svg>
     <div class="page-title">Firearms</div>
-    <div class="page-actions">
-      <button class="btn btn-filled btn-sm" onclick="openFirearmModal()"><span class="mi material-icons-round">add</span>Add Firearm</button>
-    </div>
   </div>
-  <div style="margin:0 12px 80px">
+  <div class="fab-body" style="margin-top:0">
     <div class="card table-wrap cardable">
       <div class="row-cards" id="firearms-cards"></div>
       <table>
@@ -486,6 +481,7 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
       <div class="no-data" id="firearms-empty"><svg class="mi mi-svg"><use href="#i-rifle"/></svg><p>No firearms added yet</p></div>
     </div>
   </div>
+  <button class="fab" onclick="openFirearmModal()"><span class="mi material-icons-round">add</span>Add Firearm</button>
 </div>
 
 <!-- ══════════════════════════════════════════════════════════ -->
@@ -535,11 +531,8 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
       <button id="mv-list" class="active" onclick="setMatchView('list')">Matches</button>
       <button id="mv-records" onclick="setMatchView('records')">Records</button>
     </div>
-    <div class="page-actions">
-      <button class="btn btn-filled btn-sm" onclick="openMatchModal()"><span class="mi material-icons-round">add</span>Add Match</button>
-    </div>
   </div>
-  <div style="margin:0 12px 80px">
+  <div class="fab-body" style="margin-top:0">
     <div id="matches-list-wrap">
       <div class="m-cards" id="matches-cards"></div>
       <div class="card table-wrap m-table">
@@ -556,6 +549,7 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
     </div>
     <div id="records-wrap" style="display:none"><div id="records-body"></div></div>
   </div>
+  <button class="fab" onclick="openMatchModal()"><span class="mi material-icons-round">add</span>Add Match</button>
 </div>
 
 <!-- Compare Modal -->
@@ -1541,6 +1535,9 @@ window.addEventListener('resize',colScreenChanged);
 function fitTables(){
   requestAnimationFrame(()=>document.querySelectorAll('.page.active .table-wrap').forEach(el=>{
     el.style.maxHeight=narrowMQ.matches?'':Math.max(200,innerHeight-(el.getBoundingClientRect().top+scrollY)-12)+'px';
+    // Room to scroll the last row clear of the Add button, only when the rows run under it
+    const pad=el.classList.contains('fab-pad')?76:0;
+    el.classList.toggle('fab-pad',!narrowMQ.matches&&el.scrollHeight-pad>el.clientHeight);
   }));
 }
 window.addEventListener('resize',fitTables);
@@ -1582,6 +1579,7 @@ function pinLead(tbodyId,n){
 // head: column keys joined into the card's title line; right: a key shown on the right of it (the date); skip: keys
 // left out. The rest of the visible columns become label / value pairs, and the row's buttons go along the bottom.
 function rowCards(table,tbodyId,cols,{head=[],right=null,skip=[],noun,sort}={}){
+  fitTables();                                  // the row count changed
   const box=document.getElementById(table+'-cards');
   const trs=[...document.getElementById(tbodyId).rows];
   const idx=k=>cols.findIndex(c=>c.key===k);
@@ -3875,6 +3873,7 @@ function matchCard(m,t){
   return c;
 }
 function renderMatches(){
+  fitTables();
   const tb=document.getElementById('matches-body');
   const cards=document.getElementById('matches-cards');
   document.getElementById('matches-empty').style.display=allMatches.length?'none':'flex';

@@ -26,6 +26,7 @@ The tabs across the top are **Loads**, **Inventory**, **Firearms**, **Performanc
 
 <img src="images/loads.png" alt="The Loads tab on a phone" width="420">
 
+- **Adding:** each tab's add button (**New Load**, **Add Item**, **Add Firearm**, **Add Session**, **Add Match**) floats at the bottom right, over the list. On Performance it turns into **Compare** while sessions are selected.
 - **Help:** the **?** button at the top right opens this manual inside the app. Its links jump to the sections; the arrow button at the top goes back to the contents.
 
 - **Tables** (Loads, Firearms, Performance) on an iPad or computer: when a table is wider than the screen, swipe its middle sideways. The first column (the lot, or the rifle's name) stays on the left and the row's buttons stay on the right.
