@@ -16,7 +16,10 @@ LOAD_COLUMNS = [
     "lot_number","date","cartridge","bullet_manufacturer","bullet_type",
     "bullet_weight","case_type","number_of_loads","rounds_made",
     "powder_type","powder_weight","cartridge_length","brass_length",
-    "annealed","primer","base_to_ogive"
+    "annealed","primer","base_to_ogive",
+    # Factory ammo is a load too ("kind" = "factory"; empty for a handload): maker, product, the lot printed on the
+    # box and the box's price. rounds_made is the rounds in a box.
+    "kind","maker","product","box_lot","box_price"
 ]
 
 # Highpower courses of fire (stage = name, distance, shots; 10 points a shot, X counted separately).
@@ -234,6 +237,11 @@ def init_db():
         ("inventory", "avg_cost",                 "REAL"),
         ("loads", "cost_per_round",               "REAL"),
         ("loads", "cost_missing",                 "TEXT"),
+        ("loads", "kind",                         "TEXT"),
+        ("loads", "maker",                        "TEXT"),
+        ("loads", "product",                      "TEXT"),
+        ("loads", "box_lot",                      "TEXT"),
+        ("loads", "box_price",                    "REAL"),
     ]
     for table, col, coldef in migrations:
         try:
@@ -457,6 +465,19 @@ def generate_lot_number(conn):
         seq = len(rows) + 1
     return f"{today}-{seq:03d}"
 
+def generate_factory_lot(conn):
+    """F-0001, F-0002, ...: factory ammo's own numbers, so they never clash with the dated handload lots."""
+    n = 0
+    for r in conn.execute("SELECT lot_number FROM loads WHERE lot_number LIKE 'F-%'").fetchall():
+        try: n = max(n, int(r["lot_number"][2:]))
+        except ValueError: pass
+    return f"F-{n + 1:04d}"
+
+def _factory_cost(data):
+    """A factory load's cost per round: the box price over the rounds in the box."""
+    price, n = _to_float(data.get("box_price")), _to_float(data.get("rounds_made"))
+    return round(price / n, 4) if price > 0 and n > 0 else None
+
 # ── Frontend ──────────────────────────────────────────────────
 @app.route("/")
 @app.route("/<path:page>")
@@ -487,6 +508,7 @@ def list_loads():
     powder   = request.args.get("powder_type","").strip()
     bwt      = request.args.get("bullet_weight","").strip()
     annealed = request.args.get("annealed","").strip()
+    kind     = request.args.get("kind","").strip()
     sort_col = request.args.get("sort","id")
     sort_dir = request.args.get("dir","desc").upper()
     if sort_col not in ["id"]+LOAD_COLUMNS: sort_col="id"
@@ -499,6 +521,8 @@ def list_loads():
     if powder:  where.append("powder_type LIKE ?");                  params.append(f"%{powder}%")
     if bwt:     where.append("CAST(bullet_weight AS TEXT) LIKE ?");  params.append(f"%{bwt}%")
     if annealed:where.append("annealed = ?");                        params.append(annealed)
+    if kind == "factory": where.append("kind = 'factory'")
+    elif kind == "hand":  where.append("COALESCE(kind,'') <> 'factory'")
     sql = "SELECT * FROM loads"
     if where: sql += " WHERE " + " AND ".join(where)
     sql += f" ORDER BY {sort_col} {sort_dir}"
@@ -510,7 +534,7 @@ def list_loads():
 @app.route("/api/loads/new-lot")
 def new_lot():
     conn = get_db()
-    lot = generate_lot_number(conn)
+    lot = generate_factory_lot(conn) if request.args.get("kind") == "factory" else generate_lot_number(conn)
     conn.close()
     return jsonify({"lot_number": lot})
 
@@ -518,12 +542,16 @@ def new_lot():
 def create_load():
     data = request.json or {}
     conn = get_db()
+    factory = data.get("kind") == "factory"
     if not data.get("lot_number"):
-        data["lot_number"] = generate_lot_number(conn)
+        data["lot_number"] = generate_factory_lot(conn) if factory else generate_lot_number(conn)
     vals = {c: data.get(c) or None for c in LOAD_COLUMNS}
     # Cost per round is stamped now, at build time, so later purchases at other prices don't change it
     s = get_settings()
-    vals["cost_per_round"], vals["cost_missing"] = _load_cost(conn, data, s)
+    if factory:
+        vals["cost_per_round"], vals["cost_missing"] = _factory_cost(data), None
+    else:
+        vals["cost_per_round"], vals["cost_missing"] = _load_cost(conn, data, s)
     cols = list(vals.keys())
     try:
         cur = conn.execute(
@@ -535,8 +563,8 @@ def create_load():
         return jsonify({"error": f"Lot number {vals['lot_number']} is already used by another load"}), 409
     conn.commit()
 
-    # Auto-decrement inventory
-    if s.get("auto_decrement","1") == "1":
+    # Auto-decrement inventory (factory ammo is only logged, nothing comes out of inventory)
+    if s.get("auto_decrement","1") == "1" and not factory:
         rounds = int(_to_float(data.get("rounds_made")))   # "12.0" or "" must not fail after the load is saved
         if rounds > 0:
             _decrement_inventory(conn, data, rounds)
@@ -573,6 +601,8 @@ def backfill_load_costs():
 def update_load(lid):
     data = request.json or {}
     vals = {c: data.get(c) or None for c in LOAD_COLUMNS}
+    if data.get("kind") == "factory":           # a changed box price or count changes its cost per round
+        vals["cost_per_round"], vals["cost_missing"] = _factory_cost(data), None
     sets = ", ".join(f"{c}=?" for c in vals)
     conn = get_db()
     try:

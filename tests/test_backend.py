@@ -851,6 +851,18 @@ check("target: no equivalent without the reduction, with a small bullet, or for 
 gf = ns["get_face"]("NRA_SR@0.5r0.308")
 check("faces: a printed target's scaled face matches SR-1, the same as the page's", gf and [round(2 * r["r"] / 25.4, 2) for r in gf["rings"][:3]] == [1.35, 3.35, 6.35]
       and ns["get_face"]("NRA_SR@0.5")["rings"][0]["r"] == 19.05 and ns["get_face"]("NRA_SR@x") is None and ns["get_face"]("TRD@0.5") is None, gf and gf["rings"][:2])
+# ── factory ammo ──────────────────────────────────────────────
+f1 = call(ns["create_load"], {"kind": "factory", "maker": "Federal", "product": "Gold Medal Match", "box_lot": "2245A19",
+                              "cartridge": ".223 Rem", "bullet_weight": 77, "rounds_made": 20, "box_price": 32.99})
+f2 = call(ns["create_load"], {"kind": "factory", "maker": "Hornady", "product": "Match", "rounds_made": 20})
+check("factory: lots are numbered F-0001, F-0002 apart from handloads", f1["lot_number"].startswith("F-") and int(f2["lot_number"][2:]) == int(f1["lot_number"][2:]) + 1, (f1["lot_number"], f2["lot_number"]))
+check("factory: cost per round is the box price over the rounds", abs(f1["cost_per_round"] - 1.6495) < 1e-4 and f2["cost_per_round"] is None, f1["cost_per_round"])
+r = call(ns["update_load"], dict(f1, box_price=40), f1["id"])
+check("factory: a changed box price changes the cost per round", abs(r["cost_per_round"] - 2.0) < 1e-9, r["cost_per_round"])
+request.args = {"kind": "factory"}; fk = ns["list_loads"]()
+request.args = {"kind": "hand"}; hk = ns["list_loads"]()
+request.args = {}
+check("factory: the Kind filter splits factory lots from handloads", {x["kind"] for x in fk} == {"factory"} and all(x["kind"] != "factory" for x in hk) and len(hk) > 0)
 request.args = {"face": "TRD", "dist": "100", "fdist": "100"}
 r = ns["target_pdf"]()
 check("target: a face drawn with shapes, not rings, is refused", isinstance(r, tuple) and r[1] == 400, r)

@@ -129,6 +129,17 @@ It uses today's average costs and today's choice of counted parts, so old loads 
 
 To redo every load instead, for example after correcting inventory costs, check **Recalculate every load** before pressing the button. This replaces the cost each load was given when it was built with one from today's prices. The box clears itself afterwards, so it never stays on by accident.
 
+### Factory ammo
+
+Factory ammo is logged as a load, so its sessions, Compare, the shot viewer and rifle round counts work the same as a handload's. It's for logging only: nothing comes out of inventory, and there's no label.
+
+1. **New Load**, then **Factory** at the top.
+2. Fill in the **Maker**, **Product** and the **Lot on the Box**, plus the cartridge and bullet. Each box lot is its own entry; if you don't care which box it was, type any lot.
+3. **Rounds per Box** and **Price per Box** give the cost per round.
+4. **COAL** and **Base to Ogive** are optional. Measured from a few rounds, they give jump the same as for a handload.
+
+Factory loads are numbered F-0001, F-0002 and so on, apart from your own lots, and the list marks them **Factory**. Their Powder and Charge columns show the maker and product, and the lot on the box. **Kind** at the top of the Loads tab shows only handloads or only factory ammo. Wherever you pick a load, factory ones are listed by name, for example "F-0003 · Federal Gold Medal Match 77 gr, lot 2245A19".
+
 ### Print a label
 
 The **label** button on a load's row makes a 50 × 30 mm PDF label (sized for a Niimbot printer). Settings → Label Generation chooses what prints on it.

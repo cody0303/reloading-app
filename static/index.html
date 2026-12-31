@@ -386,6 +386,12 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
 .pt-canvas{position:relative;width:100%;margin:0 auto}
 .pt-canvas img{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none;pointer-events:none}
 .pt-canvas svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+.load-kind{display:flex;flex-shrink:0;min-height:38px;width:max-content;border:1px solid var(--ol);border-radius:999px;overflow:hidden}
+.load-kind button{border:none;background:transparent;color:var(--osv);font:500 13px 'Roboto',sans-serif;padding:0 18px;min-height:36px;cursor:pointer}
+.load-kind button+button{border-left:1px solid var(--ol)}
+.load-kind button.on{background:var(--p);color:#fff}
+#load-modal-body[data-kind="factory"] [data-only="hand"],#load-modal-body:not([data-kind="factory"]) [data-only="factory"]{display:none}
+.tag-factory{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:500;background:var(--sfv);color:var(--osv);border:1px solid var(--ol);vertical-align:1px}
 .toggle-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--olv);gap:12px}
 .toggle-row:last-child{border-bottom:none}
 .toggle-label{font-size:14px;color:var(--os)}
@@ -509,6 +515,11 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
     <div class="fg" style="min-width:85px"><div class="fl">Annealed</div>
       <select class="fi" id="l-ann" onchange="loadsSearch()">
         <option value="">Any</option><option>Yes</option><option>No</option>
+      </select>
+    </div>
+    <div class="fg" style="min-width:100px"><div class="fl">Kind</div>
+      <select class="fi" id="l-kind" onchange="loadsSearch()">
+        <option value="">All</option><option value="hand">Handloads</option><option value="factory">Factory</option>
       </select>
     </div>
     <button class="btn btn-text btn-sm" onclick="clearLoadsFilter()"><span class="mi material-icons-round">filter_alt_off</span>Clear</button>
@@ -909,28 +920,36 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
     <button class="icon-btn" onclick="closeModal('load-overlay')"><span class="mi material-icons-round">close</span></button>
   </div>
   <div class="mbody" id="load-modal-body">
+    <div class="f-full load-kind" role="group" aria-label="Kind of load">
+      <button data-kind="" onclick="setLoadKind('')">Handload</button><button data-kind="factory" onclick="setLoadKind('factory')">Factory</button>
+    </div>
     <div class="field f-full">
       <input class="finput" id="m-lot_number" placeholder=" " readonly style="background:var(--sfv);cursor:default">
       <label class="flabel">Lot Number (auto-generated)</label>
     </div>
+    <div class="field" data-only="factory"><input class="finput" id="m-maker" placeholder=" " list="dl-maker"><label class="flabel">Maker</label><datalist id="dl-maker"></datalist></div>
+    <div class="field" data-only="factory"><input class="finput" id="m-product" placeholder=" " list="dl-product"><label class="flabel">Product</label><datalist id="dl-product"></datalist></div>
+    <div class="field" data-only="factory"><input class="finput" id="m-box_lot" placeholder=" "><label class="flabel">Lot on the Box</label></div>
     <div class="field"><input class="finput" type="date" id="m-date" placeholder=" "><label class="flabel">Date</label></div>
     <div class="field"><input class="finput" id="m-cartridge" placeholder=" " list="dl-cartridge"><label class="flabel">Cartridge</label><datalist id="dl-cartridge"></datalist></div>
-    <div class="field"><input class="finput" id="m-rounds_made" type="number" placeholder=" "><label class="flabel">Rounds Made</label></div>
+    <div class="field"><input class="finput" id="m-rounds_made" type="number" placeholder=" " oninput="loadFactoryCost()"><label class="flabel" id="m-rounds-lbl">Rounds Made</label></div>
+    <div class="field" data-only="factory"><input class="finput" type="number" step=".01" inputmode="decimal" id="m-box_price" placeholder=" " oninput="loadFactoryCost()"><label class="flabel">Price per Box ($)</label></div>
     <div class="field"><input class="finput" id="m-bullet_manufacturer" placeholder=" " list="dl-bm"><label class="flabel">Bullet Manufacturer</label><datalist id="dl-bm"></datalist></div>
     <div class="field"><input class="finput" id="m-bullet_type" placeholder=" " list="dl-bt"><label class="flabel">Bullet Type</label><datalist id="dl-bt"></datalist></div>
     <div class="field"><input class="finput" type="number" step=".1" id="m-bullet_weight" placeholder=" "><label class="flabel">Bullet Weight (gr)</label></div>
-    <div class="field"><input class="finput" id="m-case_type" placeholder=" " list="dl-case"><label class="flabel">Case Type</label><datalist id="dl-case"></datalist></div>
-    <div class="field"><input class="finput" id="m-powder_type" placeholder=" " list="dl-pow"><label class="flabel">Powder Type</label><datalist id="dl-pow"></datalist></div>
-    <div class="field"><input class="finput" type="number" step=".01" id="m-powder_weight" placeholder=" "><label class="flabel">Powder Charge (gr)</label></div>
+    <div class="field" data-only="hand"><input class="finput" id="m-case_type" placeholder=" " list="dl-case"><label class="flabel">Case Type</label><datalist id="dl-case"></datalist></div>
+    <div class="field" data-only="hand"><input class="finput" id="m-powder_type" placeholder=" " list="dl-pow"><label class="flabel">Powder Type</label><datalist id="dl-pow"></datalist></div>
+    <div class="field" data-only="hand"><input class="finput" type="number" step=".01" id="m-powder_weight" placeholder=" "><label class="flabel">Powder Charge (gr)</label></div>
     <div class="field"><input class="finput" type="number" step=".001" id="m-cartridge_length" placeholder=" "><label class="flabel">COAL</label></div>
-    <div class="field"><input class="finput" type="number" step=".001" id="m-brass_length" placeholder=" "><label class="flabel">Brass Length</label></div>
-    <div class="field">
+    <div class="field" data-only="hand"><input class="finput" type="number" step=".001" id="m-brass_length" placeholder=" "><label class="flabel">Brass Length</label></div>
+    <div class="field" data-only="hand">
       <select class="fselect" id="m-annealed"><option value="">— select —</option><option>Yes</option><option>No</option></select>
       <label class="flabel">Annealed</label>
     </div>
-    <div class="field"><input class="finput" id="m-primer" placeholder=" " list="dl-primer"><label class="flabel">Primer</label><datalist id="dl-primer"></datalist></div>
-    <div class="field"><input class="finput" type="number" id="m-number_of_loads" placeholder=" "><label class="flabel">Times Brass Fired</label></div>
+    <div class="field" data-only="hand"><input class="finput" id="m-primer" placeholder=" " list="dl-primer"><label class="flabel">Primer</label><datalist id="dl-primer"></datalist></div>
+    <div class="field" data-only="hand"><input class="finput" type="number" id="m-number_of_loads" placeholder=" "><label class="flabel">Times Brass Fired</label></div>
     <div class="field"><input class="finput" type="number" step=".001" id="m-base_to_ogive" placeholder=" "><label class="flabel">Base to Ogive</label></div>
+    <div class="f-full" data-only="factory" id="m-factory-cost" style="font-size:13px;color:var(--osv)"></div>
   </div>
   <div class="mfooter">
     <button class="btn btn-tonal" onclick="closeModal('load-overlay')">Cancel</button>
@@ -1790,7 +1809,7 @@ function sortLoads(key){
 }
 
 function loadsSearch(){clearTimeout(loadsDebounce);loadsDebounce=setTimeout(fetchLoads,200)}
-function clearLoadsFilter(){['l-search','l-cart','l-pow','l-bwt'].forEach(id=>document.getElementById(id).value='');document.getElementById('l-ann').value='';fetchLoads()}
+function clearLoadsFilter(){['l-search','l-cart','l-pow','l-bwt'].forEach(id=>document.getElementById(id).value='');document.getElementById('l-ann').value='';document.getElementById('l-kind').value='';fetchLoads()}
 
 async function fetchLoads(){
   setLoading(true);
@@ -1801,6 +1820,7 @@ async function fetchLoads(){
       powder_type:document.getElementById('l-pow').value,
       bullet_weight:document.getElementById('l-bwt').value,
       annealed:document.getElementById('l-ann').value,
+      kind:document.getElementById('l-kind').value,
       sort:loadsSort.col,dir:loadsSort.dir
     });
     allLoads=await api('GET',`/api/loads?${p}`);
@@ -1822,6 +1842,12 @@ function renderLoads(rows){
       const td=document.createElement('td');
       const v=row[col.key];
       if(col.key==='id'){td.className='c-id';td.textContent=v;}
+      else if(col.key==='lot_number'&&row.kind==='factory'){ td.innerHTML=`${escHtml(v||'')}<span class="tag-factory">Factory</span>`; }
+      // A factory load has no powder or charge: those columns show its maker and product, and the lot on the box
+      else if(row.kind==='factory'&&(col.key==='powder_type'||col.key==='powder_weight')){
+        const t=col.key==='powder_type'?[row.maker,row.product].filter(Boolean).join(' '):(row.box_lot?'lot '+row.box_lot:'');
+        td.textContent=t||'—';
+      }
       else if(col.type==='cost'){
         td.className='c-num';
         if(v==null) td.textContent='—';
@@ -1843,7 +1869,7 @@ function renderLoads(rows){
     // perf shortcut badge
     atd.innerHTML=`
       <button class="icon-btn" title="Performance data" data-lot="${escHtml(row.lot_number)}" onclick="viewLotPerf(this.dataset.lot)" style="color:var(--p)"><span class="mi ms" style="font-size:18px">target</span></button>
-      <button class="icon-btn" title="Print label" onclick="printLabel(${row.id})" style="color:var(--p)"><span class="mi material-icons-round" style="font-size:18px">label</span></button>
+      <button class="icon-btn" title="Print label" onclick="printLabel(${row.id})" style="color:var(--p)${row.kind==='factory'?';visibility:hidden':''}"${row.kind==='factory'?' tabindex="-1" aria-hidden="true"':''}><span class="mi material-icons-round" style="font-size:18px">label</span></button>
       <button class="icon-btn" title="Edit" onclick="editLoad(${row.id})"><span class="mi material-icons-round" style="font-size:18px">edit</span></button>
       <button class="icon-btn" title="Delete" onclick="deleteLoad(${row.id})" style="color:var(--err)"><span class="mi material-icons-round" style="font-size:18px">delete_outline</span></button>`;
     tr.appendChild(atd);
@@ -1871,19 +1897,36 @@ async function openLoadModal(data){
   if(!loadEditId){
     clearLoadForm();
     document.getElementById('m-date').value=today;
-    // fetch new lot number
-    try{const r=await api('GET','/api/loads/new-lot');document.getElementById('m-lot_number').value=r.lot_number;}catch(e){}
+    await setLoadKind(loadKindLast);
   } else {
     const row=allLoads.find(r=>r.id===loadEditId)||data;
-    if(row) fillLoadForm(row);
+    if(row){ fillLoadForm(row); await setLoadKind(row.kind||''); }
   }
   await fetchAC();
   openModal('load-overlay');
 }
 
+// Handload or factory ammo. A new load's lot number comes from its kind (factory lots are F-0001, F-0002, ...).
+let loadKind='', loadKindLast='';
+async function setLoadKind(k){
+  loadKind=k||'';
+  document.getElementById('load-modal-body').dataset.kind=loadKind;
+  document.querySelectorAll('.load-kind button').forEach(b=>b.classList.toggle('on',b.dataset.kind===loadKind));
+  document.getElementById('m-rounds-lbl').textContent=loadKind==='factory'?'Rounds per Box':'Rounds Made';
+  if(!loadEditId){
+    loadKindLast=loadKind;
+    try{const r=await api('GET','/api/loads/new-lot'+(loadKind?'?kind=factory':''));document.getElementById('m-lot_number').value=r.lot_number;}catch(e){}
+  }
+  loadFactoryCost();
+}
+function loadFactoryCost(){
+  const p=parseFloat(document.getElementById('m-box_price').value), n=parseFloat(document.getElementById('m-rounds_made').value);
+  document.getElementById('m-factory-cost').innerHTML=p>0&&n>0?`Cost per round: <b style="color:var(--os)">${fmtMoney(p/n)}</b>`:'';
+}
 function clearLoadForm(){
   ['lot_number','date','cartridge','rounds_made','bullet_manufacturer','bullet_type','bullet_weight',
-   'case_type','powder_type','powder_weight','cartridge_length','brass_length','primer','number_of_loads','base_to_ogive'].forEach(k=>{
+   'case_type','powder_type','powder_weight','cartridge_length','brass_length','primer','number_of_loads','base_to_ogive',
+   'maker','product','box_lot','box_price'].forEach(k=>{
     const el=document.getElementById('m-'+k);if(el) el.value='';
   });
   document.getElementById('m-annealed').value='';
@@ -1891,16 +1934,19 @@ function clearLoadForm(){
 
 function fillLoadForm(row){
   ['lot_number','date','cartridge','rounds_made','bullet_manufacturer','bullet_type','bullet_weight',
-   'case_type','powder_type','powder_weight','cartridge_length','brass_length','annealed','primer','number_of_loads','base_to_ogive'].forEach(k=>{
+   'case_type','powder_type','powder_weight','cartridge_length','brass_length','annealed','primer','number_of_loads','base_to_ogive',
+   'maker','product','box_lot','box_price'].forEach(k=>{
     const el=document.getElementById('m-'+k);
     if(el&&row[k]!=null) el.value=row[k];
   });
 }
 
 function getLoadFormVals(){
+  const factory=loadKind==='factory';
+  const hand=['case_type','powder_type','powder_weight','brass_length','annealed','primer','number_of_loads'], fac=['maker','product','box_lot','box_price'];
   const keys=['lot_number','date','cartridge','rounds_made','bullet_manufacturer','bullet_type','bullet_weight',
-    'case_type','powder_type','powder_weight','cartridge_length','brass_length','annealed','primer','number_of_loads','base_to_ogive'];
-  const vals={};
+    'cartridge_length','base_to_ogive',...(factory?fac:hand)];
+  const vals={kind:factory?'factory':null};
   keys.forEach(k=>{vals[k]=document.getElementById('m-'+k)?.value||null;});
   return vals;
 }
@@ -1913,8 +1959,8 @@ async function saveLoad(){
       await api('PUT',`/api/loads/${loadEditId}`,vals);
       snack('Load updated','ok');
     }else{
-      // Resolve missing / short inventory before the load is created
-      const issues=await api('POST','/api/inventory/check',vals);
+      // Resolve missing / short inventory before the load is created (factory ammo is only logged)
+      const issues=vals.kind==='factory'?[]:await api('POST','/api/inventory/check',vals);
       if(issues.length && !(await resolveInventoryIssues(issues))) return;
       await api('POST','/api/loads',vals);
       snack('Load added','ok');
@@ -3769,7 +3815,7 @@ function fmtVel(fps_val){
 async function fetchAC(){
   const map=[
     ['dl-cartridge','cartridge'],['dl-bm','bullet_manufacturer'],['dl-bt','bullet_type'],
-    ['dl-case','case_type'],['dl-pow','powder_type'],['dl-primer','primer'],
+    ['dl-case','case_type'],['dl-pow','powder_type'],['dl-primer','primer'],['dl-maker','maker'],['dl-product','product'],
   ];
   for(const [dlId,col] of map){
     try{
@@ -3794,11 +3840,16 @@ async function fetchAC(){
   }
 }
 
+// "F-0003 · Federal Gold Medal Match 77 gr, lot 2245" for factory ammo; "20261231-001 · .223 Rem · MatchKing" for a handload
+function loadLabel(l){
+  if(l.kind==='factory') return `${l.lot_number} · ${[l.maker,l.product,l.bullet_weight?l.bullet_weight+' gr':''].filter(Boolean).join(' ')}${l.box_lot?', lot '+l.box_lot:''}`;
+  return [l.lot_number,l.cartridge,l.bullet_type].filter(Boolean).join(' · ');
+}
 function refreshLotDatalist(){
   const dl=document.getElementById('dl-perf-lot');
   if(!dl) return;
   const lots=[...new Set(allLoads.map(r=>r.lot_number).filter(Boolean))];
-  dl.innerHTML=lots.map(l=>`<option value="${escHtml(l)}">`).join('');
+  dl.innerHTML=lots.map(l=>{ const row=allLoads.find(r=>r.lot_number===l); return `<option value="${escHtml(l)}"${row&&row.kind==='factory'?` label="${escHtml(loadLabel(row))}"`:''}>`; }).join('');
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -6021,7 +6072,7 @@ function ptDone(){
 function ptEdit(pi){ const src=miSource[pi]; ptEditPi=pi; ptOpen(src.paper.scan, src.paper.holes.map(p=>({...p}))); }
 function openMultiImport(){
   const opt=(v,t)=>`<option value="${escHtml(v)}">${escHtml(t)}</option>`;
-  document.getElementById('mi-lot').innerHTML=opt('','— pick a load —')+allLoads.filter(l=>l.lot_number).map(l=>opt(l.lot_number,[l.lot_number,l.cartridge,l.bullet_type].filter(Boolean).join(' · '))).join('');
+  document.getElementById('mi-lot').innerHTML=opt('','— pick a load —')+allLoads.filter(l=>l.lot_number).map(l=>opt(l.lot_number,loadLabel(l))).join('');
   document.getElementById('mi-gun').innerHTML=opt('','— no rifle —')+allFirearms.map(f=>opt(f.id,f.name)).join('');
   document.getElementById('mi-pos').innerHTML=[...document.getElementById('pf-position').options].map(o=>opt(o.value,o.textContent)).join('');
   ptFill(); miRender();
@@ -6239,7 +6290,7 @@ function miRender(){
   const sel=(opts,val,change)=>`<select class="sg-in" onchange="${change}">${opts.map(([v,t])=>`<option value="${escHtml(String(v))}"${String(v)===String(val)?' selected':''}>${escHtml(t)}</option>`).join('')}</select>`;
   const lotName=v=>v||'none', gunName=v=>{ const f=allFirearms.find(x=>String(x.id)===String(v)); return f?f.name:'none'; };
   const posName=v=>v||'none';
-  const lots=allLoads.filter(l=>l.lot_number).map(l=>[l.lot_number,l.lot_number]);
+  const lots=allLoads.filter(l=>l.lot_number).map(l=>[l.lot_number,l.kind==='factory'?loadLabel(l):l.lot_number]);
   const guns=allFirearms.map(f=>[f.id,f.name]);
   const poss=[...document.getElementById('pf-position').options].filter(o=>o.value).map(o=>[o.value,o.textContent]);
   const faces=Object.keys(SM_FACES).map(k=>[k,faceName(k)]);
