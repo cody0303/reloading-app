@@ -223,11 +223,11 @@ Tap **Edit** on a row. Its editor has three tabs:
 
 Tap **Done** to fold the row back up.
 
-#### Preview, View all and Compare
+#### Preview and Compare
 
-**Preview** on a row opens that string in the shot viewer exactly as it would be saved: the ticked shots, the distance, the target face and the Garmin shots. **View all** at the bottom opens the first ticked string. Nothing is saved either way.
+**Preview** on a row opens that string in the shot viewer exactly as it would be saved: the ticked shots, the distance, the target face and the Garmin shots. Nothing is saved.
 
-- **‹ ›** next to the viewer's ✕ step through all the ticked strings; the title shows where you are, for example "(2 of 4)".
+- **‹ ›** next to the viewer's ✕ step through all the ticked strings (and the one you tapped Preview on); the title shows where you are, for example "(2 of 4)".
 - **Compare** (in the viewer, with two or more strings) lists those strings with tick boxes. Pick the ones you want and tap **Compare** for the overlay or side-by-side view, with each string's muzzle and target velocities and group. Closing Compare goes back to the viewer.
 - Everything else in the viewer works too, including the **Image** and **Report** exports, so this is also the way to look at a friend's file: load it, view the strings you want, and close without saving. No load or rifle is needed for that.
 - Closing the viewer comes back to the list as you left it.

@@ -1332,7 +1332,6 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
   <div class="mfooter">
     <div id="mi-count" style="font-size:12px;color:var(--osv);flex:1"></div>
     <button class="btn btn-tonal" onclick="closeModal('mi-overlay')">Close</button>
-    <button class="btn btn-tonal" id="mi-viewall" disabled onclick="miViewAll()"><span class="mi material-icons-round">visibility</span>View all</button>
     <button class="btn btn-filled" id="mi-save" disabled onclick="miSave()"><span class="mi material-icons-round">save</span>Import</button>
   </div>
 </div>
@@ -5525,11 +5524,6 @@ function miPreview(i){
   smvSeq={rows, at:rows.indexOf(i)};
   miShowAt();
 }
-function miViewAll(){
-  const rows=miRows.map((r,k)=>k).filter(k=>miRows[k].on&&miViewable(k));
-  if(!rows.length) return;
-  smvSeq={rows, at:0}; miShowAt();
-}
 // Show the string at smvSeq.at in the viewer, as it would be saved; nothing is saved
 async function miShowAt(){
   const i=smvSeq.rows[smvSeq.at], s=miStrings[i], r=miRows[i], n=smvSeq.rows.length;
@@ -5682,7 +5676,6 @@ function miRender(){
   document.getElementById('mi-count').textContent=n?`${k} of ${n} selected`:'';
   document.getElementById('mi-save').disabled=!k;
   document.getElementById('mi-save').innerHTML=`<span class="mi material-icons-round">save</span>Save${k?' '+k:''}`;
-  document.getElementById('mi-viewall').disabled=!miRows.some((r,j)=>r.on&&miViewable(j));
 }
 
 // Garmin shots a string would take from its session (paired, or inside its time span), for spotting two strings
