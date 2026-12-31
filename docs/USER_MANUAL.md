@@ -126,7 +126,7 @@ Loads built before cost tracking have no cost per round. To fill them in once:
 
 It uses today's average costs and today's choice of counted parts, so old loads get today's prices, not what you paid then. It only fills in loads with no cost, so it never changes one that has a cost, and running it again is safe.
 
-To redo every load instead, for example after correcting inventory costs, tick **Recalculate every load** before pressing the button. This replaces the cost each load was given when it was built with one from today's prices. The box clears itself afterwards, so it never stays on by accident.
+To redo every load instead, for example after correcting inventory costs, check **Recalculate every load** before pressing the button. This replaces the cost each load was given when it was built with one from today's prices. The box clears itself afterwards, so it never stays on by accident.
 
 ### Print a label
 
@@ -206,8 +206,8 @@ A session is one string, or one set of shots, fired with one load in one rifle a
 2. Choose the ShotMarker `.tar`. Every string is listed with distance, shot count, score and time.
 3. Optional: under **Garmin chronograph**, choose the Garmin export. The `.xlsx` (one tab per session) is best; a single CSV also works.
 4. At the top, set the **Load**, **Rifle** and **Position** used by every string.
-5. Untick strings you don't want.
-6. Tap **Save**. Each ticked string becomes its own session, dated from its shots.
+5. Uncheck strings you don't want.
+6. Tap **Save**. Each checked string becomes its own session, dated from its shots.
 
 Each row shows small labels for its load, chrono session and anything you changed on it (blue), or something to check (orange).
 
@@ -215,20 +215,20 @@ Each row shows small labels for its load, chrono session and anything you change
 
 Tap **Edit** on a row. Its editor has three tabs:
 
-- **Shots:** every shot as a button. Tap one to leave it out; left-out shots aren't saved. **Record**, **Sighters**, **All** and **None** tick groups at once. Sighters start ticked: they're saved, but they don't count toward the score or stats. The shot count, group and score follow what's ticked. **Split between loads** is here too (below).
+- **Shots:** every shot as a button. Tap one to leave it out; left-out shots aren't saved. **Record**, **Sighters**, **All** and **None** check groups at once. Sighters start checked: they're saved, but they don't count toward the score or stats. The shot count, group and score follow what's checked. **Split between loads** is here too (below).
 - **Details:** this string's load, rifle and position (they read "As above" until you change them), date, **distance** and unit, **target face**, **Use score** and notes.
-  - Changing the distance unticks Use score, since a score shot at another distance than ShotMarker was set to doesn't mean much. Tick it again if it should count.
+  - Changing the distance unchecks Use score, since a score shot at another distance than ShotMarker was set to doesn't mean much. Check it again if it should count.
   - Picking a different target face scores the shots again on that face when saved, and keeps ShotMarker's own score.
-- **Chrono:** which chrono session goes with this string. The chrono shots follow the shots ticked on the Shots tab.
+- **Chrono:** which chrono session goes with this string. The chrono shots follow the shots checked on the Shots tab.
 
 Tap **Done** to fold the row back up.
 
 #### Preview and Compare
 
-**Preview** on a row opens that string in the shot viewer exactly as it would be saved: the ticked shots, the distance, the target face and the chrono shots. Nothing is saved.
+**Preview** on a row opens that string in the shot viewer exactly as it would be saved: the checked shots, the distance, the target face and the chrono shots. Nothing is saved.
 
-- **‹ ›** next to the viewer's ✕ step through all the ticked strings (and the one you tapped Preview on); the title shows where you are, for example "(2 of 4)".
-- **Compare** (in the viewer, with two or more strings) lists those strings with tick boxes. Pick the ones you want and tap **Compare** for the overlay or side-by-side view, with each string's muzzle and target velocities and group. Closing Compare goes back to the viewer.
+- **‹ ›** next to the viewer's ✕ step through all the checked strings (and the one you tapped Preview on); the title shows where you are, for example "(2 of 4)".
+- **Compare** (in the viewer, with two or more strings) lists those strings with checkboxes. Pick the ones you want and tap **Compare** for the overlay or side-by-side view, with each string's muzzle and target velocities and group. Closing Compare goes back to the viewer.
 - Everything else in the viewer works too, including the **Image** and **Report** exports, so this is also the way to look at a friend's file: load it, view the strings you want, and close without saving. No load or rifle is needed for that.
 - Closing the viewer comes back to the list as you left it.
 
@@ -247,12 +247,12 @@ For load development, for example five shots of each charge in one string:
 
 - **Chrono session per load:** if the chrono was stopped and restarted for each load, the string is split for you at each chrono session, and each part gets its own chrono session. Check the split and pick a load for each part.
 - **By hand:** open **Edit** on the string, and on the Shots tab tap **Split between loads**, then tap the shot where each new load starts. A blue line marks each start; tap the shot again to join it back. Each part becomes its own row with its own settings, and is saved as its own session. One chrono session left running for all the loads works too: each part takes only its own shots from it.
-- **Sighters in a part:** when a part holds sighters, **Count the sighters in this part as record shots** (Shots tab) decides whether they count in that load's group and score. It starts ticked when the chrono has the sighters in a session with that load's other shots.
+- **Sighters in a part:** when a part holds sighters, **Count the sighters in this part as record shots** (Shots tab) decides whether they count in that load's group and score. It starts checked when the chrono has the sighters in a session with that load's other shots.
 
 #### Strings already in the app
 
-- **Fully saved** strings are greyed out with "Already saved as …" and can't be ticked.
-- **Partly saved** strings (some shots saved in an earlier session) show, for example, "12 of 22 shots already saved (A1). Saving takes the other 10." They start unticked; tick one to save the remaining shots as a new session.
+- **Fully saved** strings are grayed out with "Already saved as …" and can't be checked.
+- **Partly saved** strings (some shots saved in an earlier session) show, for example, "12 of 22 shots already saved (A1). Saving takes the other 10." They start unchecked; check one to save the remaining shots as a new session.
 
 ### Add a session by hand
 
@@ -274,7 +274,7 @@ When you add a chrono file in the session form (by hand, or editing a session), 
   - **Best match** (recommended): by shot times if they line up convincingly, otherwise by the velocity pattern.
   - **Align start** or **Align end**, for when you know which end has the extra shots.
 
-Chrono shots outside the string's time (a warm-up, another string) are left out. Muzzle average, SD and ES are worked out from the chrono shots that are ticked.
+Chrono shots outside the string's time (a warm-up, another string) are left out. Muzzle average, SD and ES are worked out from the chrono shots that are checked.
 
 A session with chrono data but no ShotMarker string opens a speed plot in place of the target.
 
@@ -307,7 +307,7 @@ Open it with the **target** button on a session's row.
 
 ### Which shots count
 
-The **Shots** list under the target has a box per shot. Unticked shots are left out of every number. **Record**, **Sighters**, **All** and **None** set them in one go.
+The **Shots** list under the target has a box per shot. Unchecked shots are left out of every number. **Record**, **Sighters**, **All** and **None** set them in one go.
 
 ### What it shows
 
@@ -323,7 +323,7 @@ The **Shots** list under the target has a box per shot. Unticked shots are left 
 - **Image:** saves a PNG of the target as shown (zoom first for a close-up), with the numbers under it.
 - **Report:** opens a printable page with the target, stats, load and a table of every shot. Use **Print / save as PDF** on that page. If nothing opens, allow pop-ups for the site.
 
-Both use the ticked shots, and work for unsaved files too.
+Both use the checked shots, and work for unsaved files too.
 
 ### Re-scoring on another target face
 
@@ -379,7 +379,7 @@ Settings are saved with the **Save** button on the Settings page.
 
 **A chrono label is orange.** The pairing is weak, or two strings would take the same chrono shots. Open the session in the viewer and check that the muzzle speeds look right next to the shots, or pick another chrono session for that string.
 
-**A string is greyed out in Upload sessions.** All its shots are already saved. If only some are, it isn't greyed out; it imports the rest.
+**A string is grayed out in Upload sessions.** All its shots are already saved. If only some are, it isn't grayed out; it imports the rest.
 
 **A firearm won't delete.** It still has sessions; the message says how many.
 

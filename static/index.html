@@ -39,7 +39,7 @@
   --s2:0 3px 6px rgba(0,0,0,.4);--s3:0 8px 24px rgba(0,0,0,.5);
 }
 /* Taps act at once on iPad/iPhone: no waiting to see if a tap is the first half of a double-tap zoom, which
-   swallowed the second of two quick taps (ticking shots one after another). Pinch zoom still works. */
+   swallowed the second of two quick taps (checking shots one after another). Pinch zoom still works. */
 html{touch-action:manipulation}
 body{font-family:'Roboto',sans-serif;background:var(--bg);color:var(--os);min-height:100vh;display:flex;flex-direction:column;transition:background .25s,color .25s}
 
@@ -61,7 +61,7 @@ body{font-family:'Roboto',sans-serif;background:var(--bg);color:var(--os);min-he
    document.querySelector('.nav').scrollWidth with window.innerWidth. They must be equal. The Performance tab has
    the longest label, so it is the worst case. Last measured: all labels shown needs ~890px; at 744px the open tab's
    label plus five icons fits with room to spare; 320px phones fit with the tightest spacing. */
-/* Tablets in portrait: six labelled tabs need about 890px, so only the open tab keeps its label */
+/* Tablets in portrait: six labeled tabs need about 890px, so only the open tab keeps its label */
 @media(max-width:900px){.nav-link:not(.active) span.lbl{display:none}}
 /* Phones: six tabs plus export/import have to fit in the width, so icons only, no title, tighter spacing */
 @media(max-width:640px){
@@ -102,7 +102,7 @@ body{font-family:'Roboto',sans-serif;background:var(--bg);color:var(--os);min-he
    window (see fitTables) so the button floats over its rows, with room inside to scroll the last row clear of it. */
 .fab-body{margin:12px;padding-bottom:80px}
 @media(min-width:701px){.fab-body{padding-bottom:0} .fab-body .table-wrap.fab-pad{padding-bottom:76px}}
-/* Slim scrollbars in the theme colours (Firefox, then Chrome/Safari/Edge) */
+/* Slim scrollbars in the theme colors (Firefox, then Chrome/Safari/Edge) */
 *{scrollbar-width:thin;scrollbar-color:var(--ol) transparent}
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-track{background:transparent}
@@ -219,7 +219,7 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
 .mi-row.on{border-color:var(--p)}
 .mi-rh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .mi-rh .btn{padding:0 8px}
-/* The tick box and the string's name are one target: a bare checkbox is too small to hit with a finger */
+/* The checkbox and the string's name are one target: a bare checkbox is too small to hit with a finger */
 .mi-pick{display:flex;align-items:center;gap:8px;flex-wrap:wrap;cursor:pointer;padding:4px 0;min-height:36px}
 .mi-pick input{width:20px;height:20px;accent-color:var(--p);flex-shrink:0}
 .mi-pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
@@ -725,7 +725,7 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
       <div class="toggle-row" style="flex-wrap:wrap;gap:8px">
         <div style="flex:1 1 240px">
           <div class="toggle-label">Cost for older loads</div>
-          <div class="toggle-sub">Loads built before cost tracking have no cost per round. This works one out for each, from today's average costs and the parts ticked above. Enter your inventory costs first. Loads that already have a cost are not changed, so it is safe to run again.</div>
+          <div class="toggle-sub">Loads built before cost tracking have no cost per round. This works one out for each, from today's average costs and the parts checked above. Enter your inventory costs first. Loads that already have a cost are not changed, so it is safe to run again.</div>
           <label class="toggle-sub" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="s-cost-redo"> Recalculate every load, replacing the cost each one was given when it was built</label>
         </div>
         <button class="btn btn-tonal btn-sm" onclick="backfillCosts()"><span class="mi material-icons-round">calculate</span>Work out costs</button>
@@ -1783,7 +1783,7 @@ async function saveLoad(){
   finally{document.getElementById('load-save-btn').disabled=false;}
 }
 
-// Resolves true to go ahead and create the load, false if the user cancelled.
+// Resolves true to go ahead and create the load, false if the user canceled.
 let invIssues=[], invIssueIdx=0, invIssueDone=null;
 function resolveInventoryIssues(issues){
   return new Promise(resolve=>{
@@ -2798,9 +2798,9 @@ function pfUpdateFromSelection(){
   if(pfChrono) pfChronoFollowShots();
 }
 
-// A Garmin shot paired with a ShotMarker shot is ticked exactly when that shot is, so splitting a string between
+// A Garmin shot paired with a ShotMarker shot is checked exactly when that shot is, so splitting a string between
 // loads (shots 1-5 here, 6-10 in another session) takes the right muzzle velocities too. Garmin shots with no
-// ShotMarker partner keep their own tick.
+// ShotMarker partner keep their own check.
 function pfChronoFollowShots(){
   if(pfSmSelected){
     const on=new Set(pfSmSelected.shots.filter((_,i)=>pfShotSelected.has(i)).map(x=>x.idx));
@@ -2985,7 +2985,7 @@ function chronoAlignAnswer(v){
   if(r) r(v);
 }
 
-// Resolves false if the user cancelled the alignment prompt.
+// Resolves false if the user canceled the alignment prompt.
 // With equal shot counts, shot order is the default pairing. Timing only overrides it when timing is convincing and differs.
 function pfTimingDisagrees(tm){
   return !!(tm&&tm.strong&&tm.plan.map.some((j,i)=>j!==i));
@@ -3003,7 +3003,7 @@ async function pfChronoCheck(){
 }
 
 // How a chronograph string pairs with a ShotMarker string, asking when the counts or timing disagree.
-// Returns {plan, align}, null when there is no ShotMarker string to pair with, or false if the user cancelled.
+// Returns {plan, align}, null when there is no ShotMarker string to pair with, or false if the user canceled.
 async function chronoPlan(sm,c){
   const nc=c.length, ns=sm.length;
   if(!ns) return null;
@@ -3157,13 +3157,13 @@ function pfSetScoreUI(row){
   document.getElementById('pf-score-text').textContent=hasScore?`(${row.score_text})`:'';
   const re=row&&row.rescore_text&&row.rescore_text!==row.score_text?` Re-scored on ${faceName(row.rescore_face)}: ${row.rescore_text}.`:'';
   document.getElementById('pf-score-note').textContent=hasScore
-    ?'Unticks itself if the distance is changed afterwards. Changing the target face scores the shots again on the new face and keeps ShotMarker\'s own score.'+re
+    ?'Unchecks itself if the distance is changed afterwards. Changing the target face scores the shots again on the new face and keeps ShotMarker\'s own score.'+re
     :(row?'No ShotMarker score is saved for this session.':'');
   pfOrig=row?{dist:row.distance,unit:row.distance_unit||'yd',face:row.face_id||'',use:row.use_score!==0}:null;
   // Adding: nothing to show until a ShotMarker string is picked (see pfScoreFromSelection)
   ['pf-score-head','pf-score-row'].forEach(id=>document.getElementById(id).style.display=row?'':'none');
 }
-// Adding a session from a ShotMarker string: the score its ticked shots will get, which can be left out
+// Adding a session from a ShotMarker string: the score its checked shots will get, which can be left out
 function pfScoreFromSelection(sc){
   if(perfEditId) return;
   const cb=document.getElementById('pf-use-score'), score=sc&&(sc.checked||null);
@@ -3171,8 +3171,8 @@ function pfScoreFromSelection(sc){
   cb.disabled=!score;
   document.getElementById('pf-score-text').textContent=score?`(${score})`:'';
   document.getElementById('pf-score-note').textContent=score
-    ?'The score of the shots ticked above. Untick it to keep it out of match scores and records, for example when the string wasn\'t shot at the distance the target face is meant for.'
-    :sc?'No record shots ticked, so no score.':'';
+    ?'The score of the shots checked above. Uncheck it to keep it out of match scores and records, for example when the string wasn\'t shot at the distance the target face is meant for.'
+    :sc?'No record shots checked, so no score.':'';
 }
 
 function pfScoreGuard(){
@@ -3331,10 +3331,10 @@ const LABEL_FIELDS=[
 const COST_PARTS=[['bullets','1'],['primers','1'],['powder','1'],['brass','0']];
 async function backfillCosts(){
   try{
-    await saveSettings();                       // so the ticked parts are the ones used
+    await saveSettings();                       // so the checked parts are the ones used
     const all=document.getElementById('s-cost-redo').checked;
     const r=await api('POST','/api/loads/backfill-cost',{all});
-    document.getElementById('s-cost-redo').checked=false;    // a one-off: never left ticked for next time
+    document.getElementById('s-cost-redo').checked=false;    // a one-off: never left checked for next time
     if(!r.checked){ snack(all?'There are no loads':'Every load already has a cost','ok'); return; }
     snack(`Worked out a cost for ${r.filled} of ${r.checked} load${r.checked===1?'':'s'}`+
       (r.partial?`; ${r.partial} with a part missing (marked *)`:'')+
@@ -4793,7 +4793,7 @@ let smPinchDist=null, smPinchZoomStart=null;
 let smvPerfId=null, smvShots=[], smvSession=null, smvSelected=new Set(), smvChrono=[];
 let smvView=()=>({zl:1,panX:0,panY:0}), smvFit=()=>{}, smvPinned=-1, smvHoverIdx=-1, smvNear=[];
 
-// Zoom to the ticked shots (or every shot if none are ticked)
+// Zoom to the checked shots (or every shot if none are checked)
 function smvZoomToGroup(){
   const withXY=smvShots.filter(s=>s.x_mm!=null&&s.y_mm!=null);
   const picked=withXY.filter(s=>smvSelected.has(smvShots.indexOf(s)));
@@ -4960,7 +4960,7 @@ function smUpdateSelCount(){
 }
 
 // Score for an import screen: the one ShotMarker itself reports for the string, and a total for the shots
-// that are ticked. Sighters never count toward either (scoreOf skips them whether or not they are ticked).
+// that are checked. Sighters never count toward either (scoreOf skips them whether or not they are checked).
 function importScore(session,checkedShots){
   if(!session) return null;
   const face=session.face_id;
@@ -4979,7 +4979,7 @@ function mmToAngular(mm, distYd, unit){
   return +(rad*(180/Math.PI)*60).toFixed(3);
 }
 
-// ── Group center: where the middle of the ticked shots sits relative to the point of aim ──
+// ── Group center: where the middle of the checked shots sits relative to the point of aim ──
 function groupCenter(shots){
   const p=shots.filter(s=>s.x_mm!=null&&s.y_mm!=null);
   if(p.length<2) return null;
@@ -5200,11 +5200,11 @@ async function smvShow(title, perfId, perf, shots, chrono, session){
 
 // ── Export: a picture of the viewer, or a printable report ──────
 // Both take the target (or speed plot) exactly as it is on screen, so zoom in first for a close-up, and the
-// numbers from the stats bar, which already follow the ticked shots.
+// numbers from the stats bar, which already follow the checked shots.
 function smvExportParts(){
   const title=document.getElementById('sm-view-title').textContent;
-  // One line per row of the stats bar: its loose items share the first line, each labelled row (Muzzle, Target, ...) gets its own
-  // rows: the same as lists of items, labelled rows with their label first and labelled, for the report's layout
+  // One line per row of the stats bar: its loose items share the first line, each labeled row (Muzzle, Target, ...) gets its own
+  // rows: the same as lists of items, labeled rows with their label first and labeled, for the report's layout
   const stats=[], rows=[], loose=[], txt=el=>el.innerText.replace(/\s+/g,' ').trim();
   for(const el of document.getElementById('smv-stats-bar').children){
     if(el.tagName==='DIV'){
@@ -5510,7 +5510,7 @@ async function miLoadShotMarker(event){
     miSource=(await readUpload('/api/shotmarker/upload',file)).filter(s=>s.shots.length);
     if(!miSource.length) throw new Error('No shots found in this export');
     miSplit={}; miSplitOpen={}; miRowState={};
-    // Strings already saved can't be ticked; one split between loads (some shots saved) starts unticked
+    // Strings already saved can't be checked; one split between loads (some shots saved) starts unchecked
     miSource.forEach((s,pi)=>{ miRowState[pi+':0']=miNewRow(!s.saved); });
     document.getElementById('mi-sm-status').textContent=`${file.name} · ${miSource.length} string${miSource.length===1?'':'s'}`;
   }catch(e){ miSource=[]; snack(e.message,'err'); document.getElementById('mi-sm-status').textContent='A .tar export: every string in it is listed'; }
@@ -5606,7 +5606,7 @@ function miDist(s,r){ return r.dist!==''?+r.dist:s.distance; }
 function miUnit(s,r){ return r.unit||miSmUnit(s); }
 function miFace(s,r){ return r.face||s.face_id; }
 function miDistChanged(s,r){ return +miDist(s,r)!==+s.distance||miUnit(s,r)!==miSmUnit(s); }
-// Use score follows the distance until ticked or unticked by hand: a string shot at another distance than
+// Use score follows the distance until checked or unchecked by hand: a string shot at another distance than
 // ShotMarker was set to has a score that doesn't mean much
 function miUseScore(s,r){ return r.useScore??!miDistChanged(s,r); }
 // The shots a row saves: its unsaved shots, less those left out; a split part's sighters can count as record shots
@@ -5638,11 +5638,11 @@ function miQuick(i,which){
 
 // Open a row in the shot viewer as it would be saved, without saving: exports and the speed chart work as usual,
 // and closing the viewer comes back to this dialog as it was
-// The strings the viewer steps through (its ‹ › buttons): the ticked ones that have shots to show, plus the one
-// Preview was tapped on even if it isn't ticked
+// The strings the viewer steps through (its ‹ › buttons): the checked ones that have shots to show, plus the one
+// Preview was tapped on even if it isn't checked
 function miViewable(i){ return miRows[i]&&!(miStrings[i].saved&&miStrings[i].saved.all)&&miSel(miStrings[i],miRows[i]).length>0; }
 function miPreview(i){
-  if(!miViewable(i)){ snack('No shots ticked in this string','err'); return; }
+  if(!miViewable(i)){ snack('No shots checked in this string','err'); return; }
   const rows=miRows.map((r,k)=>k).filter(k=>k===i||(miRows[k].on&&miViewable(k)));
   smvSeq={rows, at:rows.indexOf(i)};
   miShowAt();
@@ -5783,13 +5783,13 @@ function miRender(){
           <label class="sg-f" style="flex:1 1 170px"><span>Target face</span>${sel(faces.some(([k])=>k===miFace(s,r))?faces:[[miFace(s,r),miFace(s,r)],...faces],miFace(s,r),`miSet(${i},'face',this.value===miStrings[${i}].face_id?'':this.value)`)}</label>
         </div>
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" ${miUseScore(s,r)?'checked':''} onchange="miSet(${i},'useScore',this.checked)"> Use score${st.score?` <b>(${escHtml(st.score)})</b>`:''}</label>
-        <div style="font-size:11px;color:var(--osv)">${miDistChanged(s,r)&&r.useScore==null?`The distance isn't the ${s.distance} ${miSmUnit(s)} ShotMarker was set to, so the score isn't used unless you tick it. `:''}${r.face&&r.face!==s.face_id?`Saving scores the shots again on ${escHtml(faceName(r.face))} and keeps ShotMarker's own score.`:'A different target face scores the shots again when saved.'}</div>
+        <div style="font-size:11px;color:var(--osv)">${miDistChanged(s,r)&&r.useScore==null?`The distance isn't the ${s.distance} ${miSmUnit(s)} ShotMarker was set to, so the score isn't used unless you check it. `:''}${r.face&&r.face!==s.face_id?`Saving scores the shots again on ${escHtml(faceName(r.face))} and keeps ShotMarker's own score.`:'A different target face scores the shots again when saved.'}</div>
         <label class="sg-f"><span>Notes</span><input class="sg-in" value="${escHtml(r.notes)}" placeholder="Notes…" onchange="miRows[${i}].notes=this.value"></label>`;
       if(r.view==='garmin') body=miTabs.length?`<label class="sg-f"><span>Chrono session</span>${sel([[-1,'— none —'],...miTabs.map((t,k)=>{
           const others=miRows.map((x,j)=>j!==i&&x.tab===k?miStrings[j].name||'string '+(j+1):null).filter(Boolean);
           return [k, miTabLabel(t)+(others.length?` (also on ${others.join(', ')})`:'')];
         })],r.tab,`miSet(${i},'tab',+this.value)`)}</label>${gNote?`<div style="font-size:12px;color:${gWarn?'var(--warn)':'var(--osv)'}">${escHtml(gNote)}</div>`:''}
-        <div style="font-size:11px;color:var(--osv)">The chrono shots follow the shots ticked on the Shots tab.</div>`
+        <div style="font-size:11px;color:var(--osv)">The chrono shots follow the shots checked on the Shots tab.</div>`
         :`<div style="font-size:12px;color:var(--osv)">No chrono file loaded. Choose one at the top to pair muzzle velocities.</div>`;
       editor=`<div class="mi-edit"><div class="mi-tabs">${tab('shots','Shots')}${tab('details','Details')}${tab('garmin','Chrono')}</div>${body}</div>`;
     }
@@ -5863,7 +5863,7 @@ async function smvShowLoadBar(perf){
       jumpText(perf),
       load.primer,
     ].filter(Boolean);
-    // One label for the whole line: a dot before each detail read like a legend of many loads in one colour
+    // One label for the whole line: a dot before each detail read like a legend of many loads in one color
     loadBar.innerHTML = `<span style="font-weight:600;color:var(--os)">Load</span>`+
       fields.map(f=>`<span class="lb-f">${escHtml(f)}</span>`).join('');
     loadBar.style.display='flex';
@@ -5873,8 +5873,8 @@ async function smvShowLoadBar(perf){
 // ── Garmin-only viewer: speed scatter drawn where the target would be ──────────
 let smvMode='sm', smvCSel=new Set(), smvCHover=-1, smvViewKind='target';
 
-// Is this chronograph shot counted? Chrono-only: its own tick. With a ShotMarker string: follows its paired
-// target shot's tick (unpaired shots always count), the same rule the muzzle stats use.
+// Is this chronograph shot counted? Chrono-only: its own check. With a ShotMarker string: follows its paired
+// target shot's check (unpaired shots always count), the same rule the muzzle stats use.
 function smvChronoOn(i){
   if(smvMode==='chrono') return smvCSel.has(i);
   const c=smvChrono[i], k=smvShots.findIndex(s=>s.idx===c.sm_idx);
@@ -6129,7 +6129,7 @@ function smRender(canvasId, shots, selected, zl, panX, panY, bulletD, faceId, hi
   // Grid 1 MOA
   const moaMm=shots&&shots.length?smMoaMm(shots[0].distance||600,shots[0].dist_unit||'y'):smMoaMm(600,'y');
   const step=moaMm*scale;
-  // Grid is drawn per ring band so line colour contrasts with that band's fill
+  // Grid is drawn per ring band so line color contrasts with that band's fill
   const bands=RINGS.map((ring,i)=>({
     outer:ring.r*scale, inner:i===0?0:RINGS[i-1].r*scale, dark:!!ring.dark
   }));
@@ -6150,11 +6150,11 @@ function smRender(canvasId, shots, selected, zl, panX, panY, bulletD, faceId, hi
     ctx.restore();
   });
 
-  // Score labels — centred at 12 o'clock on each ring band
+  // Score labels — centered at 12 o'clock on each ring band
   const labelFs=Math.max(8,Math.min(12,10*scale/baseScale*0.5));
   RINGS.forEach((ring,i)=>{
     const lr=i===0?ring.r*0.62:(RINGS[i-1].r+ring.r)*0.5;
-    const tx=cx;                          // exactly centred horizontally
+    const tx=cx;                          // exactly centered horizontally
     const ty=cy - lr*scale;               // straight up (12 o'clock)
     ctx.fillStyle=ring.dark?'rgba(255,255,255,0.65)':'rgba(80,80,70,0.75)';
     ctx.font=`500 ${labelFs}px sans-serif`;
@@ -6166,7 +6166,7 @@ function smRender(canvasId, shots, selected, zl, panX, panY, bulletD, faceId, hi
 
   const bR=Math.max((bulletD||7.82)*scale/2,3);
 
-  // Sighters first, then record. s._dim marks a shot as unticked for callers that do their own
+  // Sighters first, then record. s._dim marks a shot as unchecked for callers that do their own
   // selection (the importer); others pass a `selected` set.
   const order=shots.map((s,i)=>({s,i,dim:!!s._dim||!!(selected&&!selected.has(s._i!==undefined?s._i:i))}));
   [...order.filter(o=>o.s.sighter), ...order.filter(o=>!o.s.sighter)].forEach(({s,i,dim:dimmed})=>{
@@ -6202,7 +6202,7 @@ function smRender(canvasId, shots, selected, zl, panX, panY, bulletD, faceId, hi
     ctx.restore();
   });
 
-  // Center of the shots that are ticked, with a dashed line back to the point of aim, so the offset is visible
+  // Center of the shots that are checked, with a dashed line back to the point of aim, so the offset is visible
   if(center){
     const gc=groupCenter(order.filter(o=>!o.dim).map(o=>o.s));
     if(gc){
@@ -6316,7 +6316,7 @@ function initInteractiveCanvas(cvId, getShots, getBulletD, onHover, opts={}){
   }
   function zoom(f){ zl=Math.max(0.25,Math.min(30,zl*f)); draw(); }
   function reset(){ zl=1; panX=0; panY=0; draw(); }
-  // Frame a set of [x_mm, y_mm] points: centred, with a quarter of the group's size as margin on each side.
+  // Frame a set of [x_mm, y_mm] points: centered, with a quarter of the group's size as margin on each side.
   function fit(pts){
     if(!pts.length) return;
     const W=C.parentElement.clientWidth, H=C.parentElement.clientHeight;
@@ -6455,7 +6455,7 @@ function smvCheckType(type){
   });
   smvBuildShotList(); smvUpdateStats(); smvResizeAndDraw();
 }
-// Muzzle shots follow the target selection: unticking a target shot also drops the chronograph shot paired
+// Muzzle shots follow the target selection: unchecking a target shot also drops the chronograph shot paired
 // with it. Chronograph shots with no pairing, or paired to a shot that was not saved, always count.
 // Record-shot score in ShotMarker's '191-5X' style (same rules as the server's compute_score).
 function scoreOf(shots,faceId){
@@ -6579,7 +6579,7 @@ function smvRenderCard(){
   }else near.style.display='none';
   const cell=(label,val)=>val?`<div><div style="font-size:11px;color:var(--osv)">${label}</div><div style="color:var(--os)">${val}</div></div>`:'';
   document.getElementById('smv-card-body').innerHTML=
-    cell('Position',d.offset)+cell('From centre',d.radius)
+    cell('Position',d.offset)+cell('From center',d.radius)
     +cell('Target velocity',d.target)+cell('Muzzle velocity',d.muzzle)+cell('Velocity loss',d.loss)
     +cell('Time (chronograph clock)',d.time)+cell('Since last shot',d.gap)
     +cell('Temperature',d.temp)+cell('Note',d.note?escHtml(d.note):null);
