@@ -249,8 +249,8 @@ function runTests(scripts) {
   check('re-score: the shots keep ShotMarker\'s score and gain the new face\'s', rs.rescoreOn(rsShots, 'NRA_MR1FC', 'NRA_MR1')[0].score === 'X' && rs.rescoreOn(rsShots, 'NRA_MR1FC', 'NRA_MR1')[0].rescore != null);
   check('re-score: nothing to do on the face they came on', rs.rescoreOn(rsShots, 'NRA_MR1', 'NRA_MR1') === rsShots);
   // Printed targets: the face's own distance from its name, and the same printed rings as target_layout in app.py
-  const tg = new Function(facesSrc + '\n' + grab('tgtFaceDist') + '\n' + grab('tgtCalc') +
-    '\nconst TGT_PAPER={letter:[8.5,11]},TGT_MARGIN=0.4,TGT_TOP=1.45,TGT_BOTTOM=1.0;\nreturn {tgtFaceDist, tgtCalc, SM_FACES};')();
+  const tg = new Function(facesSrc + '\n' + grab('tgtFaceDist') + '\n' + grab('tgtCalc') + '\n' + grab('tgtEquivalent') +
+    '\nconst TGT_PAPER={letter:[8.5,11]},TGT_MARGIN=0.4,TGT_TOP=1.45,TGT_BOTTOM=1.0;\nreturn {tgtFaceDist, tgtCalc, tgtEquivalent, SM_FACES};')();
   const fd = (n) => JSON.stringify(tg.tgtFaceDist(n));
   check('target: face distances read from their names',
     fd('SR-1 (100)') === '{"d":100,"u":"yd"}' && fd('C-1 (300m)') === '{"d":300,"u":"m"}' && fd('C-2 (200y)') === '{"d":200,"u":"yd"}' &&
@@ -258,6 +258,9 @@ function runTests(scripts) {
     fd('MR-1 x2/3') === 'null' && fd('ISSF C50') === 'null', [fd('SR-1 (100)'), fd('MR-1 x2/3')]);
   const tc = tg.tgtCalc(tg.SM_FACES.NRA_SR, 100, 'yd', 200, 'yd', true, 0.308, 'letter');
   check('target: SR at 100 yd with the NRA reduction is an SR-1', tc.rings.slice(0, 3).map((r) => (2 * r.r / 25.4).toFixed(2)).join() === '1.35,3.35,6.35' && !tc.error);
+  const eqOf = (f, d, fd, nra, cal) => tg.tgtEquivalent(tg.tgtCalc(tg.SM_FACES[f], d, 'yd', fd, 'yd', nra, cal, 'letter').rings);
+  check('target: NRA/CMP equivalent matches the server', eqOf('NRA_SR', 100, 200, true, 0.308) === 'SR-1' && eqOf('NRA_MR1', 100, 600, true, 0.308) === 'MR-31' &&
+    eqOf('NRA_SR', 100, 200, false, 0.308) === null && eqOf('NRA_SR', 100, 200, true, 0.224) === null, eqOf('NRA_SR', 100, 200, true, 0.308));
   check('target: meters and yards mix', Math.abs(tg.tgtCalc(tg.SM_FACES.NRA_SR, 100, 'm', 200, 'yd', false, 0.308, 'letter').scale - 100 / 182.88) < 1e-9);
   check('target: a black too big for the paper is an error', /doesn't fit/.test(tg.tgtCalc(tg.SM_FACES.NRA_MR1, 600, 'yd', 600, 'yd', true, 0.308, 'letter').error || ''));
   // Load development: one string, a Garmin session per load. The string splits where each session starts.

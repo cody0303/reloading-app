@@ -843,6 +843,11 @@ dia = [round(2 * rg["r"] / 25.4, 2) for rg in TL(FACES["NRA_SR"], 1.0, True, 0.3
 check("target: full size is never reduced", dia == [3.0, 7.0, 13.0], dia)
 check("target: a black too big for the paper is refused", "doesn't fit" in TL(FACES["NRA_MR1"], 1.0, False, 0.308, "letter").get("error", ""))
 check("target: it fits on bigger paper once it's small enough", "error" not in TL(FACES["NRA_MR1"], 100 / 600, True, 0.308, "letter"))
+TE = lambda f, sc, nra, cal=0.308: ns["target_equivalent"](TL(FACES[f], sc, nra, cal, "tabloid")["rings"])
+check("target: NRA/CMP equivalents found from the rings", [TE("NRA_SR", 0.5, True), TE("NRA_MR1", 100 / 600, True), TE("NRA_MR63", 2 / 3, True), TE("NRA_SR", 1, True)]
+      == ["SR-1", "MR-31", "MR-52", "SR"], [TE("NRA_SR", 0.5, True), TE("NRA_MR1", 100 / 600, True)])
+check("target: no equivalent without the reduction, with a small bullet, or for ShotMarker's scaled variants",
+      [TE("NRA_SR", 0.5, False), TE("NRA_SR", 0.5, True, 0.224), TE("NRA_MR1", 2 / 3, False)] == [None, None, None])
 request.args = {"face": "TRD", "dist": "100", "fdist": "100"}
 r = ns["target_pdf"]()
 check("target: a face drawn with shapes, not rings, is refused", isinstance(r, tuple) and r[1] == 400, r)

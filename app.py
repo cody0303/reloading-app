@@ -1785,6 +1785,18 @@ def target_layout(face, scale, nra, cal_in, paper):
         out["error"] = f"The black ({black_d:.2f} in) doesn't fit on this paper ({room:.2f} in across). Pick larger paper or a shorter shooting distance."
     return out
 
+def target_equivalent(rings):
+    """The official NRA/CMP face these printed rings are, within 0.3 mm on every ring; None if there isn't one.
+    ShotMarker's own scaled variants ("MR-1 x2/3", "NRA LR x0.8") aren't official targets, so they're left out."""
+    want = [(rg["r"], str(rg["score"]), bool(rg.get("dark"))) for rg in rings]
+    for key, f in FACES.items():
+        if not key.startswith("NRA_") or " x" in f["name"] or f.get("polys"):
+            continue
+        have = sorted((rg["r"], str(rg["score"]), bool(rg.get("dark"))) for rg in f["rings"])
+        if len(have) == len(want) and all(abs(a[0] - b[0]) <= 0.3 and a[1:] == b[1:] for a, b in zip(want, have)):
+            return re.sub(r"\s*\(.*\)$", "", f["name"])
+    return None
+
 @app.route("/api/target.pdf")
 def target_pdf():
     a = request.args
@@ -1860,8 +1872,12 @@ def target_pdf():
     if L["shrink"]:
         how += f", rings reduced for a {cal:.3f} in bullet"
     c.drawString(tx, ty - 0.22 * IN, how)
+    equiv = target_equivalent(L["rings"])
+    if equiv:
+        c.setFont("Helvetica-Bold", 9); c.setFillColor(colors.black)
+        c.drawString(tx, ty - 0.4 * IN, f"NRA/CMP equivalent: {equiv}")
     c.setFillColor(colors.black); c.setFont("Helvetica", 8)
-    c.drawString(tx, ty - 0.55 * IN, "Date ____________   Load ____________   Rifle ____________")
+    c.drawString(tx, ty - 0.66 * IN, "Date ____________   Load ____________   Rifle ____________")
     # Code with the face and scale, for the photo tool
     code = f"RLT1|{key}|{scale:.5f}|{1 if L['shrink'] else 0}|{cal:.3f}|{paper}"
     w = qr.QrCodeWidget(code, barLevel="M")

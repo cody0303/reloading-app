@@ -1980,6 +1980,17 @@ function tgtCalc(face,dist,unit,fdist,funit,nra,cal,paper){
   else if(blackD>room) out.error=`The black (${blackD.toFixed(2)}") doesn't fit on this paper (${room.toFixed(2)}" across). Pick larger paper or a shorter shooting distance.`;
   return out;
 }
+// The official NRA/CMP face the printed rings are, within 0.3 mm on every ring (the same rule as target_equivalent
+// in app.py); ShotMarker's own scaled variants ("MR-1 x2/3") aren't official, so they're left out
+function tgtEquivalent(rings){
+  const sig=r=>[String(r.score),!!r.dark].join();
+  for(const [k,f] of Object.entries(SM_FACES)){
+    if(!k.startsWith('NRA_')||f.name.includes(' x')||f.polys) continue;
+    const have=[...f.rings].sort((a,b)=>a.r-b.r);
+    if(have.length===rings.length&&have.every((h,i)=>Math.abs(h.r-rings[i].r)<=0.3&&sig(h)===sig(rings[i]))) return f.name.replace(/\s*\(.*\)$/,'');
+  }
+  return null;
+}
 function tgtOpen(){
   const sel=document.getElementById('tgt-face');
   if(!sel.options.length){
@@ -2010,6 +2021,8 @@ function tgtDraw(){
   fit.style.cssText='background:var(--sfv)'+(c.error?';color:var(--err)':'');
   if(c.error){fit.textContent=c.error; document.getElementById('tgt-rings').textContent=''; if(!c.W){svg.innerHTML='';return}}
   else fit.textContent=c.scale===1?'Full size.':`Scaled ×${c.scale.toFixed(3)}${c.shrink?`; rings reduced for a ${o.cal.toFixed(3)}" bullet`:''}.`;
+  const eq=c.error?null:tgtEquivalent(c.rings);
+  if(eq) fit.innerHTML=escHtml(fit.textContent)+` <b>NRA/CMP equivalent: ${escHtml(eq)}</b>`;
   if(!c.error) document.getElementById('tgt-rings').innerHTML='Printed rings: '+c.rings.slice(0,4).map(r=>`${escHtml(String(r.score))} ${(2*r.r/25.4).toFixed(2)}"`).join(' · ');
   // Page preview in inches, y down
   const {W,H}=c,cx=W/2,cy=H-(TGT_BOTTOM+(H-TGT_TOP-TGT_BOTTOM)/2),k=1/25.4;
