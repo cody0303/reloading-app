@@ -1331,11 +1331,11 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
     <span class="mi material-icons-round" style="color:var(--p);font-size:20px">speed</span>
     <div style="flex:1;min-width:0">
       <div style="font-size:13px;font-weight:500">Garmin chronograph</div>
-      <div style="font-size:11px;color:var(--osv)" id="vf-ch-status">Optional: a Garmin CSV</div>
+      <div style="font-size:11px;color:var(--osv)" id="vf-ch-status">Optional: the .xlsx export or a CSV</div>
     </div>
     <label class="btn btn-tonal btn-sm" style="cursor:pointer;margin:0">
-      <span class="mi material-icons-round">upload_file</span>Choose CSV…
-      <input type="file" accept=".csv,text/csv" id="vf-ch-file" style="display:none" onchange="vfLoadChrono(event)">
+      <span class="mi material-icons-round">upload_file</span>Choose file…
+      <input type="file" accept=".xlsx,.csv,text/csv" id="vf-ch-file" style="display:none" onchange="vfLoadChrono(event)">
     </label>
     <button class="btn btn-text btn-sm" onclick="vfClear('ch')"><span class="mi material-icons-round">close</span>Clear</button>
   </div>
@@ -5153,7 +5153,10 @@ ${x.loadParts.length?`<div class="load row"><b>Load</b>${x.loadParts.map(i=>`<sp
 // A friend's string, or a look before importing: the same viewer as a saved session, fed straight from the
 // parse-only upload endpoints, so nothing reaches the database. The files stay loaded until cleared, so another
 // string from the same archive is one click away.
-let vfSessions=[], vfPick=-1, vfChrono=null;
+// A string can be split between loads here too (see Import sessions), to look at one load's shots at a time.
+// vfItems is what is listed: each string, or its parts where split; with no ShotMarker file, each Garmin session.
+let vfSource=[], vfSplit={}, vfSplitOpen={}, vfTabs=[], vfItems=[], vfPick=-1;
+const VF_SM_HINT='Optional: a .tar export', VF_CH_HINT='Optional: the .xlsx export or a CSV';
 
 function openViewFile(){ vfRender(); openModal('vf-overlay'); }
 
@@ -5169,61 +5172,122 @@ async function vfLoadShotMarker(event){
   const file=event.target.files[0]; event.target.value=''; if(!file) return;
   document.getElementById('vf-sm-status').textContent='Decoding…';
   try{
-    vfSessions=(await vfUpload('/api/shotmarker/upload',file)).filter(s=>s.shots.length);
-    if(!vfSessions.length) throw new Error('No shots found in this export');
-    vfSessions.fileName=file.name; vfPick=vfSessions.length===1?0:-1;
-  }catch(e){ vfSessions=[]; vfPick=-1; snack(e.message,'err'); }
-  vfRender();
+    vfSource=(await vfUpload('/api/shotmarker/upload',file)).filter(s=>s.shots.length);
+    if(!vfSource.length) throw new Error('No shots found in this export');
+    vfSource.forEach(s=>s.shots.forEach(x=>delete x.saved));   // viewing only: whether a shot is saved doesn't matter here
+    vfSource.fileName=file.name; vfSplit={}; vfSplitOpen={};
+  }catch(e){ vfSource=[]; snack(e.message,'err'); }
+  vfSuggestSplits(); vfPick=-1; vfRender();
 }
 
 async function vfLoadChrono(event){
   const file=event.target.files[0]; event.target.value=''; if(!file) return;
   document.getElementById('vf-ch-status').textContent='Reading…';
-  try{ vfChrono=await vfUpload('/api/chrono/upload',file); vfChrono.fileName=file.name; }
-  catch(e){ vfChrono=null; snack(e.message,'err'); }
-  vfRender();
+  try{
+    const d=await vfUpload('/api/chrono/upload',file);
+    vfTabs=d.sessions||[{...d, tab:file.name}];      // a CSV is a single session
+    vfTabs.fileName=file.name;
+  }catch(e){ vfTabs=[]; snack(e.message,'err'); }
+  vfSuggestSplits(); vfPick=-1; vfRender();
 }
 
 function vfClear(which){
-  if(which==='sm'){ vfSessions=[]; vfPick=-1; } else vfChrono=null;
-  vfRender();
+  if(which==='sm'){ vfSource=[]; vfSplit={}; vfSplitOpen={}; } else vfTabs=[];
+  vfSuggestSplits(); vfPick=-1; vfRender();
+}
+
+// Split at each Garmin session that covers part of a string, unless the string was split by hand
+function vfSuggestSplits(){
+  const tabs=vfTabs.map(t=>t.shots), off=chronoClockOffset(vfSource.map(s=>s.shots),tabs);
+  vfSource.forEach((s,pi)=>{
+    if(vfSplit[pi]&&vfSplit[pi].hand) return;
+    const pts=splitPointsFromTabs(s.shots,tabs,off);
+    vfSplit[pi]=new Set(pts);
+    if(pts.length) vfSplitOpen[pi]=true;
+  });
+}
+function vfToggleSplit(pi){ vfSplitOpen[pi]=!vfSplitOpen[pi]; vfRender(); }
+function vfSplitAt(pi,k){
+  const set=vfSplit[pi]||(vfSplit[pi]=new Set());
+  set.has(k)?set.delete(k):set.add(k);
+  set.hand=true;
+  vfPick=-1; vfRender();
+}
+
+function vfBuild(){
+  vfItems=[];
+  if(!vfSource.length){ vfItems=vfTabs.map((t,k)=>({tab:k})); return; }
+  vfSource.forEach((s,pi)=>{
+    const starts=[...(vfSplit[pi]||[])].sort((a,b)=>a-b);
+    if(!starts.length){ vfItems.push({...s, pi, from:0}); return; }
+    [0,...starts].forEach((from,n,arr)=>{
+      const shots=s.shots.slice(from,arr[n+1]??s.shots.length), lab=x=>x.label||'?';
+      vfItems.push({...s, pi, from, part:n+1, parts:arr.length, shots, group_text:null,
+        name:`${s.name||'String '+(pi+1)} · ${lab(shots[0])}–${lab(shots[shots.length-1])}`});
+    });
+  });
 }
 
 function vfRender(){
-  const n=vfSessions.length;
-  document.getElementById('vf-sm-status').textContent=n
-    ?`${vfSessions.fileName} · ${n} string${n===1?'':'s'}${n>1?' — pick one below':''}`:'Optional: a .tar export';
-  document.getElementById('vf-ch-status').textContent=vfChrono
-    ?`${vfChrono.fileName} · ${vfChrono.shots.length} shots${vfChrono.date?' · '+vfChrono.date:''}`:'Optional: a Garmin CSV';
+  vfBuild();
+  const n=vfSource.length;
+  document.getElementById('vf-sm-status').textContent=n?`${vfSource.fileName} · ${n} string${n===1?'':'s'}`:VF_SM_HINT;
+  document.getElementById('vf-ch-status').textContent=vfTabs.length
+    ?`${vfTabs.fileName} · ${vfTabs.length>1?vfTabs.length+' sessions':vfTabs[0].shots.length+' shots'}${vfTabs[0].date?' · '+vfTabs[0].date:''}`:VF_CH_HINT;
+  if(vfItems.length===1) vfPick=0;
   const list=document.getElementById('vf-strings');
-  list.style.display=n>1?'flex':'none';
-  list.innerHTML=n>1?vfSessions.map((s,i)=>{
-    const rec=s.shots.filter(sh=>!sh.sighter).length, first=s.shots.find(sh=>sh.ts);
+  const show=vfItems.length>1||vfSource.length===1;
+  list.style.display=show?'flex':'none';
+  const radio=(i,inner)=>`<label style="display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid ${i===vfPick?'var(--p)':'var(--olv)'};border-radius:var(--rsm);cursor:pointer;font-size:13px;flex-wrap:wrap">
+      <input type="radio" name="vf-pick" ${i===vfPick?'checked':''} onchange="vfPick=${i};vfRender()">${inner}</label>`;
+  list.innerHTML=!show?'':vfItems.map((it,i)=>{
+    if(it.tab!=null){
+      return radio(i,`<strong>${escHtml(miTabLabel(vfTabs[it.tab]))}</strong>`);
+    }
+    const rec=it.shots.filter(sh=>!sh.sighter).length, first=it.shots.find(sh=>sh.ts);
     const when=first?new Date(first.ts).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
-    return `<label style="display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid ${i===vfPick?'var(--p)':'var(--olv)'};border-radius:var(--rsm);cursor:pointer;font-size:13px;flex-wrap:wrap">
-      <input type="radio" name="vf-pick" ${i===vfPick?'checked':''} onchange="vfPick=${i};vfRender()">
-      <strong>${escHtml(s.name||'String '+(i+1))}</strong>
-      <span style="color:var(--osv);font-size:12px">${s.distance}${s.dist_unit==='y'?'yd':'m'} · ${rec} shots</span>
-      ${s.group_text?`<span style="color:var(--p);font-size:12px;font-weight:500">${escHtml(s.group_text)}</span>`:''}
-      <span style="color:var(--osv);font-size:11px;margin-left:auto">${escHtml(when)}</span>
-    </label>`;
-  }).join(''):'';
-  document.getElementById('vf-open').disabled=!(vfPick>=0||(!n&&vfChrono));
+    const row=radio(i,`<strong>${escHtml(it.name||'String '+(it.pi+1))}</strong>
+      <span style="color:var(--osv);font-size:12px">${it.distance}${it.dist_unit==='y'?'yd':'m'} · ${it.part?it.shots.length:rec} shots</span>
+      ${it.group_text?`<span style="color:var(--p);font-size:12px;font-weight:500">${escHtml(it.group_text)}</span>`:''}
+      <span style="color:var(--osv);font-size:11px;margin-left:auto">${escHtml(when)}</span>`);
+    // The split control goes after a string's last row (its last part, once split)
+    const last=!it.part||it.part===it.parts;
+    if(!last||vfSource[it.pi].shots.length<2) return row;
+    return row+`<div style="display:flex;justify-content:flex-end;margin:-2px 0 4px">
+      <button class="btn btn-text btn-sm" onclick="vfToggleSplit(${it.pi})"><span class="mi material-icons-round">content_cut</span>${it.part?`Split into ${it.parts} loads`:'Split between loads'}</button></div>
+      ${vfSplitOpen[it.pi]?`<div style="margin-bottom:6px">${splitStrip(vfSource[it.pi],vfSplit[it.pi],'vfSplitAt',it.pi,vfTabs.length)}</div>`:''}`;
+  }).join('');
+  document.getElementById('vf-open').disabled=!(vfPick>=0);
 }
 
 async function vfOpen(){
-  const sess=vfPick>=0?vfSessions[vfPick]:null;
-  const shots=sess?sess.shots.map(s=>({...s})):[];
-  let chrono=vfChrono?vfChrono.shots.map(s=>({...s,sm_idx:null})):[];
-  if(sess&&chrono.length){
-    const how=await chronoPlan(shots,chrono);
+  const it=vfItems[vfPick]; if(!it) return;
+  if(it.tab!=null){                            // Garmin only
+    const t=vfTabs[it.tab];
+    closeModal('vf-overlay');
+    return smvShow(t.title||vfTabs.fileName, null, null, [], t.shots.map(s=>({...s,sm_idx:null})));
+  }
+  let shots=it.shots.map(s=>({...s})), chrono=[];
+  if(vfTabs.length){
+    const tabs=vfTabs.map(t=>t.shots), off=chronoClockOffset(vfSource.map(s=>s.shots),tabs);
+    let k=matchTabsToStrings([shots],tabs,off)[0];
+    if(k<0&&vfTabs.length===1) k=0;            // one session: let the pairing step decide, as before
+    if(k>=0) chrono=vfTabs[k].shots.map(s=>({...s,sm_idx:null}));
+  }
+  if(chrono.length){
+    // A part of a split string whose every shot pairs by time takes those Garmin shots without asking: the rest
+    // of the session belongs to the string's other parts
+    const tm=it.part?pfChronoTimeMatch(shots,chrono):null;
+    const how=tm&&tm.matched===shots.length?{plan:tm.plan}:await chronoPlan(shots,chrono);
     if(how===false) return;                  // cancelled: stay on the file picker
     // Pair as an import would, and leave out chronograph shots that fall outside the string
     chrono=chrono.filter((c,i)=>{ const j=how.plan.map[i]; if(j!=null) c.sm_idx=shots[j].idx; return !how.plan.outside.has(i); });
+    // A part's sighters that the Garmin has with the part's other shots were shot as part of that load
+    if(it.part&&chrono.some(c=>shots.find(x=>x.idx===c.sm_idx)?.sighter)&&chrono.some(c=>{ const x=shots.find(y=>y.idx===c.sm_idx); return x&&!x.sighter; }))
+      shots=shots.map(x=>({...x, sighter:false}));
   }
   closeModal('vf-overlay');
-  const title=sess?`${sess.name||'String'} · ${sess.distance} ${sess.dist_unit==='y'?'yd':'m'}`:(vfChrono.title||vfChrono.fileName);
-  await smvShow(title, null, null, shots, chrono, sess);
+  await smvShow(`${it.name||'String'} · ${it.distance} ${it.dist_unit==='y'?'yd':'m'}`, null, null, shots, chrono, it);
 }
 
 // ── Help: the user manual ─────────────────────────────────────
@@ -5377,13 +5441,15 @@ function miSplitAt(pi,k){
   set.hand=true;                                // the Garmin file no longer moves these
   miBuild(); miAutoMatch(); miRender();
 }
-function miSplitStrip(pi){
-  const s=miSource[pi], set=miSplit[pi]||new Set();
+function miSplitStrip(pi){ return splitStrip(miSource[pi],miSplit[pi],'miSplitAt',pi,miTabs.length); }
+// The shots of a string as chips; tapping one calls fn(pi, its index) to start (or end) a load there
+function splitStrip(s,set,fn,pi,garmin){
+  set=set||new Set();
   let part=0;
-  return `<div style="margin-top:6px;font-size:12px;color:var(--osv)">Tap the shot where each new load starts${miTabs.length?' (suggested from the Garmin sessions)':''}:</div>
+  return `<div style="margin-top:6px;font-size:12px;color:var(--osv)">Tap the shot where each new load starts${garmin&&set.size&&!set.hand?' (suggested from the Garmin sessions)':''}:</div>
     <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">${s.shots.map((x,k)=>{
       const start=k>0&&set.has(k); if(start) part++;
-      return `${start?'<span style="width:2px;align-self:stretch;background:var(--p);margin:0 3px;border-radius:1px"></span>':''}<button class="btn btn-sm ${part%2?'btn-tonal':'btn-outlined'}" style="min-width:34px;padding:0 6px;height:28px${x.saved?';opacity:.45':''}${k?'':';cursor:default'}" ${k?`onclick="miSplitAt(${pi},${k})"`:''} title="${k?(start?'Join to the load before':'Start a new load here'):'The first load starts here'}">${escHtml(x.label||String(k+1))}</button>`;
+      return `${start?'<span style="width:2px;align-self:stretch;background:var(--p);margin:0 3px;border-radius:1px"></span>':''}<button class="btn btn-sm ${part%2?'btn-tonal':'btn-outlined'}" style="min-width:34px;padding:0 6px;height:28px${x.saved?';opacity:.45':''}${k?'':';cursor:default'}" ${k?`onclick="${fn}(${pi},${k})"`:''} title="${k?(start?'Join to the load before':'Start a new load here'):'The first load starts here'}">${escHtml(x.label||String(k+1))}</button>`;
     }).join('')}</div>`;
 }
 

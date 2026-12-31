@@ -275,9 +275,11 @@ Strings already in the app:
 For a friend's string, or a look before importing:
 
 1. Performance tab → **View file**.
-2. Choose a ShotMarker `.tar` and/or a Garmin CSV.
-3. If the export has several strings, pick one.
-4. Tap **View**. It opens in the shot viewer, marked "not saved". Nothing is written to the database, so no load or rifle is needed.
+2. Choose a ShotMarker `.tar` and/or a Garmin export (the `.xlsx` or a CSV).
+3. If the export has several strings, pick one. With only a Garmin `.xlsx`, pick one of its sessions.
+4. Tap **View**. It opens in the shot viewer, marked "not saved". Nothing is written to the database, so no load or rifle is needed. The Garmin session that lines up with the string in time is used.
+
+To look at one load of a load-development string at a time, split it the same way as in [Import sessions](#import-sessions-a-whole-range-day-at-once): it splits by itself at each Garmin session, or tap **Split between loads** and tap the shot where each load starts. Each part is listed on its own; pick one and tap **View**.
 
 ### Compare sessions
 
