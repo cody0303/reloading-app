@@ -1832,6 +1832,7 @@ def target_pdf():
     buf = io.BytesIO()
     c = rl_canvas.Canvas(buf, pagesize=(W * IN, H * IN))
     c.setTitle(f"{face['name']} at {dist_txt}")
+    c.setViewerPreference("PrintScaling", "None")   # asks the print dialog to start at Actual size, not Fit to page
     # Rings, outermost first, each filled with its own color so the inner ones sit on top; clipped to the margin
     c.saveState()
     clip = c.beginPath(); clip.rect(TGT_MARGIN * IN, TGT_MARGIN * IN, (W - 2 * TGT_MARGIN) * IN, (H - 2 * TGT_MARGIN) * IN)
