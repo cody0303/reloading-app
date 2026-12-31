@@ -174,7 +174,7 @@ Each entry also says:
 - **not in inventory** when no inventory bullet has that name, maker and weight.
 - **Used by N loads**, or **No load uses this bullet**, which usually means the spelling differs from your loads.
 
-**Jump** is the rifle's touch CBTO for the load's bullet minus the load's BTO. Example: touch 2.250, BTO 2.230, gives **Jump 0.020**. A negative jump shows as **Jam**.
+**Jump** is the rifle's touch CBTO for the load's bullet minus the load's BTO. Example: touch 2.250, BTO 2.230, gives **Jump 0.020**. A negative jump shows as **Jam**. In the Performance table's Jump column the heading already says Jump, so the cell shows just **0.020**, or **0.010 jam**.
 
 A session shows its jump when:
 
@@ -189,7 +189,7 @@ Jump appears:
 - on the comparison cards,
 - in the Performance table's **Jump** column (switch it on with the column button).
 
-If more than one lands entry could be the load's bullet (for example the load has no weight and the rifle lists both 140 gr and 147 gr), it shows **Jump ?** instead of guessing. Add the weight (or maker) to the load to fix it.
+If more than one lands entry could be the load's bullet (for example the load has no weight and the rifle lists both 140 gr and 147 gr), it shows **Jump ?** (just **?** in the table) instead of guessing. Add the weight (or maker) to the load to fix it.
 
 ### Delete a rifle
 

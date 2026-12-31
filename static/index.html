@@ -2452,8 +2452,8 @@ const PERF_COLS=[
       :escHtml(r.score_text));
     return dev+re;
   }},
-  {key:'jump',label:'Jump',num:true,cell:r=>r.jump_ambiguous?`<span style="color:var(--warn);cursor:help" title="${JUMP_AMBIG}" onclick="event.stopPropagation();snack(this.title)">Jump ?</span>`
-    :r.jump==null?'—':`<span title="${r.jump<0?'Into the lands':'Off the lands'}: the rifle's touch CBTO for this bullet minus the load's base to ogive">${fmtJump(r.jump)}</span>`},
+  {key:'jump',label:'Jump',num:true,cell:r=>r.jump_ambiguous?`<span style="color:var(--warn);cursor:help" title="${JUMP_AMBIG}" onclick="event.stopPropagation();snack(this.title)">?</span>`
+    :r.jump==null?'—':`<span title="${jumpWords(r.jump)}">${fmtJumpVal(r.jump)}</span>`},
   {key:'position',label:'Position',cell:r=>r.position?escHtml(POSITION_ABBR[r.position]||r.position):'—'},
   {key:'notes',label:'Notes',cell:r=>r.notes?escHtml(r.notes):'—'},
 ];
@@ -4344,6 +4344,9 @@ async function deleteRoundLog(id){
 // One entry per bullet per rifle. The bullet is kept as text; the inventory list only fills the fields in.
 let landsFid=null, landsEditId=null, landsInv=[];
 function fmtJump(j){ return j==null?'':j<0?`Jam ${(-j).toFixed(3)}`:`Jump ${j.toFixed(3)}`; }
+// Under a "Jump" heading the word is already there: just the number, with "jam" when it's into the lands
+function fmtJumpVal(j){ return j<0?`${(-j).toFixed(3)} jam`:j.toFixed(3); }
+function jumpWords(j){ return `${j<0?'Into the lands':'Off the lands'}: the rifle's touch CBTO for this bullet minus the load's base to ogive`; }
 // A session's jump as text; "Jump ?" when the rifle lists more than one bullet its load could be
 function jumpText(r){ return r.jump_ambiguous?'Jump ?':fmtJump(r.jump); }
 const JUMP_AMBIG='More than one bullet in this rifle\'s lands list fits this load. Add the bullet weight (or maker) to the load.';
