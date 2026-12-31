@@ -814,6 +814,24 @@ mt = ns["user_manual"]()
 ns["Response"] = real_response
 check("the user manual is served from docs/", isinstance(mt, str) and mt.startswith("# Reloading Log user manual"), str(mt)[:60])
 
+# ── Duplicate lot numbers and CSV re-import ──────────────
+call(ns["create_load"], {"lot_number": "DUP1"})
+request.json = {"lot_number": "DUP1"}; r = ns["create_load"]()
+check("a second load with a lot number already used is refused, not a crash", isinstance(r, tuple) and r[1] == 409 and "DUP1" in r[0]["error"], r)
+other = call(ns["create_load"], {"lot_number": "DUP2"})
+request.json = dict(other, lot_number="DUP1"); r = ns["update_load"](other["id"])
+check("renaming a load to a used lot number is refused, not a crash", isinstance(r, tuple) and r[1] == 409, r)
+class _F:
+    def __init__(self, b): self.stream = io.BytesIO(b)
+request.files = {"file": _F(("\ufefflot_number,cartridge\nDUP1,6.5 CM\nCSV9,6.5 CM\n").encode("utf-8"))}
+r = call(ns["import_csv"])
+check("CSV import: an Excel CSV (byte-order mark) reads its first column, and a used lot is skipped",
+      r == {"imported": 1, "skipped": 1} and con.execute("SELECT cartridge FROM loads WHERE lot_number='CSV9'").fetchone()[0] == "6.5 CM", r)
+request.files = {"file": _F("lot_number\n\xe9\n".encode("latin-1"))}
+r = ns["import_csv"]()
+check("CSV import: a file that isn't UTF-8 gets a clear 400", isinstance(r, tuple) and r[1] == 400, r)
+request.files = {}
+
 shutil.rmtree(TMP, ignore_errors=True)
 print("\n%d/%d passed" % (sum(results), len(results)))
 sys.exit(0 if all(results) else 1)

@@ -3612,8 +3612,10 @@ function exportCSV(){window.location.href='/api/export'}
 async function importCSV(e){
   const file=e.target.files[0];if(!file) return;
   const form=new FormData();form.append('file',file);
-  try{const r=await fetch('/api/import',{method:'POST',body:form});const d=await r.json();snack(`Imported ${d.imported} records`,'ok');await fetchLoads();}
-  catch(e){snack('Import failed','err')}
+  try{const r=await fetch('/api/import',{method:'POST',body:form});const d=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(d.error||'Import failed');
+    snack(`Imported ${d.imported} load${d.imported===1?'':'s'}`+(d.skipped?`; ${d.skipped} skipped (lot number already in the log)`:''),'ok');await fetchLoads();}
+  catch(e){snack(e.message||'Import failed','err')}
   e.target.value='';
 }
 

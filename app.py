@@ -504,10 +504,14 @@ def create_load():
     s = get_settings()
     vals["cost_per_round"], vals["cost_missing"] = _load_cost(conn, data, s)
     cols = list(vals.keys())
-    cur = conn.execute(
-        f"INSERT INTO loads ({','.join(cols)}) VALUES ({','.join(['?']*len(cols))})",
-        list(vals.values())
-    )
+    try:
+        cur = conn.execute(
+            f"INSERT INTO loads ({','.join(cols)}) VALUES ({','.join(['?']*len(cols))})",
+            list(vals.values())
+        )
+    except sqlite3.IntegrityError:
+        conn.close()
+        return jsonify({"error": f"Lot number {vals['lot_number']} is already used by another load"}), 409
     conn.commit()
 
     # Auto-decrement inventory
@@ -550,7 +554,11 @@ def update_load(lid):
     vals = {c: data.get(c) or None for c in LOAD_COLUMNS}
     sets = ", ".join(f"{c}=?" for c in vals)
     conn = get_db()
-    conn.execute(f"UPDATE loads SET {sets} WHERE id=?", [*vals.values(), lid])
+    try:
+        conn.execute(f"UPDATE loads SET {sets} WHERE id=?", [*vals.values(), lid])
+    except sqlite3.IntegrityError:
+        conn.close()
+        return jsonify({"error": f"Lot number {vals['lot_number']} is already used by another load"}), 409
     conn.commit()
     row = conn.execute("SELECT * FROM loads WHERE id=?", (lid,)).fetchone()
     conn.close()
@@ -1551,19 +1559,26 @@ def export_csv():
 def import_csv():
     file = request.files.get("file")
     if not file: return jsonify({"error":"No file"}), 400
-    reader = csv.DictReader(io.StringIO(file.stream.read().decode("utf-8")))
-    count = 0
+    # utf-8-sig: Excel saves CSV with a byte-order mark, which would otherwise hide the first column's name
+    try:
+        text = file.stream.read().decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return jsonify({"error": "This file isn't a UTF-8 CSV. Save it as \"CSV UTF-8\" and try again."}), 400
+    reader = csv.DictReader(io.StringIO(text))
+    count = skipped = 0
     conn = get_db()
     for row in reader:
         vals = {c: row.get(c) or None for c in LOAD_COLUMNS}
         cols = list(vals.keys())
-        conn.execute(
-            f"INSERT INTO loads ({','.join(cols)}) VALUES ({','.join(['?']*len(cols))})",
+        # A lot number already in the log is skipped, so importing an export again adds nothing twice
+        cur = conn.execute(
+            f"INSERT OR IGNORE INTO loads ({','.join(cols)}) VALUES ({','.join(['?']*len(cols))})",
             list(vals.values()))
-        count += 1
+        if cur.rowcount: count += 1
+        else: skipped += 1
     conn.commit()
     conn.close()
-    return jsonify({"imported": count})
+    return jsonify({"imported": count, "skipped": skipped})
 
 # ── Label PDF ─────────────────────────────────────────────────
 @app.route("/api/loads/<int:load_id>/label")
