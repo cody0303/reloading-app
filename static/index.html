@@ -1261,23 +1261,6 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
     <button class="icon-btn" onclick="closeModal('perf-overlay')"><span class="mi material-icons-round">close</span></button>
   </div>
 
-  <!-- ShotMarker import strip (editing only: new sessions come in through Upload sessions) -->
-  <div id="pf-sm-strip" style="padding:10px 16px;border-bottom:1px solid var(--olv);background:var(--sfv);display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex-shrink:0">
-    <span class="mi material-icons-round" style="color:var(--p);font-size:20px">my_location</span>
-    <div style="flex:1;min-width:0">
-      <div style="font-size:13px;font-weight:500">Import from ShotMarker</div>
-      <div style="font-size:11px;color:var(--osv)" id="pf-sm-status">Upload an archive to auto-fill date, distance, and shot data</div>
-    </div>
-    <label class="btn btn-tonal btn-sm" style="cursor:pointer;margin:0">
-      <span class="mi material-icons-round">upload_file</span>
-      <span id="pf-sm-btn-text">Choose archive…</span>
-      <input type="file" accept=".tar" id="pf-sm-file" style="display:none" onchange="pfImportShotMarker(event)">
-    </label>
-    <button class="btn btn-text btn-sm" id="pf-sm-clear" style="display:none" onclick="pfClearShotMarker()">
-      <span class="mi material-icons-round">close</span>Clear
-    </button>
-  </div>
-
   <!-- Chronograph (Garmin CSV) import strip -->
   <div style="padding:10px 16px;border-bottom:1px solid var(--olv);background:var(--sfv);display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex-shrink:0">
     <span class="mi material-icons-round" style="color:var(--p);font-size:20px">speed</span>
@@ -1303,36 +1286,6 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
 
     <!-- Garmin session picker (an .xlsx export holds one session per tab) -->
     <div id="pf-ch-tabs" style="display:none;padding:10px 16px;border-bottom:1px solid var(--olv);background:var(--sfv)"></div>
-
-    <!-- Session picker (multi-session archives) -->
-    <div id="pf-sm-sessions" style="display:none;padding:10px 16px;border-bottom:1px solid var(--olv);background:var(--sfv)">
-      <div style="font-size:11px;color:var(--osv);margin-bottom:6px;font-weight:500;text-transform:uppercase;letter-spacing:.8px">Multiple sessions found — select one:</div>
-      <div id="pf-sm-session-list" style="display:flex;flex-direction:column;gap:4px"></div>
-    </div>
-
-    <!-- Shot selector (shown after session is picked) -->
-    <div id="pf-shot-selector" style="display:none;border-bottom:1px solid var(--olv)">
-      <!-- Two-column: canvas left, list right. Heights matched by JS. -->
-      <div style="display:flex;align-items:stretch" id="pf-selector-row">
-        <!-- Left: target canvas — height set by JS to match right column -->
-        <div style="position:relative;flex:1 1 0;min-width:0;background:#f0ede8;overflow:hidden" id="pf-canvas-wrap">
-          <canvas id="pf-sm-canvas" style="position:absolute;inset:0;width:100%;height:100%;cursor:grab"></canvas>
-        </div>
-        <!-- Right: toolbar + scrollable shot list + stats — natural height -->
-        <div style="width:200px;flex-shrink:0;display:flex;flex-direction:column;border-left:1px solid var(--olv)" id="pf-list-col">
-          <div style="padding:6px 10px;background:var(--sfv);border-bottom:1px solid var(--olv);display:flex;align-items:center;gap:5px;flex-wrap:wrap;flex-shrink:0">
-            <button class="btn btn-tonal btn-sm" style="padding:4px 8px;font-size:11px" onclick="pfSelAll(true)">All</button>
-            <button class="btn btn-tonal btn-sm" style="padding:4px 8px;font-size:11px" onclick="pfSelAll(false)">None</button>
-            <button class="btn btn-tonal btn-sm" style="padding:4px 8px;font-size:11px" onclick="pfSelType(false)">Rec</button>
-            <button class="btn btn-tonal btn-sm" style="padding:4px 8px;font-size:11px" onclick="pfSelType(true)">Sght</button>
-            <span id="pf-sel-count" style="font-size:11px;color:var(--osv);width:100%;margin-top:2px"></span>
-          </div>
-          <!-- Shot list: max 50vh so it doesn't grow unbounded, but enough to be useful -->
-          <div id="pf-shot-list" style="max-height:50vh;overflow-y:auto;background:var(--sf)"></div>
-          <div id="pf-live-stats" style="padding:6px 10px;background:var(--sfv);border-top:1px solid var(--olv);font-size:11px;color:var(--osv);display:flex;flex-direction:column;gap:2px;flex-shrink:0"></div>
-        </div>
-      </div>
-    </div>
 
     <!-- Chronograph shot selector (shown after a Garmin CSV is read) -->
     <div id="pf-ch-selector" style="display:none;padding:10px 16px;border-bottom:1px solid var(--olv)">
@@ -2839,265 +2792,14 @@ function viewLotLoads(lot){
   navigate('loads');
 }
 
-let pfSmSessions=[], pfSmSelected=null;
+let pfSmSelected=null;   // the form no longer imports a ShotMarker string (Upload sessions does); kept null for the chrono pairing helpers' defaults
 
 function pfResetSmUI(){
-  pfSmSessions=[]; pfSmSelected=null; pfShotSelected=new Set(); pfLastShotClick=null;
+  pfSmSelected=null;
   pfScoreFromSelection(null);
-  document.getElementById('pf-sm-status').textContent='Upload an archive to auto-fill date, distance, and shot data';
-  document.getElementById('pf-sm-btn-text').textContent='Choose archive…';
-  document.getElementById('pf-sm-clear').style.display='none';
-  document.getElementById('pf-sm-sessions').style.display='none';
-  document.getElementById('pf-shot-selector').style.display='none';
-  const _mi2=document.getElementById('perf-modal-inner');
-  if(_mi2) _mi2.style.maxWidth='';
-  pfCanvasCtrl=null;
-  document.getElementById('pf-sm-file').value='';
   if(pfChrono){ pfChronoAlign=null; pfChronoPlan=null; pfChronoPair(); pfChronoSel=new Set(pfChrono.shots.map((_,i)=>i)); pfChronoBuildList(); pfChronoRefresh(); }
 }
 
-function pfClearShotMarker(){
-  pfResetSmUI();
-}
-
-async function pfImportShotMarker(event){
-  const file=event.target.files[0]; if(!file) return;
-  document.getElementById('pf-sm-status').textContent='Decoding…';
-  document.getElementById('pf-sm-btn-text').textContent='Uploading…';
-  const form=new FormData(); form.append('file',file);
-  try{
-    const sessions=await fetch('/api/shotmarker/upload',{method:'POST',body:form}).then(r=>{
-      if(!r.ok) return r.json().then(d=>{throw new Error(d.error||'Upload failed');});
-      return r.json();
-    });
-    pfSmSessions=sessions;
-    document.getElementById('pf-sm-btn-text').textContent='Change archive';
-    document.getElementById('pf-sm-clear').style.display='';
-
-    if(sessions.length===1){
-      pfApplySession(sessions[0]);
-    } else if(sessions.length>1){
-      // Show session picker
-      const list=document.getElementById('pf-sm-session-list');
-      list.innerHTML=sessions.map((s,i)=>{
-        const rec=s.shots.filter(sh=>!sh.sighter).length;
-        const score=s.group_text||'';
-        return `<button onclick="pfApplySession(pfSmSessions[${i}])" style="text-align:left;background:var(--sf);border:1px solid var(--olv);border-radius:var(--rsm);padding:8px 12px;cursor:pointer;font-family:inherit;font-size:13px;transition:background .15s;width:100%" onmouseover="this.style.background='var(--sfv)'" onmouseout="this.style.background='var(--sf)'">
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-            <strong>${escHtml(s.name||'Session '+(i+1))}</strong>
-            <span style="color:var(--osv);font-size:12px">${s.distance}${s.dist_unit==='y'?'yd':'m'}</span>
-            <span style="color:var(--osv);font-size:12px">${rec} shots</span>
-            ${score?`<span style="color:var(--p);font-size:12px;font-weight:500">${score}</span>`:''}
-            <span style="color:var(--osv);font-size:11px;margin-left:auto">${escHtml(s.face_id||'')}</span>
-          </div>
-        </button>`;
-      }).join('');
-      document.getElementById('pf-sm-sessions').style.display='';
-      document.getElementById('pf-sm-status').textContent=`${sessions.length} sessions found — select one below`;
-    }
-  }catch(e){
-    document.getElementById('pf-sm-status').textContent='Error: '+e.message;
-    document.getElementById('pf-sm-btn-text').textContent='Try again';
-    snack(e.message,'err');
-  }
-}
-
-let pfShotSelected=new Set(), pfLastShotClick=null;
-
-function pfApplySession(session){
-  pfSmSelected=session;
-  document.getElementById('pf-sm-sessions').style.display='none';
-
-  // Auto-fill date and distance
-  const today=new Date().toISOString().slice(0,10);
-  if(!document.getElementById('pf-date').value)
-    document.getElementById('pf-date').value=today;
-  if(session.distance){
-    document.getElementById('pf-dist').value=session.distance;
-    document.getElementById('pf-dist-unit').value=session.dist_unit==='y'?'yd':'m';
-  }
-
-  // Default: select all shots, sighters included
-  pfShotSelected=new Set(session.shots.map((_,i)=>i));
-  pfLastShotClick=null;
-
-  // Show shot selector
-  document.getElementById('pf-shot-selector').style.display='';
-  const _mi=document.getElementById('perf-modal-inner');
-  if(_mi) _mi.style.maxWidth=window.innerWidth>=700?'820px':'';
-  // Build list first so its height is known, then size canvas and wire up zoom/pan
-  pfBuildShotList();
-  pfUpdateFromSelection();
-  setTimeout(()=>pfInitShotCanvas(), 80);
-  document.getElementById('pf-sm-status').innerHTML=
-    `<span style="color:var(--ok)">✓ ${escHtml(session.name||'Session')} loaded — select shots below</span>`;
-  if(pfChrono) pfChronoCheck().then(ok=>{ if(!ok) pfClearChrono(); });
-}
-
-function pfBuildShotList(){
-  const session=pfSmSelected; if(!session) return;
-  const list=document.getElementById('pf-shot-list');
-  list.innerHTML='';
-  session.shots.forEach((s,i)=>{
-    const row=document.createElement('div');
-    const sel=pfShotSelected.has(i);
-    row.style.cssText=`display:flex;align-items:center;gap:8px;padding:5px 12px;border-bottom:1px solid var(--olv);cursor:pointer;background:${sel?'rgba(21,101,192,0.06)':''}`;
-    const chk=document.createElement('input');
-    chk.type='checkbox'; chk.checked=sel; chk.style='flex-shrink:0;accent-color:var(--p)';
-    chk.onclick=e=>{e.stopPropagation();pfHandleShotClick(i,e);};
-    const lbl=document.createElement('span');
-    lbl.style.cssText='flex:1;font-size:13px;font-weight:500';
-    lbl.textContent=shotShort(s,i);
-    row.append(chk,lbl);
-    if(s.score){
-      const sc=document.createElement('span');
-      sc.textContent=s.score;
-      sc.style.cssText='font-size:12px;color:var(--osv);width:30px;text-align:right;font-family:"Roboto Mono",monospace;flex-shrink:0';
-      row.appendChild(sc);
-    }
-    if(s.v_fps){
-      const v=document.createElement('span');
-      v.textContent=s.v_fps+' fps';
-      v.style.cssText='font-size:12px;color:var(--osv);width:64px;text-align:right;font-family:"Roboto Mono",monospace;flex-shrink:0';
-      row.appendChild(v);
-    }
-    row.onclick=e=>pfHandleShotClick(i,e);
-    row.id=`pf-shot-${i}`;
-    list.appendChild(row);
-  });
-  pfUpdateSelCount();
-}
-
-function pfHandleShotClick(i,ev){
-  const session=pfSmSelected; if(!session) return;
-  if(ev.shiftKey&&pfLastShotClick!==null){
-    const lo=Math.min(pfLastShotClick,i),hi=Math.max(pfLastShotClick,i);
-    const target=!pfShotSelected.has(i);
-    for(let j=lo;j<=hi;j++){
-      if(target) pfShotSelected.add(j); else pfShotSelected.delete(j);
-    }
-  } else {
-    if(pfShotSelected.has(i)) pfShotSelected.delete(i); else pfShotSelected.add(i);
-  }
-  pfLastShotClick=i;
-  // Update row visuals
-  session.shots.forEach((_,j)=>{
-    const row=document.getElementById(`pf-shot-${j}`);
-    if(!row) return;
-    const sel=pfShotSelected.has(j);
-    row.style.background=sel?'rgba(21,101,192,0.06)':'';
-    row.querySelector('input').checked=sel;
-  });
-  pfUpdateSelCount();
-  pfRenderCanvas();
-  pfUpdateFromSelection();
-}
-
-function pfSelAll(v){
-  const session=pfSmSelected; if(!session) return;
-  pfShotSelected=v?new Set(session.shots.map((_,i)=>i)):new Set();
-  pfLastShotClick=null;
-  pfBuildShotList(); pfRenderCanvas(); pfUpdateFromSelection();
-}
-
-function pfSelType(sighters){
-  const session=pfSmSelected; if(!session) return;
-  pfShotSelected=new Set(session.shots.map((_,i)=>i).filter(i=>session.shots[i].sighter===sighters));
-  pfLastShotClick=null;
-  pfBuildShotList(); pfRenderCanvas(); pfUpdateFromSelection();
-}
-
-function pfUpdateSelCount(){
-  const el=document.getElementById('pf-sel-count');
-  if(el) el.textContent=`${pfShotSelected.size} shots selected`;
-}
-
-let pfCanvasCtrl=null;
-
-function pfInitShotCanvas(){
-  const session=pfSmSelected; if(!session) return;
-  // Match canvas wrap height to the list column so they're flush
-  const listCol=document.getElementById('pf-list-col');
-  const wrap=document.getElementById('pf-canvas-wrap');
-  if(wrap&&listCol) wrap.style.height=listCol.offsetHeight+'px';
-  pfCanvasCtrl=initInteractiveCanvas(
-    'pf-sm-canvas',
-    ()=>{ const s=pfSmSelected; if(!s) return [];
-          return s.shots.map((sh,i)=>({...sh, face_id:s.face_id, _dim:!pfShotSelected.has(i)})); },
-    ()=>pfSmSelected?.bullet_d_mm||7.82,
-    null,
-    {showCenter:true}
-  );
-}
-
-function pfRenderCanvas(){
-  if(pfCanvasCtrl) pfCanvasCtrl.draw();
-}
-
-function pfUpdateFromSelection(){
-  const session=pfSmSelected; if(!session) return;
-  const sel=session.shots.filter((_,i)=>pfShotSelected.has(i));
-  const rec=sel.filter(s=>!s.sighter&&s.v_fps);
-
-  const grpUnit=document.getElementById('pf-group-unit').value||'MOA';
-  const distYds=session.dist_unit==='y'?session.distance:(session.distance||0)*1.09361;
-  const ang=mm=>{ if(!distYds||mm==null) return null; const r=Math.atan2(mm,distYds*914.4); return grpUnit==='Mil'?+(r*1000).toFixed(3):+(r*(180/Math.PI)*60).toFixed(3); };
-
-  let statsHtml='';
-
-  if(rec.length){
-    const vs=rec.map(s=>s.v_fps);
-    const avg=vs.reduce((a,v)=>a+v,0)/vs.length;
-    const sd=Math.sqrt(vs.map(v=>(v-avg)**2).reduce((a,v)=>a+v,0)/vs.length);
-    const es=Math.max(...vs)-Math.min(...vs);
-    document.getElementById('pf-vel').value=avg.toFixed(1);
-    document.getElementById('pf-sd').value=sd.toFixed(1);
-    document.getElementById('pf-es').value=es.toFixed(0);
-    document.getElementById('pf-shots').value=rec.length;
-    statsHtml+=`<span><b>${rec.length}</b> shots</span><span>Avg <b>${avg.toFixed(0)} fps</b></span><span>SD <b>${sd.toFixed(1)}</b></span><span>ES <b>${es.toFixed(0)} fps</b></span>`;
-
-    const coord=rec.filter(s=>s.x_mm!=null&&s.y_mm!=null);
-    if(coord.length>1){
-      const xs=coord.map(s=>s.x_mm),ys=coord.map(s=>s.y_mm);
-      const gx=Math.max(...xs)-Math.min(...xs);
-      const gy=Math.max(...ys)-Math.min(...ys);
-      let gMax=0;
-      for(let i=0;i<coord.length;i++) for(let j=i+1;j<coord.length;j++){
-        const dx=coord[i].x_mm-coord[j].x_mm,dy=coord[i].y_mm-coord[j].y_mm;
-        gMax=Math.max(gMax,Math.sqrt(dx*dx+dy*dy));
-      }
-      const ga=ang(gMax),gxa=ang(gx),gya=ang(gy);
-      if(ga!=null){ document.getElementById('pf-group').value=ga; statsHtml+=`<span>Group <b>${ga} ${grpUnit}</b></span>`; }
-      if(gxa!=null){ document.getElementById('pf-group-x').value=gxa; statsHtml+=`<span>X <b>${gxa} ${grpUnit}</b></span>`; }
-      if(gya!=null){ document.getElementById('pf-group-y').value=gya; statsHtml+=`<span>Y <b>${gya} ${grpUnit}</b></span>`; }
-      const ctrTxt=centerText(groupCenter(coord),distYds,grpUnit);
-      if(ctrTxt) statsHtml+=`<span>Center <b>${ctrTxt}</b></span>`;
-      if(gxa!=null){ document.getElementById('pf-group-x').value=gxa; }
-      if(gya!=null){ document.getElementById('pf-group-y').value=gya; }
-    }
-  } else {
-    // Clear stat fields if nothing selected
-    ['pf-vel','pf-sd','pf-es','pf-shots','pf-group','pf-group-x','pf-group-y'].forEach(id=>document.getElementById(id).value='');
-  }
-  const tt=stringTiming(sel);
-  if(tt) statsHtml+=`<span title="${TIMING_TIP}">First to last shot <b>${fmtSec(tt.seconds)}</b></span>`;
-  const sc=importScore(session,sel);
-  pfScoreFromSelection(sc);
-  const statsEl=document.getElementById('pf-live-stats');
-  if(statsEl) statsEl.innerHTML=(sc?importScoreSpans(sc):'')+statsHtml;
-  if(pfChrono) pfChronoFollowShots();
-}
-
-// A Garmin shot paired with a ShotMarker shot is checked exactly when that shot is, so splitting a string between
-// loads (shots 1-5 here, 6-10 in another session) takes the right muzzle velocities too. Garmin shots with no
-// ShotMarker partner keep their own check.
-function pfChronoFollowShots(){
-  if(pfSmSelected){
-    const on=new Set(pfSmSelected.shots.filter((_,i)=>pfShotSelected.has(i)).map(x=>x.idx));
-    pfChrono.shots.forEach((c,i)=>{ if(c.sm_idx==null) return; if(on.has(c.sm_idx)) pfChronoSel.add(i); else pfChronoSel.delete(i); });
-  }
-  pfChronoBuildList(); pfChronoRefresh();
-}
 
 // ── Chronograph (Garmin CSV) → muzzle velocity ───────────────────
 let pfChrono=null, pfChronoSel=new Set(), pfChronoLinked=0, pfChronoRemove=false;
@@ -3288,7 +2990,7 @@ async function pfChronoCheck(){
   pfChronoPlan=how&&how.plan; pfChronoAlign=how&&how.align;
   pfChronoPair();
   pfChronoSel=new Set(pfChrono.shots.map((s,i)=>i).filter(i=>!pfChrono.shots[i].unpaired));
-  pfChronoFollowShots();
+  pfChronoBuildList(); pfChronoRefresh();
   return true;
 }
 
@@ -3481,7 +3183,6 @@ function openPerfModal(prefillLot){
   pfResetSmUI();
   pfSetScoreUI(null);
   document.getElementById('perf-modal-title').textContent='Add a session by hand';
-  document.getElementById('pf-sm-strip').style.display='none';
   document.getElementById('perf-modal-inner').classList.add('by-hand');
   pfSaved=null; pfSavedRender();
   document.getElementById('pf-save-text').textContent='Save Session';
@@ -3500,7 +3201,6 @@ function editPerformance(id){
   pfResetChrono();
   pfResetSmUI();
   document.getElementById('perf-modal-title').textContent='Edit Performance Session';
-  document.getElementById('pf-sm-strip').style.display='none';   // the shot viewer's Replace swaps a session's shots
   document.getElementById('perf-modal-inner').classList.remove('by-hand');
   document.getElementById('pf-save-text').textContent='Save Changes';
   document.getElementById('pf-lot').value=row.lot_number||'';
@@ -3603,20 +3303,6 @@ async function savePerformance(){
         const drop=new Set(gone.map(x=>x.idx)), ch=await api('GET',`/api/performance/${perfEditId}/chrono`);
         await api('POST',`/api/performance/${perfEditId}/chrono`,{shots:ch.filter(c=>c.sm_idx==null||!drop.has(c.sm_idx))});
       }
-    }
-    // If a ShotMarker session was imported, save its shots automatically
-    if(pfSmSelected && !perfEditId){
-      const pid=saved.id;
-      const selectedShots=pfSmSelected.shots.filter((_,i)=>pfShotSelected.has(i));
-      const payload={
-        shots:selectedShots,
-        face_id:pfSmSelected.face_id,
-        distance:pfSmSelected.distance,
-        dist_unit:pfSmSelected.dist_unit,
-        bullet_d_mm:pfSmSelected.bullet_d_mm,
-        use_score:document.getElementById('pf-use-score').checked,
-      };
-      await api('POST',`/api/performance/${pid}/shots`,payload);
     }
     // Chronograph (muzzle velocity) shots
     if(pfChrono){
