@@ -95,7 +95,7 @@ An item at zero shows **Low / Out of Stock** on its card. Building a load that n
 
 What happens on save:
 
-- **Components not in inventory:** for each one, you can add it to inventory now or skip it.
+- **Components not in inventory:** for each one, you can add it to inventory now or skip it. A bullet counts as in inventory only when the name matches and the maker and weight agree wherever both are filled in, so 77 gr Sierra Match Kings are not taken from your 80 gr ones. If the load has no weight and you stock the bullet in two weights, the app can't tell which you mean: add the weight to the load.
 - **Not enough in inventory:** for each short item, you can add the stock you actually have (with the price, if you like) or skip it.
 - **Inventory is drawn down** by the batch, if that's switched on in Settings → Inventory.
 - **Cost per round** is worked out (below).
@@ -124,6 +124,8 @@ Loads built before cost tracking have no cost per round. To fill them in once:
 3. A message says how many loads got a cost, how many are missing a part (marked `*`), and how many had nothing to cost.
 
 It uses today's average costs and today's choice of counted parts, so old loads get today's prices, not what you paid then. It only fills in loads with no cost, so it never changes one that has a cost, and running it again is safe.
+
+To redo every load instead, for example after correcting inventory costs, tick **Recalculate every load** before pressing the button. This replaces the cost each load was given when it was built with one from today's prices. The box clears itself afterwards, so it never stays on by accident.
 
 ### Print a label
 

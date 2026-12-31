@@ -687,6 +687,7 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
         <div style="flex:1 1 240px">
           <div class="toggle-label">Cost for older loads</div>
           <div class="toggle-sub">Loads built before cost tracking have no cost per round. This works one out for each, from today's average costs and the parts ticked above. Enter your inventory costs first. Loads that already have a cost are not changed, so it is safe to run again.</div>
+          <label class="toggle-sub" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="s-cost-redo"> Recalculate every load, replacing the cost each one was given when it was built</label>
         </div>
         <button class="btn btn-tonal btn-sm" onclick="backfillCosts()"><span class="mi material-icons-round">calculate</span>Work out costs</button>
       </div>
@@ -3265,8 +3266,10 @@ const COST_PARTS=[['bullets','1'],['primers','1'],['powder','1'],['brass','0']];
 async function backfillCosts(){
   try{
     await saveSettings();                       // so the ticked parts are the ones used
-    const r=await api('POST','/api/loads/backfill-cost');
-    if(!r.checked){ snack('Every load already has a cost','ok'); return; }
+    const all=document.getElementById('s-cost-redo').checked;
+    const r=await api('POST','/api/loads/backfill-cost',{all});
+    document.getElementById('s-cost-redo').checked=false;    // a one-off: never left ticked for next time
+    if(!r.checked){ snack(all?'There are no loads':'Every load already has a cost','ok'); return; }
     snack(`Worked out a cost for ${r.filled} of ${r.checked} load${r.checked===1?'':'s'}`+
       (r.partial?`; ${r.partial} with a part missing (marked *)`:'')+
       (r.left?`; ${r.left} had no parts with a cost`:''),'ok');

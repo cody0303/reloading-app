@@ -524,14 +524,18 @@ def create_load():
 @app.route("/api/loads/backfill-cost", methods=["POST"])
 def backfill_load_costs():
     """Work out cost per round for loads that have none (built before cost tracking), from today's average costs
-    and today's choice of components. A load that already has a cost is never changed."""
+    and today's choice of components. A load that already has a cost is left alone, unless {"all": true} asks to
+    recalculate every load (which replaces the costs stamped when they were built)."""
+    redo = bool((request.json or {}).get("all"))
     conn = get_db()
     s = get_settings()
-    rows = conn.execute("SELECT * FROM loads WHERE cost_per_round IS NULL").fetchall()
+    rows = conn.execute("SELECT * FROM loads" + ("" if redo else " WHERE cost_per_round IS NULL")).fetchall()
     filled = partial = 0
     for r in rows:
         cost, missing = _load_cost(conn, dict(r), s)
         if cost is None:
+            if redo:
+                conn.execute("UPDATE loads SET cost_per_round=NULL, cost_missing=? WHERE id=?", (missing, r["id"]))
             continue
         conn.execute("UPDATE loads SET cost_per_round=?, cost_missing=? WHERE id=?", (cost, missing, r["id"]))
         filled += 1
@@ -576,6 +580,17 @@ def _inv_find(conn, category, names):
         if row: return row
     return None
 
+def _inv_find_bullet(conn, rec):
+    """The inventory bullet a load's bullet is: same name, and maker and weight agree where both are given (see
+    _same_bullet), so an 80 gr Match King is not taken for a 77 gr one. None if there is none, or if the load gives
+    no weight and inventory holds the bullet in more than one."""
+    rows = [r for r in conn.execute("SELECT * FROM inventory WHERE category='Bullets' ORDER BY id")
+            if _same_bullet(rec, _inv_bullet(r))]
+    weights = {r["weight_grains"] for r in rows}
+    if len(rows) > 1 and not _to_float(rec.get("bullet_weight")) and len(weights) > 1:
+        return None
+    return rows[0] if rows else None
+
 def _bullet_names(rec):
     """The names a bullet goes by, as a load's bullet is looked up in inventory: "maker type", then "type"."""
     maker = str(rec.get("bullet_manufacturer") or "").strip()
@@ -601,7 +616,7 @@ def _load_components(conn, data, rounds):
 
     out = []
     for category, name, brand, names, needed in comps:
-        row = find(category, names)
+        row = _inv_find_bullet(conn, data) if category == "Bullets" else find(category, names)
         if category == "Powder":
             grains = _to_float(data.get("powder_weight")) * rounds
             # powder_weight is grains per round; convert to the item's unit (lb if unknown)

@@ -458,6 +458,27 @@ check("backfill: a load with no cost gets one from today's averages", abs(k1[0] 
 check("backfill: a load that already has a cost is left alone", con.execute("SELECT cost_per_round FROM loads WHERE lot_number='K2'").fetchone()[0] == k2_before)
 check("backfill: a load with nothing to cost stays blank, and is counted", con.execute("SELECT cost_per_round FROM loads WHERE lot_number='K0'").fetchone()[0] is None and bf["left"] >= 1, bf)
 check("backfill: running it again changes nothing", call(ns["backfill_load_costs"])["filled"] == 0)
+# A bullet is found in inventory by weight and maker too: an 80 gr Match King is not a 77 gr one
+call(ns["create_inventory"], {"category": "Bullets", "name": "Match King", "brand": "Sierra", "unit": "count", "quantity": 100, "weight_grains": 80, "avg_cost": 0.50})
+smk = dict(lot_number="SMK77", bullet_manufacturer="Sierra", bullet_type="Match King", bullet_weight=77)
+c77 = ns["_load_components"](con, smk, 1)[0]
+c80 = ns["_load_components"](con, dict(smk, bullet_weight=80), 1)[0]
+cno = ns["_load_components"](con, dict(smk, bullet_weight=None), 1)[0]
+check("bullet lookup: 77 gr is not matched to 80 gr stock", c77["row"] is None, dict(c77["row"]) if c77["row"] else None)
+check("bullet lookup: 80 gr is matched", c80["row"] is not None and c80["row"]["weight_grains"] == 80)
+check("bullet lookup: no weight, one stock weight, is matched", cno["row"] is not None)
+check("bullet lookup: another maker's Match King is not matched", ns["_load_components"](con, dict(smk, bullet_manufacturer="Nosler", bullet_weight=80), 1)[0]["row"] is None)
+call(ns["create_inventory"], {"category": "Bullets", "name": "Match King", "brand": "Sierra", "unit": "count", "quantity": 100, "weight_grains": 77})
+check("bullet lookup: no weight, two stock weights, is not guessed", ns["_load_components"](con, dict(smk, bullet_weight=None), 1)[0]["row"] is None)
+# Recalculate all: replaces costs already stamped (here a wrong one), and clears a cost nothing backs any more
+con.execute("INSERT INTO loads (lot_number, bullet_manufacturer, bullet_type, bullet_weight, cost_per_round) VALUES ('SMK77', 'Sierra', 'Match King', 77, 0.50)")
+con.commit()
+call(ns["backfill_load_costs"], {})
+check("backfill without all leaves a stamped cost", con.execute("SELECT cost_per_round FROM loads WHERE lot_number='SMK77'").fetchone()[0] == 0.50)
+bf = call(ns["backfill_load_costs"], {"all": True})
+r77 = con.execute("SELECT cost_per_round, cost_missing FROM loads WHERE lot_number='SMK77'").fetchone()
+check("recalculate all: the 77 gr load loses the 80 gr cost and names the bullet", r77[0] is None and r77[1] == "Match King", (tuple(r77), bf))
+check("recalculate all: K2 keeps a cost", con.execute("SELECT cost_per_round FROM loads WHERE lot_number='K2'").fetchone()[0] is not None)
 request.method = "PUT"
 up = call(ns["update_inventory"], {"category": "Bullets", "name": "Cost bullet", "unit": "count", "quantity": 500}, cb["id"])
 check("editing an item without a cost field keeps its cost", abs(up["avg_cost"] - avg_b) < 1e-9, up)
