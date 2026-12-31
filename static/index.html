@@ -277,6 +277,8 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
 .overlay.open .modal{transform:translateY(0) scale(1)}
 .modal-sm .modal{max-width:420px}
 .modal-lg .modal{max-width:680px}
+/* A session added by hand has no ShotMarker shots: no target velocity, target face or "from ShotMarker" notes */
+#perf-modal-inner.by-hand .sm-only{display:none!important}
 /* Phones: 16px text in boxes, or iOS zooms the page in when one is tapped and the dialog's buttons end up off
    screen. Dialog heights use dvh (the part of the screen not under the browser's own bars) where it's known. */
 @media(max-width:700px){.finput,.fselect,.ftextarea,.fi,.sg-in{font-size:16px}}
@@ -1233,19 +1235,19 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
         <select class="fselect" id="pf-dist-unit" onchange="pfScoreGuard()"><option value="yd">yards</option><option value="m">meters</option></select>
         <label class="flabel">Unit</label>
       </div>
-      <div class="field f-full">
+      <div class="field f-full sm-only">
         <select class="fselect" id="pf-face" onchange="pfScoreGuard()" disabled></select>
         <label class="flabel">Target face (saved ShotMarker shots)</label>
       </div>
-      <div class="f-section">Muzzle velocity (fps) — auto-filled from a chronograph CSV; or enter manually</div>
+      <div class="f-section">Muzzle velocity (fps) — from a chronograph CSV, or type it in</div>
       <div class="field"><input class="finput" type="number" step=".1" id="pf-mvel" placeholder=" "><label class="flabel">Muzzle Average</label></div>
       <div class="field"><input class="finput" type="number" step=".1" id="pf-msd" placeholder=" "><label class="flabel">Muzzle Std Deviation</label></div>
       <div class="field f-full"><input class="finput" type="number" step=".1" id="pf-mes" placeholder=" "><label class="flabel">Muzzle Extreme Spread (fps)</label></div>
-      <div class="f-section">Target velocity (fps) — auto-filled from ShotMarker</div>
-      <div class="field"><input class="finput" type="number" step=".1" id="pf-vel" placeholder=" "><label class="flabel">Average Velocity</label></div>
-      <div class="field"><input class="finput" type="number" step=".1" id="pf-sd" placeholder=" "><label class="flabel">Std Deviation</label></div>
-      <div class="field f-full"><input class="finput" type="number" step=".1" id="pf-es" placeholder=" "><label class="flabel">Extreme Spread (fps)</label></div>
-      <div class="f-section">Group Size — auto-filled from ShotMarker; or enter manually</div>
+      <div class="f-section sm-only">Target velocity (fps) — auto-filled from ShotMarker</div>
+      <div class="field sm-only"><input class="finput" type="number" step=".1" id="pf-vel" placeholder=" "><label class="flabel">Average Velocity</label></div>
+      <div class="field sm-only"><input class="finput" type="number" step=".1" id="pf-sd" placeholder=" "><label class="flabel">Std Deviation</label></div>
+      <div class="field f-full sm-only"><input class="finput" type="number" step=".1" id="pf-es" placeholder=" "><label class="flabel">Extreme Spread (fps)</label></div>
+      <div class="f-section">Group Size<span class="sm-only"> — auto-filled from ShotMarker; or enter manually</span></div>
       <div class="field"><input class="finput" type="number" step=".001" id="pf-group" placeholder=" "><label class="flabel">Group Size (max C-to-C)</label></div>
       <div class="field">
         <select class="fselect" id="pf-group-unit"><option value="MOA">MOA</option><option value="Mil">Mil</option></select>
@@ -3153,6 +3155,7 @@ function openPerfModal(prefillLot){
   pfSetScoreUI(null);
   document.getElementById('perf-modal-title').textContent='Add a session by hand';
   document.getElementById('pf-sm-strip').style.display='none';
+  document.getElementById('perf-modal-inner').classList.add('by-hand');
   document.getElementById('pf-save-text').textContent='Save Session';
   ['pf-lot','pf-date','pf-shots','pf-dist','pf-vel','pf-sd','pf-es','pf-group','pf-group-x','pf-group-y','pf-notes'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('pf-dist-unit').value='yd';
@@ -3170,6 +3173,7 @@ function editPerformance(id){
   pfResetSmUI();
   document.getElementById('perf-modal-title').textContent='Edit Performance Session';
   document.getElementById('pf-sm-strip').style.display='';
+  document.getElementById('perf-modal-inner').classList.remove('by-hand');
   document.getElementById('pf-save-text').textContent='Save Changes';
   document.getElementById('pf-lot').value=row.lot_number||'';
   document.getElementById('pf-firearm').value=row.firearm_id||'';
