@@ -23,7 +23,7 @@ The screenshots are from an iPad, with made-up demo data. To retake them, see `t
 
 ## 1. Getting around
 
-The tabs across the top are **Loads**, **Inventory**, **Firearms**, **Performance** and **Matches**. On a phone they shrink to icons, in that order. The menu button (☰) at the top right holds **Print a target**, **Settings** and **Help**.
+The tabs across the top are **Loads**, **Inventory**, **Firearms**, **Performance** and **Matches**. On a phone they shrink to icons, in that order. The menu button (☰) at the top right holds **Print a target**, **Settings** and **Help**, with the version running at the bottom.
 
 <img src="images/loads.png" alt="The Loads tab on a phone" width="420">
 

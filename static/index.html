@@ -83,6 +83,8 @@ body{font-family:'Roboto',sans-serif;background:var(--bg);color:var(--os);min-he
 .nav-menu button.active .mi{color:var(--p)}
 #nav-menu-btn.active{background:var(--pc);color:var(--p)}
 .nav-menu[hidden]{display:none}
+.nav-menu-ver{border-top:1px solid var(--olv);margin-top:6px;padding:10px 16px 4px;font:12px 'Roboto Mono',monospace;color:var(--osv)}
+.nav-menu-ver:empty{display:none}
 .nav-end{margin-left:auto;display:flex;gap:2px;align-items:center}
 .icon-btn{width:38px;height:38px;border-radius:50%;border:none;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--osv);transition:background .15s,color .15s}
 .icon-btn:hover{background:var(--sfv);color:var(--p)}
@@ -476,6 +478,7 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
       <button role="menuitem" onclick="navMenuClose();tgtOpen()"><span class="mi material-icons-round">adjust</span>Print a target</button>
       <button role="menuitem" data-page="settings" onclick="navMenuClose();navigate('settings')"><span class="mi material-icons-round">tune</span>Settings</button>
       <button role="menuitem" onclick="navMenuClose();openHelp()"><span class="mi material-icons-round">help_outline</span>Help</button>
+      <div class="nav-menu-ver" id="nav-menu-ver"></div>
     </div>
   </div>
 </nav>
@@ -1486,7 +1489,10 @@ let loadsDebounce, perfDebounce;
 function navMenuToggle(e){
   e.stopPropagation();
   const m=document.getElementById('nav-menu');
-  if(m.hidden){m.hidden=false; document.getElementById('nav-menu-btn').setAttribute('aria-expanded','true'); m.querySelector('button').focus({preventScroll:true})}
+  if(m.hidden){
+    const ver=document.getElementById('nav-menu-ver');
+    if(!ver.textContent) api('GET','/api/version').then(v=>{ver.textContent='Version '+v.version}).catch(()=>{});
+    m.hidden=false; document.getElementById('nav-menu-btn').setAttribute('aria-expanded','true'); m.querySelector('button').focus({preventScroll:true})}
   else navMenuClose();
 }
 function navMenuClose(){
