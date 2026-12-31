@@ -6180,7 +6180,9 @@ function miPreview(i){
 async function miShowAt(){
   const i=smvSeq.rows[smvSeq.at], s=miStrings[i], r=miRows[i], n=smvSeq.rows.length;
   document.getElementById('smv-cmp-pick').style.display='none';
-  const face=miFace(s,r), shots=rescoreOn(miSel(s,r).map(x=>({...x})),face,s.face_id);
+  // Each shot carries the distance, as saved shots do: the 1 MOA grid is drawn from it (without it, 600 yd)
+  const dist=miDist(s,r), du=miUnit(s,r)==='yd'?'y':'m';
+  const face=miFace(s,r), shots=rescoreOn(miSel(s,r).map(x=>({...x, distance:dist, dist_unit:du})),face,s.face_id);
   smvPreviewRe=shots.length&&shots[0].rescore!==undefined?{origFace:s.face_id}:null;
   await smvShow(`${s.name||'String'} · ${miDist(s,r)} ${miUnit(s,r)}`+(n>1?` (${smvSeq.at+1} of ${n})`:''), null, null,
     shots, miChronoFor(s,r),
