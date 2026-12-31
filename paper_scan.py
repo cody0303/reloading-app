@@ -28,6 +28,54 @@ def decode_image(data):
     return img
 
 
+def photo_date(data):
+    """When a JPEG was taken, from its EXIF data, as "YYYY-MM-DD"; None if it doesn't say.
+    DateTimeOriginal (when the shutter fired) is preferred to DateTime (when the file was last changed)."""
+    import struct
+    if data[:2] != b"\xff\xd8":
+        return None
+    i = 2
+    while i + 4 <= len(data) and data[i] == 0xFF:
+        marker, size = data[i + 1], struct.unpack(">H", data[i + 2:i + 4])[0]
+        if marker == 0xE1 and data[i + 4:i + 10] == b"Exif\0\0":
+            t = data[i + 10:i + 2 + size]                     # the TIFF block: offsets count from its start
+            end = "<" if t[:2] == b"II" else ">"
+            u16 = lambda o: struct.unpack(end + "H", t[o:o + 2])[0]
+            u32 = lambda o: struct.unpack(end + "I", t[o:o + 4])[0]
+            def tags(off):
+                out = {}
+                if off + 2 > len(t):
+                    return out
+                for k in range(u16(off)):
+                    e = off + 2 + 12 * k
+                    if e + 12 > len(t):
+                        break
+                    out[u16(e)] = (u16(e + 2), u32(e + 4), u32(e + 8))
+                return out
+            def text(entry):
+                typ, n, val = entry
+                if typ != 2 or n < 10 or val + n > len(t):
+                    return None
+                return t[val:val + n].split(b"\0")[0].decode("ascii", "replace")
+            try:
+                ifd0 = tags(u32(4))
+                when = None
+                if 0x8769 in ifd0:                            # the Exif block, where DateTimeOriginal lives
+                    ex = tags(ifd0[0x8769][2])
+                    when = text(ex[0x9003]) if 0x9003 in ex else None
+                if not when and 0x0132 in ifd0:
+                    when = text(ifd0[0x0132])
+            except struct.error:
+                return None
+            if when and len(when) >= 10 and when[4] == ":" and when[7] == ":" and when[:4] != "0000":
+                return f"{when[:4]}-{when[5:7]}-{when[8:10]}"
+            return None
+        if marker in (0xD9, 0xDA):                            # end of image, or the picture data itself
+            return None
+        i += 2 + size
+    return None
+
+
 def _parse_code(text):
     parts = (text or "").split("|")
     if len(parts) != 6 or parts[0] != "RLT1":
@@ -276,6 +324,10 @@ def find_holes(img, center, rings, bullet_mm, keep=None):
             continue
         ev = np.linalg.eigvalsh(np.cov(np.vstack([xs, ys]))) if len(xs) > 5 else np.array([1.0, 1.0])
         elong = float(np.sqrt(max(ev[1], 1e-6) / max(ev[0], 1e-6)))     # long side over short side
+        # A staple is a thin bar, many times longer than wide at any angle; even two holes touching are only about
+        # twice as long as wide. (The box check above misses a staple lying diagonally.)
+        if elong > 3.0:
+            continue
         blobs.append((cen[i][0], cen[i][1], area, elong))
     if not blobs:
         return []
@@ -350,6 +402,7 @@ def scan(data, faces, printed, face_key=None, bullet_mm=None):
     margin bands; rings with r in mm, score and dark), or None if the code doesn't make sense.
     Without the code, `face_key` names the official face. Raises ValueError with a message for the person."""
     img = decode_image(data)
+    taken = photo_date(data)
     marks = find_marks(img)
     code, marks = read_code(img, marks) if marks is not None else (None, None)
     if code:
@@ -379,6 +432,6 @@ def scan(data, faces, printed, face_key=None, bullet_mm=None):
         keep = face_keep(out, center, half, rings)
         code, kind, bullet = None, "face", bullet_mm or 7.82
     holes = find_holes(out, center, rings, bullet, keep)
-    return {"kind": kind, "face": face_key, "code": code, "rings": rings, "px_per_mm": PX,
+    return {"kind": kind, "face": face_key, "taken": taken, "code": code, "rings": rings, "px_per_mm": PX,
             "center": [round(center[0], 1), round(center[1], 1)], "size": [out.shape[1], out.shape[0]],
             "image": _jpeg_data_url(out), "holes": holes}

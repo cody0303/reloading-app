@@ -145,5 +145,34 @@ try:
 except ValueError as e:
     check("a file that isn't a photo gets a clear message", "JPEG" in str(e))
 
+# Staples are thin bars, at any angle: not holes
+pg = draw_page(rings, HOLES, BUL)
+k = DPI / 25.4
+for (x, y, ang) in ((-90, -60, 0.8), (85, 55, 2.3), (-60, 85, 0.0)):        # mm from the aim point, y up
+    c = (PAGE["cx"] * DPI + x * k, PAGE["cy_top"] * DPI - y * k)
+    box = cv2.boxPoints((c, (13 * k, 1.4 * k), np.degrees(ang)))
+    cv2.fillPoly(pg, [np.int32(box)], (120, 125, 130), cv2.LINE_AA)
+res = ps.scan(camera(pg), FACES, printed, bullet_mm=BUL)
+hits, extra = match(res["holes"], HOLES)
+check(f"staples at any angle aren't taken for holes ({extra} extra)", extra == 0 and hits >= 9, res["holes"])
+
+# The date the photo was taken, from its EXIF data (big- and little-endian files both occur)
+import struct
+def with_exif(jpg, when, end=">"):
+    dt = when.encode() + b"\0"                                   # "2026:12:30 09:41:07", 20 bytes
+    p16, p32 = (lambda v: struct.pack(end + "H", v)), (lambda v: struct.pack(end + "I", v))
+    head = (b"MM" if end == ">" else b"II") + p16(42) + p32(8)
+    ifd0 = p16(1) + p16(0x8769) + p16(4) + p32(1) + p32(26) + p32(0)        # one entry: where the Exif block is
+    exif = p16(1) + p16(0x9003) + p16(2) + p32(len(dt)) + p32(44) + p32(0)   # DateTimeOriginal, text at 44
+    tiff = head + ifd0 + exif + dt
+    app1 = b"Exif\0\0" + tiff
+    return jpg[:2] + b"\xff\xe1" + struct.pack(">H", len(app1) + 2) + app1 + jpg[2:]
+plain = camera(draw_page(rings, HOLES, BUL))
+check("photo date: read from EXIF (big-endian)", ps.photo_date(with_exif(plain, "2026:12:30 09:41:07")) == "2026-12-30")
+check("photo date: read from EXIF (little-endian)", ps.photo_date(with_exif(plain, "2025:07:04 18:00:00", "<")) == "2025-07-04")
+check("photo date: none without EXIF, and the scan says so", ps.photo_date(plain) is None and ps.photo_date(b"junk") is None)
+res = ps.scan(with_exif(plain, "2026:12:30 09:41:07"), FACES, printed, bullet_mm=BUL)
+check("photo date: the scan returns it", res["taken"] == "2026-12-30", res.get("taken"))
+
 print("\n%d/%d passed" % (sum(results), len(results)))
 sys.exit(0 if all(results) else 1)

@@ -5976,6 +5976,8 @@ async function ptLoadPhoto(event){
   try{
     const r=await fetch('/api/paper/scan',{method:'POST',body:form}), d=await r.json().catch(()=>({}));
     if(!r.ok) throw new Error(d.error||'The photo could not be read');
+    // The day it was shot: the photo's own date (EXIF), or the file's date when the photo doesn't carry one
+    if(!d.taken&&file.lastModified) d.taken=localDate(file.lastModified);
     ptEditPi=-1; ptOpen(d, d.holes.flatMap(h=>Array.from({length:h.n},(_,k)=>({x:h.x_mm+k*0.3, y:h.y_mm, found:true}))));
     st.textContent=was;
   }catch(e){ st.textContent=was; snack(e.message,'err'); }
@@ -6065,7 +6067,8 @@ function ptDone(){
     const n=miSource.filter(x=>x.paper).length+1, dist=ptDistance(scan);
     miSource.push({name:`Paper target ${n}`, paper:{scan, holes:ptHoles.map(p=>({...p}))}, face_id:scan.face_id, distance:dist.d,
       dist_unit:dist.u, bullet_d_mm:scan.bullet_mm, saved:null, shots});
-    miRowState[(miSource.length-1)+':0']=miNewRow(true);
+    const r=miNewRow(true); if(scan.taken) r.date=scan.taken;
+    miRowState[(miSource.length-1)+':0']=r;
   }
   closeModal('pt-overlay'); miBuild(); miRender();
 }
