@@ -893,7 +893,7 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
   <div class="mhdr">
     <div class="mhdr-icon"><span class="mi material-icons-round">adjust</span></div>
     <div class="mtitle">Paper target <span id="pt-face-name" style="font-size:13px;color:var(--osv);font-weight:400"></span></div>
-    <button class="icon-btn" onclick="closeModal('pt-overlay')"><span class="mi material-icons-round">close</span></button>
+    <button class="icon-btn" onclick="ptEditPerf=null;closeModal('pt-overlay')"><span class="mi material-icons-round">close</span></button>
   </div>
   <div class="pt-bar">
     <div class="pt-tools" role="group" aria-label="Tool">
@@ -905,8 +905,8 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
   <div class="pt-stage" id="pt-stage"><div class="pt-canvas" id="pt-canvas"><img id="pt-img" alt="The target, straightened"><svg id="pt-svg"></svg></div></div>
   <div class="mfooter">
     <span id="pt-note" class="pt-note">Found holes are green. Add any missed, especially in the black. Pinch to zoom; hold a hole, then drag to move it.</span>
-    <button class="btn btn-tonal" onclick="closeModal('pt-overlay')">Cancel</button>
-    <button class="btn btn-filled" onclick="ptDone()"><span class="mi material-icons-round">check</span>Use these shots</button>
+    <button class="btn btn-tonal" onclick="ptEditPerf=null;closeModal('pt-overlay')">Cancel</button>
+    <button class="btn btn-filled" onclick="ptDone()"><span class="mi material-icons-round">check</span><span id="pt-done-txt">Use these shots</span></button>
   </div>
 </div>
 </div>
@@ -5206,6 +5206,7 @@ Promise.all([fetchLoads(),fetchFirearms(),fetchAC(),fetchAppSettings(),fetchCour
     <button class="btn btn-tonal" onclick="smvExportImage()" title="Save the target and its numbers as a picture"><span class="mi material-icons-round">image</span>Image</button>
     <button class="btn btn-tonal" onclick="smvExportReport()" title="A printable page: save it as a PDF from the print dialog"><span class="mi material-icons-round">print</span>Report</button>
     <button class="btn btn-tonal" id="smv-compare" style="display:none" onclick="smvComparePick()"><span class="mi material-icons-round">compare</span>Compare</button>
+    <button class="btn btn-tonal" id="smv-edit-holes" style="display:none" onclick="smvEditHoles()"><span class="mi material-icons-round">adjust</span>Edit holes</button>
     <button class="btn btn-tonal" id="smv-replace" onclick="smvUploadNew()"><span class="mi material-icons-round">upload</span>Replace</button>
     <button class="btn btn-tonal" onclick="closeModal('sm-view-overlay')">Close</button>
   </div>
@@ -5655,6 +5656,7 @@ async function smvShow(title, perfId, perf, shots, chrono, session){
   if(!smvPhoto&&perfId!=null){ try{ smvPhoto=(await api('GET',`/api/performance/${perfId}/photo-info`)).photo; }catch(e){} }
   smvPhotoView=null;
   smvViewToggle();
+  document.getElementById('smv-edit-holes').style.display=smvPhoto&&perfId!=null?'':'none';
   const rec=shots.filter(s=>!s.sighter);
   document.getElementById('smv-info').textContent=`${rec.length} record · ${faceName(smvSession.face_id)} · ${smvSession.distance}${smvSession.dist_unit}`+(perfId==null?' · not saved':'');
   smvBuildShotList();
@@ -5980,7 +5982,7 @@ async function ptLoadPhoto(event){
     if(!r.ok) throw new Error(d.error||'The photo could not be read');
     // The day it was shot: the photo's own date (EXIF), or the file's date when the photo doesn't carry one
     if(!d.taken&&file.lastModified) d.taken=localDate(file.lastModified);
-    ptEditPi=-1; ptOpen(d, d.holes.flatMap(h=>Array.from({length:h.n},(_,k)=>({x:h.x_mm+k*0.3, y:h.y_mm, found:true}))));
+    ptEditPi=-1; ptEditPerf=null; ptOpen(d, d.holes.flatMap(h=>Array.from({length:h.n},(_,k)=>({x:h.x_mm+k*0.3, y:h.y_mm, found:true}))));
     st.textContent=was;
   }catch(e){ st.textContent=was; snack(e.message,'err'); }
 }
@@ -5989,6 +5991,7 @@ function ptOpen(scan, holes){
   document.getElementById('pt-img').src=scan.image;
   document.getElementById('pt-svg').setAttribute('viewBox',`0 0 ${scan.size[0]} ${scan.size[1]}`);
   document.getElementById('pt-face-name').textContent=scan.face_name||'';
+  document.getElementById('pt-done-txt').textContent=ptEditPerf?'Save holes':'Use these shots';
   ptApplyZoom(); ptTool('add'); ptDraw(); openModal('pt-overlay');
 }
 const PT_NOTE='Found holes are green. Add any missed, especially in the black. Pinch to zoom; hold a hole, then drag to move it.';
@@ -6123,8 +6126,15 @@ function ptDistance(scan){
   const sc=scan.code&&!SM_FACES[scan.face_id]?scan.code.scale:1;
   return {d:+(d.d*sc).toFixed(1), u:d.u==='m'?'m':'y'};
 }
-function ptDone(){
+async function ptDone(){
   if(!ptHoles.length){ snack('Add the holes first','err'); return; }
+  if(ptEditPerf){
+    const id=ptEditPerf.id;
+    try{ await ptSaveToSession(); }catch(e){ snack('Error: '+apiErr(e),'err'); return; }
+    ptEditPerf=null; closeModal('pt-overlay'); snack('Holes saved','ok');
+    await fetchPerformance(); await openShotViewer(id); smvSetView('photo');
+    return;
+  }
   const scan=ptScan, shots=ptShots(scan,ptHoles);
   if(ptEditPi>=0){
     const src=miSource[ptEditPi]; src.shots=shots; src.paper.holes=ptHoles.map(p=>({...p}));
@@ -6138,7 +6148,30 @@ function ptDone(){
   }
   closeModal('pt-overlay'); miBuild(); miRender();
 }
-function ptEdit(pi){ const src=miSource[pi]; ptEditPi=pi; ptOpen(src.paper.scan, src.paper.holes.map(p=>({...p}))); }
+// A saved paper target's holes, changed on its photo: the same editor as in Upload Sessions. Saving replaces the
+// session's shots (scored again); chrono shots are paired again in shot order, since a photo has no shot times.
+let ptEditPerf=null;
+function smvEditHoles(){
+  const ph=smvPhoto, face=getFace(smvSession.face_id);
+  if(!ph||!face) return;
+  ptEditPerf={id:smvPerfId, session:{...smvSession}};
+  ptEditPi=-1;
+  ptOpen({image:ph.src, px_per_mm:ph.px_per_mm, center:[...ph.center], size:ph.size, rings:face.rings, face_id:smvSession.face_id,
+          face_name:face.name, bullet_mm:smvSession.bullet_d_mm||7.82},
+         smvShots.filter(x=>x.x_mm!=null).map(x=>({x:x.x_mm, y:x.y_mm, found:true})));
+}
+async function ptSaveToSession(){
+  const {id, session}=ptEditPerf, scan=ptScan, shots=ptShots(scan,ptHoles);
+  await api('POST',`/api/performance/${id}/shots`,{shots, face_id:session.face_id, distance:session.distance, dist_unit:session.dist_unit,
+    bullet_d_mm:session.bullet_d_mm, resync:true});
+  // The photo's aim point or scale may have been set by hand: keep the photo's new numbers too
+  const ph=smvPhoto;
+  if(ph&&(ph.px_per_mm!==scan.px_per_mm||ph.center[0]!==scan.center[0]||ph.center[1]!==scan.center[1]))
+    await api('POST',`/api/performance/${id}/photo-geometry`,{px_per_mm:scan.px_per_mm, center:scan.center});
+  const ch=await api('GET',`/api/performance/${id}/chrono`).catch(()=>[]), list=Array.isArray(ch)?ch:(ch.shots||[]);
+  if(list.length) await api('POST',`/api/performance/${id}/chrono`,{shots:list.map((c,i)=>({...c, sm_idx:i<shots.length?i:null}))});
+}
+function ptEdit(pi){ const src=miSource[pi]; ptEditPi=pi; ptEditPerf=null; ptOpen(src.paper.scan, src.paper.holes.map(p=>({...p}))); }
 function openMultiImport(){
   const opt=(v,t)=>`<option value="${escHtml(v)}">${escHtml(t)}</option>`;
   document.getElementById('mi-lot').innerHTML=opt('','— pick a load —')+allLoads.filter(l=>l.lot_number).map(l=>opt(l.lot_number,loadLabel(l))).join('');

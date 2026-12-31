@@ -359,7 +359,7 @@ The **Shots** list under the target has a box per shot. Unchecked shots are left
 
 - **Group** size, X and Y, in MOA or mil (Settings → Performance Data).
 - **Group center:** a blue cross with a line from the aiming point, and its offset, for example "0.6 MOA low · 0.5 MOA right".
-- **Photo** (paper targets): the switch at the top left shows the photo the shots came from, each shot circled and numbered (dashed when it's unchecked). Drag to move around; pinch or use the mouse wheel to zoom. Handy for checking the holes against the paper.
+- **Photo** (paper targets): the switch at the top left shows the photo the shots came from, each shot circled and numbered (dashed when it's unchecked). Drag to move around; pinch or use the mouse wheel to zoom. Handy for checking the holes against the paper. **Edit holes** opens the photo in the hole editor (Add, Remove, Two here, Scale, press and drag); **Save holes** replaces the session's shots, scored again, and pairs its chrono shots again in shot order.
 - **Muzzle** (chrono) and **Target** (ShotMarker) velocity: average, SD and ES.
 - **Timing:** first shot to last, and the gaps between shots. ShotMarker doesn't record the start command, so the time to the first shot isn't known.
 - **Time limits:** on a match stage with a time limit, it shows the limit and flags a string that went over it, or that has fewer shots than the stage calls for. In fast fire, a pause of more than 20 seconds (the magazine change) starts a new string, and each string is timed on its own.

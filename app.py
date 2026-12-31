@@ -2043,6 +2043,21 @@ def save_paper_photo(pid):
     conn.close()
     return jsonify({"ok": True, "bytes": len(raw)})
 
+@app.route("/api/performance/<int:pid>/photo-geometry", methods=["POST"])
+def paper_photo_geometry(pid):
+    """The aim point and scale of a kept photo, when they were set again by hand (Scale) while editing its holes."""
+    data = request.json or {}
+    try:
+        k, (cx, cy) = float(data["px_per_mm"]), data["center"]
+        cx, cy = float(cx), float(cy)
+    except (KeyError, TypeError, ValueError):
+        return jsonify({"error": "Scale and center are needed"}), 400
+    conn = get_db()
+    conn.execute("UPDATE paper_photos SET px_per_mm=?, cx=?, cy=? WHERE performance_id=?", (k, cx, cy, pid))
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True})
+
 @app.route("/api/performance/<int:pid>/photo-info")
 def paper_photo_info(pid):
     conn = get_db()
