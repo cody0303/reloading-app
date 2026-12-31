@@ -293,6 +293,8 @@ Each session gets a card with its load, numbers and target side by side.
 
 The row buttons open the shot viewer, the edit form, or delete the session. In the edit form you can also change the **target face** of saved ShotMarker shots; see [Re-scoring](#re-scoring-on-another-target-face).
 
+**Removing shots after saving:** a session with ShotMarker shots shows them at the top of the edit form, as buttons like those in Upload Sessions. Tap a shot to remove it; **Record**, **Sighters**, **All** and **None** check groups at once, and the shot count, group and score follow. When you save, the unchecked shots are removed from the session along with their chrono shots, and the velocity and group figures are worked out again from the shots kept. To bring a removed shot back, use **Replace** in the shot viewer to load the ShotMarker file again.
+
 ## 7. The shot viewer
 
 Open it with the **target** button on a session's row.

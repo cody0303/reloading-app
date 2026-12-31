@@ -1170,6 +1170,9 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
   <!-- Everything below header scrolls as one region -->
   <div style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch">
 
+    <!-- Editing a session with saved ShotMarker shots: check which to keep -->
+    <div id="pf-saved-shots" style="display:none;padding:10px 16px;border-bottom:1px solid var(--olv);background:var(--sfv)"></div>
+
     <!-- Garmin session picker (an .xlsx export holds one session per tab) -->
     <div id="pf-ch-tabs" style="display:none;padding:10px 16px;border-bottom:1px solid var(--olv);background:var(--sfv)"></div>
 
@@ -1247,7 +1250,7 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
         <select class="fselect" id="pf-face" onchange="pfScoreGuard()" disabled></select>
         <label class="flabel">Target face (saved ShotMarker shots)</label>
       </div>
-      <div class="f-section">Muzzle velocity (fps) — from a chronograph CSV, or type it in</div>
+      <div class="f-section">Muzzle velocity (fps) — from a chrono file, or type it in</div>
       <div class="field"><input class="finput" type="number" step=".1" id="pf-mvel" placeholder=" "><label class="flabel">Muzzle Average</label></div>
       <div class="field"><input class="finput" type="number" step=".1" id="pf-msd" placeholder=" "><label class="flabel">Muzzle Std Deviation</label></div>
       <div class="field f-full"><input class="finput" type="number" step=".1" id="pf-mes" placeholder=" "><label class="flabel">Muzzle Extreme Spread (fps)</label></div>
@@ -3193,6 +3196,7 @@ function openPerfModal(prefillLot){
   document.getElementById('perf-modal-title').textContent='Add a session by hand';
   document.getElementById('pf-sm-strip').style.display='none';
   document.getElementById('perf-modal-inner').classList.add('by-hand');
+  pfSaved=null; pfSavedRender();
   document.getElementById('pf-save-text').textContent='Save Session';
   ['pf-lot','pf-date','pf-shots','pf-dist','pf-vel','pf-sd','pf-es','pf-group','pf-group-x','pf-group-y','pf-notes'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('pf-dist-unit').value='yd';
@@ -3209,7 +3213,7 @@ function editPerformance(id){
   pfResetChrono();
   pfResetSmUI();
   document.getElementById('perf-modal-title').textContent='Edit Performance Session';
-  document.getElementById('pf-sm-strip').style.display='';
+  document.getElementById('pf-sm-strip').style.display='none';   // the shot viewer's Replace swaps a session's shots
   document.getElementById('perf-modal-inner').classList.remove('by-hand');
   document.getElementById('pf-save-text').textContent='Save Changes';
   document.getElementById('pf-lot').value=row.lot_number||'';
@@ -3233,7 +3237,37 @@ function editPerformance(id){
     if(perfEditId!==id) return;
     pfChronoLinked=shots.length; pfChronoRefresh();
   }).catch(()=>{});
+  pfSaved=null; pfSavedRender();
+  api('GET',`/api/performance/${id}/shots`).then(shots=>{
+    if(perfEditId!==id||!shots.length) return;
+    pfSaved={shots, keep:new Set(shots.map(x=>x.idx))}; pfSavedRender();
+  }).catch(()=>{});
   openModal('perf-overlay');
+}
+
+// ── Editing a saved session's ShotMarker shots: uncheck shots to remove them from the session on save ──
+let pfSaved=null;   // {shots, keep: Set of idx}
+function pfSavedToggle(idx){ pfSaved.keep.has(idx)?pfSaved.keep.delete(idx):pfSaved.keep.add(idx); pfSavedRender(); }
+function pfSavedQuick(which){
+  pfSaved.keep=new Set(pfSaved.shots.filter(x=>which==='all'||(which==='record'&&!x.sighter)||(which==='sighters'&&x.sighter)).map(x=>x.idx));
+  pfSavedRender();
+}
+function pfSavedRender(){
+  const el=document.getElementById('pf-saved-shots');
+  if(!pfSaved){ el.style.display='none'; el.innerHTML=''; return; }
+  const kept=pfSaved.shots.filter(x=>pfSaved.keep.has(x.idx)), rec=kept.filter(x=>!x.sighter), all=pfSaved.shots.filter(x=>!x.sighter).length;
+  const d=parseFloat(document.getElementById('pf-dist').value)||pfSaved.shots[0].distance, yd=document.getElementById('pf-dist-unit').value==='m'?d*1.09361:d;
+  const gu=document.getElementById('pf-group-unit').value||'MOA', xy=rec.filter(x=>x.x_mm!=null&&x.y_mm!=null);
+  let g=0; for(let a=0;a<xy.length;a++) for(let b=a+1;b<xy.length;b++) g=Math.max(g,Math.hypot(xy[a].x_mm-xy[b].x_mm,xy[a].y_mm-xy[b].y_mm));
+  const score=scoreOf(rec,pfSaved.shots[0].face_id), gone=pfSaved.shots.length-kept.length;
+  el.innerHTML=`<div style="font-size:11px;color:var(--osv);margin-bottom:6px;font-weight:500;text-transform:uppercase;letter-spacing:.8px">ShotMarker shots</div>
+    <div style="font-size:12px;color:var(--osv);margin-bottom:6px">Tap a shot to remove it from this session. Sighters are kept but don't count toward the score.</div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px">${pfSaved.shots.map(x=>{ const on=pfSaved.keep.has(x.idx);
+      return `<button type="button" class="mi-chip${on?' on':''}" onclick="pfSavedToggle(${x.idx})" aria-pressed="${on}">${escHtml(x.label||'?')}<small>${escHtml(String(x.score??''))}</small></button>`; }).join('')}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">${[['record','Record'],['sighters','Sighters'],['all','All'],['none','None']].map(([k,t])=>`<button type="button" class="btn btn-tonal btn-sm" data-q="${k}" onclick="pfSavedQuick(this.dataset.q)">${t}</button>`).join('')}</div>
+    <div class="mi-stats"><span><b>${rec.length}</b> of ${all} record shots</span>${xy.length>1?`<span>Group <b>${mmToAngular(g,yd,gu)} ${gu}</b></span>`:''}${score?`<span>Score <b>${escHtml(score)}</b></span>`:''}</div>
+    ${gone?`<div style="font-size:12px;color:var(--warn);margin-top:6px">${gone} shot${gone===1?'':'s'} will be removed when you save, with ${gone===1?'its':'their'} chrono shot${gone===1?'':'s'}. The velocity and group figures are worked out again from the shots kept.</div>`:''}`;
+  el.style.display='';
 }
 
 async function savePerformance(){
@@ -3262,8 +3296,22 @@ async function savePerformance(){
   document.getElementById('pf-save-btn').disabled=true;
   try{
     let saved;
+    const gone=pfSaved?pfSaved.shots.filter(x=>!pfSaved.keep.has(x.idx)):[];
+    if(gone.length&&gone.length===pfSaved.shots.length){ snack('Keep at least one shot, or delete the session','err'); document.getElementById('pf-save-btn').disabled=false; return; }
     if(perfEditId){ saved=await api('PUT',`/api/performance/${perfEditId}`,data); }
     else { saved=await api('POST','/api/performance',data); }
+    if(perfEditId&&gone.length){
+      // Save the kept shots in place of all of them; they keep ShotMarker's scores and are scored again on the
+      // session's face if it isn't the one they were imported on
+      const row=allPerf.find(p=>p.id===perfEditId)||{}, kept=pfSaved.shots.filter(x=>pfSaved.keep.has(x.idx));
+      const face=data.face_id||kept[0].face_id;
+      await api('POST',`/api/performance/${perfEditId}/shots`,{shots:kept, face_id:row.orig_face||face, distance:data.distance,
+        dist_unit:data.distance_unit==='m'?'m':'y', bullet_d_mm:kept[0].bullet_d_mm, use_score:data.use_score, resync:true, face_override:face});
+      if(!pfChrono&&!pfChronoRemove&&pfChronoLinked){
+        const drop=new Set(gone.map(x=>x.idx)), ch=await api('GET',`/api/performance/${perfEditId}/chrono`);
+        await api('POST',`/api/performance/${perfEditId}/chrono`,{shots:ch.filter(c=>c.sm_idx==null||!drop.has(c.sm_idx))});
+      }
+    }
     // If a ShotMarker session was imported, save its shots automatically
     if(pfSmSelected && !perfEditId){
       const pid=saved.id;
