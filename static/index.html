@@ -1074,7 +1074,7 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
         <label class="sg-f" style="flex:2 1 140px"><span>Bullet</span><input class="sg-in" id="ld-type"></label>
         <label class="sg-f" style="flex:0 0 70px"><span>Weight gr</span><input class="sg-in" type="number" step=".1" id="ld-wt"></label>
         <label class="sg-f" style="flex:1 1 100px"><span>CBTO at touch</span><input class="sg-in" type="number" step=".001" inputmode="decimal" id="ld-cbto"></label>
-        <label class="sg-f" style="flex:1 1 100px"><span>COAL at touch</span><input class="sg-in" type="number" step=".001" inputmode="decimal" id="ld-coal"></label>
+        <label class="sg-f" style="flex:1 1 100px"><span>COAL at touch</span><input class="sg-in" type="number" step=".001" inputmode="decimal" id="ld-touch-coal"></label>
         <button class="btn btn-text btn-sm" id="ld-cancel" style="display:none" onclick="landsResetForm()">Cancel</button>
         <button class="btn btn-filled btn-sm" onclick="saveLands()"><span class="mi material-icons-round">save</span>Save</button>
       </div>
@@ -4374,7 +4374,7 @@ function landsPickInv(){
 
 function landsResetForm(){
   landsEditId=null;
-  ['ld-inv','ld-maker','ld-type','ld-wt','ld-cbto','ld-coal'].forEach(k=>document.getElementById(k).value='');
+  ['ld-inv','ld-maker','ld-type','ld-wt','ld-cbto','ld-touch-coal'].forEach(k=>document.getElementById(k).value='');
   document.getElementById('ld-form-title').textContent='Add a bullet';
   document.getElementById('ld-cancel').style.display='none';
 }
@@ -4401,7 +4401,7 @@ function editLands(id){
   document.getElementById('ld-type').value=l.bullet_type||'';
   document.getElementById('ld-wt').value=l.bullet_weight||'';
   document.getElementById('ld-cbto').value=l.touch_cbto||'';
-  document.getElementById('ld-coal').value=l.touch_coal||'';
+  document.getElementById('ld-touch-coal').value=l.touch_coal||'';
   document.getElementById('ld-form-title').textContent='Edit '+bulletText(l);
   document.getElementById('ld-cancel').style.display='';
 }
@@ -4410,7 +4410,7 @@ async function saveLands(){
   const v=k=>document.getElementById(k).value.trim();
   try{
     renderLands(await api('POST',`/api/firearms/${landsFid}/lands`,{id:landsEditId, bullet_manufacturer:v('ld-maker'), bullet_type:v('ld-type'),
-      bullet_weight:v('ld-wt'), touch_cbto:v('ld-cbto'), touch_coal:v('ld-coal')}));
+      bullet_weight:v('ld-wt'), touch_cbto:v('ld-cbto'), touch_coal:v('ld-touch-coal')}));
     snack('Saved','ok'); landsResetForm(); fetchPerformance();
   }catch(e){ snack('Error: '+apiErr(e),'err'); }
 }

@@ -381,6 +381,13 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
   if (!scripts.length) { console.error('could not find any inline script in static/index.html'); process.exit(1); }
   const res = runTests(scripts);
+  // Two elements with one id: getElementById finds only the first, so the other silently stops working (the lands
+  // form's COAL box once shared "ld-coal" with a label setting button and never cleared). Ids that appear twice in
+  // alternative templates, only one of which is ever on the page, are listed.
+  const alt = new Set(['cmp-canvas-ov', 'sm-file-input']);
+  const ids = [...html.matchAll(/ id="([\w-]+)"/g)].map((m) => m[1]);
+  const dup = [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i && !alt.has(id)))];
+  res.total++; if (dup.length) { res.failed++; res.log.push('FAIL no id is used twice ' + dup.join(', ')); } else { res.passed++; res.log.push('PASS no id is used twice'); }
   res.log.forEach((l) => console.log(l));
   console.log('\n' + res.passed + '/' + res.total + ' passed');
   process.exit(res.failed ? 1 : 0);
