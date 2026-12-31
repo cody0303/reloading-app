@@ -261,12 +261,12 @@ For a session with no ShotMarker file:
 1. **Upload Sessions** → **Add a session by hand (no files)** at the bottom.
 2. Pick the **lot number** (the load), the **firearm**, the date, distance, position.
 3. Type whatever numbers you have: velocity average, SD and ES; group size and its X and Y; number of shots; notes.
-4. Optional: choose a Garmin Xero **CSV** for its muzzle velocities.
+4. Optional: choose a Garmin export for its muzzle velocities: the `.xlsx` or a CSV. An `.xlsx` with several sessions lists them; pick the one for this session (tap another to swap).
 5. Save.
 
 ### Garmin velocities in the session form
 
-When you add a Garmin CSV in the session form (by hand, or editing a session), its shots are paired with the session's ShotMarker shots:
+When you add a Garmin file in the session form (by hand, or editing a session), an `.xlsx` with several sessions lists them to pick from; when editing a session with ShotMarker shots, the one that lines up with them in time is picked for you. The Garmin shots are then paired with the session's ShotMarker shots:
 
 - **Same count, timing agrees:** paired in order, no questions.
 - **Same count, timing disagrees:** you're asked whether to pair by timing (recommended) or by shot order.

@@ -1150,12 +1150,12 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
     <span class="mi material-icons-round" style="color:var(--p);font-size:20px">speed</span>
     <div style="flex:1;min-width:0">
       <div style="font-size:13px;font-weight:500">Muzzle velocity from chronograph</div>
-      <div style="font-size:11px;color:var(--osv)" id="pf-ch-status">Optional: upload a Garmin CSV</div>
+      <div style="font-size:11px;color:var(--osv)" id="pf-ch-status">Optional: a Garmin export (.xlsx or CSV)</div>
     </div>
     <label class="btn btn-tonal btn-sm" style="cursor:pointer;margin:0">
       <span class="mi material-icons-round">upload_file</span>
-      <span id="pf-ch-btn-text">Choose CSV…</span>
-      <input type="file" accept=".csv,text/csv" id="pf-ch-file" style="display:none" onchange="pfImportChrono(event)">
+      <span id="pf-ch-btn-text">Choose file…</span>
+      <input type="file" accept=".xlsx,.csv,text/csv" id="pf-ch-file" style="display:none" onchange="pfImportChrono(event)">
     </label>
     <button class="btn btn-text btn-sm" id="pf-ch-clear" style="display:none" onclick="pfClearChrono()">
       <span class="mi material-icons-round">close</span>Clear
@@ -1164,6 +1164,9 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
 
   <!-- Everything below header scrolls as one region -->
   <div style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch">
+
+    <!-- Garmin session picker (an .xlsx export holds one session per tab) -->
+    <div id="pf-ch-tabs" style="display:none;padding:10px 16px;border-bottom:1px solid var(--olv);background:var(--sfv)"></div>
 
     <!-- Session picker (multi-session archives) -->
     <div id="pf-sm-sessions" style="display:none;padding:10px 16px;border-bottom:1px solid var(--olv);background:var(--sfv)">
@@ -2803,6 +2806,7 @@ function pfChronoFollowShots(){
 
 // ── Chronograph (Garmin CSV) → muzzle velocity ───────────────────
 let pfChrono=null, pfChronoSel=new Set(), pfChronoLinked=0, pfChronoRemove=false;
+let pfChronoTabs=null;      // an .xlsx export's sessions, one to pick (null for a CSV)
 // How chronograph shots pair with the ShotMarker string: map[i] = ShotMarker shot position or null,
 // outside = chronograph shots that fall outside the string and are left out.
 let pfChronoAlign=null, pfChronoPlan=null;   // align: 'start' | 'end' | 'best'
@@ -2815,6 +2819,7 @@ function pfSetMuzzleFields(avg,sd,es){
 
 function pfResetChrono(){
   pfChrono=null; pfChronoSel=new Set(); pfChronoLinked=0; pfChronoRemove=false; pfChronoAlign=null;
+  pfChronoTabs=null; document.getElementById('pf-ch-tabs').style.display='none';
   pfSetMuzzleFields('','','');
   document.getElementById('pf-ch-file').value='';
   pfChronoRefresh();
@@ -3023,14 +3028,41 @@ async function pfImportChrono(event){
     const r=await fetch('/api/chrono/upload',{method:'POST',body:form});
     const d=await r.json().catch(()=>({}));
     if(!r.ok) throw new Error(d.error||'Could not read this file');
-    pfChrono=d; pfChronoRemove=false;
-    if(d.date&&!document.getElementById('pf-date').value) document.getElementById('pf-date').value=d.date;
-    if(!(await pfChronoCheck())) pfClearChrono();
+    pfChronoTabs=d.sessions||null;
+    document.getElementById('pf-ch-tabs').style.display='none';
+    if(!pfChronoTabs) await pfUseChrono(d);
+    else if(pfChronoTabs.length===1) await pfUseChrono(pfChronoTabs[0]);
+    else{
+      // Several Garmin sessions: the one that lines up in time with the ShotMarker string, if exactly one does
+      const fit=pfSmSelected?pfChronoTabs.map((t,k)=>k).filter(k=>{ const tm=pfChronoTimeMatch(pfSmSelected.shots,pfChronoTabs[k].shots); return tm&&tm.matched>=Math.min(3,pfChronoTabs[k].shots.length); }):[];
+      if(fit.length===1) await pfUseChrono(pfChronoTabs[fit[0]]);
+      pfChronoTabsRender();
+    }
   }catch(e){ snack(e.message,'err'); pfChronoRefresh(); }
   event.target.value='';
 }
+async function pfUseChrono(d){
+  pfChrono=d; pfChronoRemove=false;
+  if(d.date&&!document.getElementById('pf-date').value) document.getElementById('pf-date').value=d.date;
+  if(!(await pfChronoCheck())) pfClearChrono();
+}
+// Pick one of an .xlsx export's sessions; picking again swaps it
+function pfChronoTabsRender(){
+  const el=document.getElementById('pf-ch-tabs');
+  if(!pfChronoTabs||pfChronoTabs.length<2){ el.style.display='none'; return; }
+  el.innerHTML=`<div style="font-size:11px;color:var(--osv);margin-bottom:6px;font-weight:500;text-transform:uppercase;letter-spacing:.8px">Garmin sessions in this file: pick one</div>
+    <div style="display:flex;flex-direction:column;gap:2px">${pfChronoTabs.map((t,k)=>`<label class="mi-pick" style="min-height:34px">
+      <input type="radio" name="pf-ch-tab" ${pfChrono===t?'checked':''} onchange="pfPickChronoTab(${k})"> ${escHtml(miTabLabel(t))}</label>`).join('')}</div>`;
+  el.style.display='';
+}
+async function pfPickChronoTab(k){
+  pfChrono=null; pfChronoSel=new Set(); pfChronoAlign=null;
+  await pfUseChrono(pfChronoTabs[k]);
+  pfChronoTabsRender();
+}
 
 function pfClearChrono(){
+  pfChronoTabs=null; document.getElementById('pf-ch-tabs').style.display='none';
   if(pfChrono){
     pfChrono=null; pfChronoSel=new Set(); pfChronoAlign=null;
     const row=perfEditId?allPerf.find(p=>p.id===perfEditId):null;
@@ -3086,14 +3118,14 @@ function pfChronoRefresh(){
       pfSetMuzzleFields(avg.toFixed(1),sd.toFixed(1),(Math.max(...speeds)-Math.min(...speeds)).toFixed(1));
     }else pfSetMuzzleFields('','','');
     document.getElementById('pf-ch-count').textContent=`${n} of ${pfChrono.shots.length} selected`;
-    st.innerHTML=`<span style="color:var(--ok)">✓ ${escHtml(pfChrono.title||'Garmin CSV')} · ${pfChrono.shots.length} shots read${pfChronoAlign?` · aligned to ShotMarker (${pfChronoAlign})`:''}</span>`;
-    btn.textContent='Replace CSV…'; clr.style.display=''; selector.style.display='';
+    st.innerHTML=`<span style="color:var(--ok)">✓ ${escHtml(pfChrono.title||'Garmin file')} · ${pfChrono.shots.length} shots read${pfChronoAlign?` · aligned to ShotMarker (${pfChronoAlign})`:''}</span>`;
+    btn.textContent='Replace file…'; clr.style.display=''; selector.style.display='';
   }else{
     selector.style.display='none';
     const linked=pfChronoLinked>0&&!pfChronoRemove;
     st.textContent=pfChronoRemove?'Chronograph data will be removed when you save'
-      :linked?`${pfChronoLinked} chronograph shots linked`:'Optional: upload a Garmin CSV';
-    btn.textContent=linked?'Replace CSV…':'Choose CSV…';
+      :linked?`${pfChronoLinked} chronograph shots linked`:'Optional: a Garmin export (.xlsx or CSV)';
+    btn.textContent=linked?'Replace file…':'Choose file…';
     clr.style.display=linked?'':'none';
   }
 }
