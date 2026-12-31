@@ -145,6 +145,12 @@ try:
 except ValueError as e:
     check("a file that isn't a photo gets a clear message", "JPEG" in str(e))
 
+# Phone photo sizes where the heading's letters and the code's squares were once taken for the corner marks
+one = draw_page(rings, [(3, 4)], BUL)
+bad = [f"{w}x{h}" for (h, w) in ((4032, 3024), (3200, 2400), (2000, 1500)) for seed in (1, 2)
+       if len(ps.scan(camera(one, seed=seed, size=(h, w)), FACES, printed, bullet_mm=BUL)["holes"]) != 1]
+check("printed page found at 3024x4032, 2400x3200 and 1500x2000", not bad, bad)
+
 # Staples are thin bars, at any angle: not holes
 pg = draw_page(rings, HOLES, BUL)
 k = DPI / 25.4

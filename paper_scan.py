@@ -91,11 +91,11 @@ def read_code(img, marks, mark_center=0.65):
     order), or (None, None). The marks come in photo order, so each of the four ways round is tried; the one where
     the code reads is the right one. A code read straight from a tilted photo is much less reliable than this."""
     dets = (cv2.QRCodeDetector(), cv2.QRCodeDetectorAruco())
-    k = 400.0                                   # px per inch: the code's squares need to be big for a soft photo
     W, H = 8.5, 11.0                            # any page will do: the code sits by the top right mark on all of them
-    dst = np.float32([[mark_center, mark_center], [W - mark_center, mark_center],
-                      [W - mark_center, H - mark_center], [mark_center, H - mark_center]]) * k
-    for rot in range(4):
+    # px per inch: the code's squares need to be big for a soft photo; a small photo needs them bigger still
+    for k, rot in [(k, r) for k in (400.0, 600.0) for r in range(4)]:
+        dst = np.float32([[mark_center, mark_center], [W - mark_center, mark_center],
+                          [W - mark_center, H - mark_center], [mark_center, H - mark_center]]) * k
         order = np.roll(np.float32(marks), -rot, axis=0)
         M = cv2.getPerspectiveTransform(order, dst)
         x0, x1, y0, y1 = int((W - 2.4) * k), int((W - 0.6) * k), int(0.15 * k), int(1.5 * k)
@@ -123,13 +123,15 @@ def find_marks(img):
     from the top left of the photo. None if four aren't found. Which one is the page's top left comes from the code."""
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     found = []
-    for block in (51, 101):
+    minA = (min(gray.shape) / 120.0) ** 2
+    big = int(min(gray.shape) / 12) | 1                 # about twice a mark's size in a photo filled by the page
+    # Every pass is used: one alone can pass over the real marks (noise in their centers) yet find look-alikes
+    for block in sorted({51, 101, max(101, big)}):
         bw = cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, block, 15)
         cs, hier = cv2.findContours(bw, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
         if hier is None:
             continue
         hier = hier[0]
-        minA = (min(gray.shape) / 120.0) ** 2
         for i, c in enumerate(cs):
             a = cv2.contourArea(c)
             if a < minA or not _square(c):
@@ -137,42 +139,43 @@ def find_marks(img):
             ch = hier[i][2]
             kids = []
             while ch != -1:
-                kids.append(ch)
+                if cv2.contourArea(cs[ch]) > 0.01 * a:      # specks of noise don't count
+                    kids.append(ch)
                 ch = hier[ch][0]
             # The mark has one hole about 0.16 of its area (0.2 in inside 0.5 in), with nothing inside the hole.
             # A QR code's finder squares have a hole half their area with a square inside it, so they're left out.
-            if len(kids) != 1 or hier[kids[0]][2] != -1:
+            if len(kids) != 1 or hier[kids[0]][2] != -1 and cv2.contourArea(cs[hier[kids[0]][2]]) > 0.01 * a:
                 continue
             ka = cv2.contourArea(cs[kids[0]])
             if not 0.07 < ka / a < 0.3 or not _square(cs[kids[0]]):
                 continue
             m = cv2.moments(c)
             found.append((m["m10"] / m["m00"], m["m01"] / m["m00"], a))
-        if len(found) >= 4:
-            break
     if len(found) < 4:
         return None
-    # The four marks: the biggest candidates that are not on top of each other, then the four farthest apart
+    # The four marks: the biggest candidates that are not on top of each other, then the four of about the same
+    # size (the page's tilt changes it a little) that are farthest apart
     found.sort(key=lambda f: -f[2])
     uniq = []
     for f in found:
         if all((f[0] - u[0]) ** 2 + (f[1] - u[1]) ** 2 > f[2] for u in uniq):
             uniq.append(f)
-    pts = np.array([u[:2] for u in uniq[:8]], np.float32)
-    if len(pts) < 4:
+    uniq = uniq[:8]
+    if len(uniq) < 4:
         return None
-    if len(pts) > 4:
-        hull = cv2.convexHull(pts).reshape(-1, 2)
-        if len(hull) < 4:
-            return None
-        best, bestA = None, 0
-        from itertools import combinations
-        for q in combinations(range(len(hull)), 4):
-            quad = hull[list(q)]
-            ar = cv2.contourArea(quad)
-            if ar > bestA:
-                best, bestA = quad, ar
-        pts = best
+    from itertools import combinations
+    best, bestA = None, 0
+    for q in combinations(uniq, 4):
+        if q[0][2] > 3 * q[3][2]:                       # sorted biggest first
+            continue
+        quad = np.array([f[:2] for f in q], np.float32)
+        hull = cv2.convexHull(quad).reshape(-1, 2)
+        ar = cv2.contourArea(hull) if len(hull) == 4 else 0
+        if ar > bestA:
+            best, bestA = hull, ar
+    if best is None:
+        return None
+    pts = best
     # Order around the center: top left, top right, bottom right, bottom left as seen in the photo
     c = pts.mean(axis=0)
     ang = np.arctan2(pts[:, 1] - c[1], pts[:, 0] - c[0])
