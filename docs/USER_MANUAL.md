@@ -22,12 +22,12 @@ The screenshots are from an iPad, with made-up demo data. To retake them, see `t
 
 ## 1. Getting around
 
-The tabs across the top are **Loads**, **Inventory**, **Firearms**, **Performance**, **Matches** and **Settings**. On a phone they shrink to icons, in that order.
+The tabs across the top are **Loads**, **Inventory**, **Firearms**, **Performance** and **Matches**. On a phone they shrink to icons, in that order. The menu button (☰) at the top right holds **Print a target**, **Settings** and **Help**.
 
 <img src="images/loads.png" alt="The Loads tab on a phone" width="420">
 
 - **Adding:** each tab's add button (**New Load**, **Add Item**, **Add Firearm**, **Upload Sessions**, **Add Match**) floats at the bottom right, over the list. On Performance it turns into **Compare** while sessions are selected.
-- **Help:** the **?** button at the top right opens this manual inside the app. Its links jump to the sections; the arrow button at the top goes back to the contents.
+- **Help:** ☰ → **Help** opens this manual inside the app. Its links jump to the sections; the arrow button at the top goes back to the contents.
 
 - **Tables** (Loads, Firearms, Performance) on an iPad or computer: when a table is wider than the screen, swipe its middle sideways. The first column (the lot, or the rifle's name) stays on the left and the row's buttons stay on the right.
 - **On a phone** the same rows show as cards: the lot (or name) on top, the chosen columns as label and value, and the buttons along the bottom. Above the cards, **Sort** picks the order and the arrow next to it reverses it.
@@ -373,6 +373,8 @@ The arrow on a match expands its stages: score, string times against the limit, 
 
 ## 9. Settings
 
+Open Settings from the menu button (☰) at the top right.
+
 - **Backup & Restore:** **Download database backup** saves the whole database (loads, inventory, firearms, sessions, ShotMarker and chrono data, settings) as one file. Download one before big changes, and keep copies somewhere else. **Loads as a spreadsheet (CSV)** exports the Loads table, or imports loads from a CSV; loads whose lot number is already in the log are skipped, so importing an export again adds nothing twice.
 - **Paper Targets:** **Print a target** makes an exact-size PDF of a target face (see below).
 - **Label Generation:** your name, the label size, and which fields print. The public label access key lets printing apps fetch label PDFs without logging in; regenerating it breaks old links.
@@ -386,7 +388,7 @@ Settings are saved with the **Save** button on the Settings page.
 
 ### Print a target
 
-Settings → Paper Targets → **Print a target**.
+☰ → **Print a target**, or Settings → Paper Targets → **Print a target**.
 
 1. Pick the **Target face**. **Face is made for** fills in from the face's name (SR is 200 yd, for example); type it in when the name doesn't say.
 2. Enter the distance you're **Shooting at**, and pick the **Paper**.
