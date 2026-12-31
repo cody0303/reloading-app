@@ -254,6 +254,36 @@ function runTests(scripts) {
   check('split: a Garmin session per load splits the string at each one', fm.splitPointsFromTabs(ld, ldTabs).join() === '5,10,15', fm.splitPointsFromTabs(ld, ldTabs));
   check('split: one Garmin session suggests no split', fm.splitPointsFromTabs(ld, [mkTab(ld, 1)]).length === 0);
   check('split: sessions from another time of day suggest no split', fm.splitPointsFromTabs(strA, ldTabs.map((t) => t.map((x) => ({ ...x, time: hms(hmsToSecT(x.time) + 7200) })))).length === 0);
+  // Upload sessions: what a row saves. Shots left out aren't saved; their chrono shots go too; stats follow
+  const um = new Function('let miTabs=[]; const settingsCache={perf_angle:"MOA"}; const SM_FACES={NRA_MR1:{score:[10,"X"]}};\n' +
+    ['miShots', 'miSel', 'miChronoFor', 'miStats', 'miDist', 'miUnit', 'miFace', 'miSmUnit', 'mmToAngular', 'scoreOf', 'rescoreOn', 'ringScore', 'hitsPoly',
+     'autoChronoPlan', 'hmsToSec', 'pfChronoTimeMatch', 'pfPlanFromOffset', 'pfChronoBestOffset', 'pfChronoRecommend', 'pearson', 'pfTimingDisagrees'].map(grab).join('\n') +
+    '\nreturn {miSel, miChronoFor, miStats, setTabs(t){miTabs=t;}};')();
+  const upStr = { face_id: 'NRA_MR1', distance: 600, dist_unit: 'y', shots: ld.slice(0, 5).map((x, k) => ({ ...x, label: k < 1 ? 'S1' : String(k), sighter: k < 1, saved: k === 4, score: '10', x_mm: k * 10, y_mm: 0 })) };
+  const upRow = { excl: new Set([2]), sighters: false, tab: 0, dist: '', unit: '', face: '' };
+  um.setTabs([{ shots: mkTab(ld.slice(0, 5), 1) }]);
+  const sel = um.miSel(upStr, upRow);
+  check('upload: a row saves its unsaved shots less those left out', sel.map((x) => x.idx).join() === '0,1,3', sel.map((x) => x.idx));
+  const ch = um.miChronoFor(upStr, upRow);
+  check('upload: the chrono shot paired with a left-out shot is left out too', ch.length === 3 && !ch.some((c) => c.sm_idx === 2), ch.map((c) => c.sm_idx));
+  const st = um.miStats(upStr, upRow);
+  check('upload: stats count record shots only (sighters kept but not counted)', st.n === 2 && st.score === '20-0X', st);
+  const partRow = { ...upRow, sighters: true }, partStr = { ...upStr, part: 1 };
+  check('upload: a split part can count its sighters as record shots', um.miSel(partStr, partRow).every((x) => !x.sighter) && um.miStats(partStr, partRow).n === 3);
+
+  // Compare → Load development: rows in charge order, steps between neighbors, vertical center
+  const ldm = new Function('let cmpLdX="charge"; const CMP_COLORS=["a","b","c","d"];\n' + ['cmpLoadDevRows', 'mmToAngular'].map(grab).join('\n') +
+    '\nreturn {rows:cmpLoadDevRows, setX(x){cmpLdX=x;}};')();
+  const ldSess = [2714, 2843, 2737].map((v, i) => ({ id: i, lot_number: 'L' + i, distance: 600, distance_unit: 'yd', group_unit: 'MOA', muzzle_avg_velocity: v, muzzle_std_dev: 10, group_size: 1 }));
+  const ldLoads = [{ powder_weight: 41.0 }, { powder_weight: 41.6 }, { powder_weight: 41.3 }];
+  const ldShots = [[{ y_mm: 159.6 }, { y_mm: 159.6 }], [{ y_mm: -159.6 }], [{ y_mm: 0, sighter: true }, { y_mm: 0 }]];
+  const r1 = ldm.rows(ldSess, ldLoads, ldShots);
+  check('load dev: rows go in charge order', r1.byCharge && r1.rows.map((r) => r.name).join() === 'L0,L2,L1', r1.rows.map((r) => r.name));
+  check('load dev: each step is the change from the load before', r1.rows.map((r) => r.step).join() === ',23,106', r1.rows.map((r) => r.step));
+  check('load dev: vertical center in MOA from the record shots', Math.abs(r1.rows[0].y - 1) < 0.01 && Math.abs(r1.rows[2].y + 1) < 0.01, r1.rows.map((r) => r.y));
+  const r2 = ldm.rows(ldSess, [{ powder_weight: 41 }, {}, { powder_weight: 41.3 }], ldShots);
+  check('load dev: a missing charge falls back to load order', !r2.allCharges && !r2.byCharge && r2.rows.map((r) => r.name).join() === 'L0,L1,L2');
+
   const ap = fm.autoChronoPlan(strB, tabs[2]);
   check('import: a stray shot after the string is left out without asking', ap.plan.outside.has(5) && ap.plan.map.slice(0, 5).join() === '0,1,2,3,4' && ap.how === 'timing', ap);
 

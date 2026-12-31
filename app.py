@@ -516,7 +516,7 @@ def create_load():
 
     # Auto-decrement inventory
     if s.get("auto_decrement","1") == "1":
-        rounds = int(data.get("rounds_made") or 0)
+        rounds = int(_to_float(data.get("rounds_made")))   # "12.0" or "" must not fail after the load is saved
         if rounds > 0:
             _decrement_inventory(conn, data, rounds)
             conn.commit()

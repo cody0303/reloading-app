@@ -3556,7 +3556,7 @@ async function fetchAC(){
       const dl=document.getElementById(dlId);
       if(dl){
         const existing=new Set(Array.from(dl.options).map(o=>o.value));
-        items.forEach(i=>{if(!existing.has(i.name)) dl.innerHTML+=`<option value="${i.name}">`});
+        items.forEach(i=>{if(!existing.has(i.name)) dl.innerHTML+=`<option value="${escHtml(i.name)}">`});
       }
     }catch(e){}
   }
