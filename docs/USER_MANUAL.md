@@ -14,9 +14,10 @@ The screenshots are from an iPad, with made-up demo data. To retake them, see `t
 6. [Performance sessions](#6-performance-sessions)
 7. [The shot viewer](#7-the-shot-viewer)
 8. [Matches and records](#8-matches-and-records)
-9. [Settings](#9-settings)
-10. [Questions and fixes](#10-questions-and-fixes)
-11. [Terms](#11-terms)
+9. [Print a target](#9-print-a-target)
+10. [Settings](#10-settings)
+11. [Questions and fixes](#11-questions-and-fixes)
+12. [Terms](#12-terms)
 
 ---
 
@@ -371,12 +372,22 @@ The arrow on a match expands its stages: score, string times against the limit, 
 
 **Records** (at the top of the Matches tab) shows personal bests per stage, course averages and trends. Course chips pick the course, and the app remembers your choice. A best from a saved session has a button that opens its shots.
 
-## 9. Settings
+## 9. Print a target
+
+☰ → **Print a target**.
+
+1. Pick the **Target face**. **Face is made for** fills in from the face's name (SR is 200 yd, for example); type it in when the name doesn't say.
+2. Enter the distance you're **Shooting at**, and pick the **Paper**.
+3. When the face is reduced, **Score like full distance** (checked to start) shrinks each ring slightly to allow for the bullet, the way NRA reduced targets are made, so a shot scores what it would at full distance. **Bullet diameter** starts at 0.308", the size official reduced targets are made for; leave it there to print the official target whatever you shoot, or enter your own bullet for rings that score it exactly as at full distance. SR at 100 yd with a 0.308" bullet comes out as an SR-1 (X 1.35", 10 3.35", 9 6.35"). Uncheck it for a straight scale. When the printed rings are an official reduced target, the preview and the PDF name it, such as **NRA/CMP equivalent: SR-1** for SR at 100 yd with the box checked (or MR-31 for MR-1 at 100 yd).
+4. The preview shows the page and the printed ring sizes. **Make PDF** opens it.
+
+Print it at **Actual size** (100%), not **Fit to page**, and check the scale bar at the bottom with a ruler: it should measure exactly 4 in (10 cm on A4 and A3). Each page also has four corner squares and a small code with the face and scale; they're for reading a photo of the target later. The heading has blanks for the date, load and rifle.
+
+## 10. Settings
 
 Open Settings from the menu button (☰) at the top right.
 
 - **Backup & Restore:** **Download database backup** saves the whole database (loads, inventory, firearms, sessions, ShotMarker and chrono data, settings) as one file. Download one before big changes, and keep copies somewhere else. **Loads as a spreadsheet (CSV)** exports the Loads table, or imports loads from a CSV; loads whose lot number is already in the log are skipped, so importing an export again adds nothing twice.
-- **Paper Targets:** **Print a target** makes an exact-size PDF of a target face (see below).
 - **Label Generation:** your name, the label size, and which fields print. The public label access key lets printing apps fetch label PDFs without logging in; regenerating it breaks old links.
 - **Inventory:** whether building a load draws stock down, and which components count toward cost per round.
 - **Performance Data:** velocity in fps or m/s; group size in MOA or mil.
@@ -386,18 +397,7 @@ Open Settings from the menu button (☰) at the top right.
 
 Settings are saved with the **Save** button on the Settings page.
 
-### Print a target
-
-☰ → **Print a target**, or Settings → Paper Targets → **Print a target**.
-
-1. Pick the **Target face**. **Face is made for** fills in from the face's name (SR is 200 yd, for example); type it in when the name doesn't say.
-2. Enter the distance you're **Shooting at**, and pick the **Paper**.
-3. When the face is reduced, **Score like full distance** (checked to start) shrinks each ring slightly to allow for the bullet, the way NRA reduced targets are made, so a shot scores what it would at full distance. **Bullet diameter** starts at 0.308", the size official reduced targets are made for; leave it there to print the official target whatever you shoot, or enter your own bullet for rings that score it exactly as at full distance. SR at 100 yd with a 0.308" bullet comes out as an SR-1 (X 1.35", 10 3.35", 9 6.35"). Uncheck it for a straight scale. When the printed rings are an official reduced target, the preview and the PDF name it, such as **NRA/CMP equivalent: SR-1** for SR at 100 yd with the box checked (or MR-31 for MR-1 at 100 yd).
-4. The preview shows the page and the printed ring sizes. **Make PDF** opens it.
-
-Print it at **Actual size** (100%), not **Fit to page**, and check the scale bar at the bottom with a ruler: it should measure exactly 4 in (10 cm on A4 and A3). Each page also has four corner squares and a small code with the face and scale; they're for reading a photo of the target later. The heading has blanks for the date, load and rifle.
-
-## 10. Questions and fixes
+## 11. Questions and fixes
 
 **A session shows no jump.** Check that the load has a BTO, the session has a rifle, and the rifle's lands list has that bullet spelled the same way. On the Lands list, "No load uses this bullet" points to a spelling difference.
 
@@ -425,7 +425,7 @@ Print it at **Actual size** (100%), not **Fit to page**, and check the scale bar
 
 **The report doesn't open.** Allow pop-ups for the site.
 
-## 11. Terms
+## 12. Terms
 
 - **BTO:** base to ogive, measured on a loaded round with a comparator.
 - **CBTO:** cartridge base to ogive. **CBTO at touch** is the CBTO at which the bullet just touches the lands.
