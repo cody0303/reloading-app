@@ -1831,6 +1831,14 @@ def save_perf_shots(pid):
     use = 0 if data.get("use_score") is False else 1
     conn.execute("UPDATE performance SET use_score=?, orig_face=?, rescore_text=NULL, rescore_total=NULL, rescore_face=NULL WHERE id=?",
                  (use, face_id or None, pid))
+    # Upload Sessions can set a string's distance and target face before saving: the shots take the session's
+    # distance (their MOA redone), and a different face scores them again, keeping ShotMarker's own score
+    if data.get("resync"):
+        _sync_shot_geometry(conn, pid)
+    override = str(data.get("face_override") or "").strip()
+    if override and override != face_id:
+        conn.execute("UPDATE shotmarker_shots SET face_id=? WHERE performance_id=?", (override, pid))
+        _apply_rescore(conn, pid)
 
     # Auto-update performance stats from selected record shots
     stats = compute_stats(shots)

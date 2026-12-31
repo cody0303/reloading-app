@@ -26,7 +26,7 @@ The tabs across the top are **Loads**, **Inventory**, **Firearms**, **Performanc
 
 <img src="images/loads.png" alt="The Loads tab on a phone" width="420">
 
-- **Adding:** each tab's add button (**New Load**, **Add Item**, **Add Firearm**, **Add Session**, **Add Match**) floats at the bottom right, over the list. On Performance it turns into **Compare** while sessions are selected.
+- **Adding:** each tab's add button (**New Load**, **Add Item**, **Add Firearm**, **Upload Sessions**, **Add Match**) floats at the bottom right, over the list. On Performance it turns into **Compare** while sessions are selected.
 - **Help:** the **?** button at the top right opens this manual inside the app. Its links jump to the sections; the arrow button at the top goes back to the contents.
 
 - **Tables** (Loads, Firearms, Performance) on an iPad or computer: when a table is wider than the screen, swipe its middle sideways. The first column (the lot, or the rifle's name) stays on the left and the row's buttons stay on the right.
@@ -198,39 +198,70 @@ A rifle that still has performance sessions can't be deleted: the message says h
 
 ## 6. Performance sessions
 
-A session is one string, or one set of shots, fired with one load in one rifle at one distance. There are three ways in:
+A session is one string, or one set of shots, fired with one load in one rifle at one distance. New sessions come in through **Upload Sessions**, the floating button on the Performance tab: from ShotMarker and Garmin files, or typed in by hand.
 
-- **Add Session** for one string, typed by hand or imported.
-- **Import sessions** for every string in a ShotMarker export at once.
-- **View file** to look at a file without saving anything.
+### Upload sessions (a whole range day at once)
+
+1. Performance tab → **Upload Sessions**.
+2. Choose the ShotMarker `.tar`. Every string is listed with distance, shot count, score and time.
+3. Optional: choose the Garmin export. The `.xlsx` (one tab per session) is best; a single CSV also works.
+4. At the top, set the **Load**, **Rifle** and **Position** used by every string.
+5. Untick strings you don't want.
+6. Tap **Save**. Each ticked string becomes its own session, dated from its shots.
+
+Each row shows small labels for its load, Garmin session and anything you changed on it (blue), or something to check (orange).
+
+#### Changing one string before saving
+
+Tap **Edit** on a row. Its editor has three tabs:
+
+- **Shots:** every shot as a button. Tap one to leave it out; left-out shots aren't saved. **Record**, **Sighters**, **All** and **None** tick groups at once. Sighters start ticked: they're saved, but they don't count toward the score or stats. The shot count, group and score follow what's ticked. **Split between loads** is here too (below).
+- **Details:** this string's load, rifle and position (they read "As above" until you change them), date, **distance** and unit, **target face**, **Use score** and notes.
+  - Changing the distance unticks Use score, since a score shot at another distance than ShotMarker was set to doesn't mean much. Tick it again if it should count.
+  - Picking a different target face scores the shots again on that face when saved, and keeps ShotMarker's own score.
+- **Garmin:** which Garmin session goes with this string. The Garmin shots follow the shots ticked on the Shots tab.
+
+Tap **Done** to fold the row back up.
+
+#### Preview
+
+**Preview** on a row opens the string in the shot viewer exactly as it would be saved: the ticked shots, the distance, the target face and the Garmin shots. Nothing is saved. Everything in the viewer works, including the **Image** and **Report** exports, so this is also the way to look at a friend's file: load it, Preview the strings you want, and close without saving. No load or rifle is needed for that. Closing the viewer comes back to the list as you left it.
+
+With only a Garmin file loaded, each Garmin session is listed with its own Preview, which opens the speed chart.
+
+#### How the Garmin sessions are matched
+
+- Each string gets the Garmin session whose shot times line up with it. This works even when the two devices' clocks differ (a different time zone, or a few seconds off), because the difference is the same all day.
+- **One Garmin session left running across several strings** goes to each of them. Each string takes only the Garmin shots in its own stretch of time.
+- A Garmin shot can go to only one string.
+- The Garmin label on each row says how many shots paired. An **orange** label means check it: open **Edit** → **Garmin** for the details, change the session there, or Preview it.
+
+#### Splitting a string between loads
+
+For load development, for example five shots of each charge in one string:
+
+- **Garmin session per load:** if the Garmin was stopped and restarted for each load, the string is split for you at each Garmin session, and each part gets its own Garmin session. Check the split and pick a load for each part.
+- **By hand:** open **Edit** on the string, and on the Shots tab tap **Split between loads**, then tap the shot where each new load starts. A blue line marks each start; tap the shot again to join it back. Each part becomes its own row with its own settings, and is saved as its own session. One Garmin session left running for all the loads works too: each part takes only its own shots from it.
+- **Sighters in a part:** when a part holds sighters, **Count the sighters in this part as record shots** (Shots tab) decides whether they count in that load's group and score. It starts ticked when the Garmin has the sighters in a session with that load's other shots.
+
+#### Strings already in the app
+
+- **Fully saved** strings are greyed out with "Already saved as …" and can't be ticked.
+- **Partly saved** strings (some shots saved in an earlier session) show, for example, "12 of 22 shots already saved (A1). Saving takes the other 10." They start unticked; tick one to save the remaining shots as a new session.
 
 ### Add a session by hand
 
-1. Performance tab → **Add Session**.
+For a session with no ShotMarker file:
+
+1. **Upload Sessions** → **Add a session by hand (no files)** at the bottom.
 2. Pick the **lot number** (the load), the **firearm**, the date, distance, position.
 3. Type whatever numbers you have: velocity average, SD and ES; group size and its X and Y; number of shots; notes.
-4. Save.
+4. Optional: choose a Garmin Xero **CSV** for its muzzle velocities.
+5. Save.
 
-### Import one ShotMarker string
+### Garmin velocities in the session form
 
-1. **Add Session** → choose the ShotMarker `.tar` export.
-2. Pick the string from the list.
-3. The date and distance fill in, and the shot list appears with every shot ticked (sighters included).
-4. Untick any shot to leave it out. The stats update as you go.
-5. Pick the lot and firearm, then save. The ticked shots are saved with the session.
-
-#### Splitting one string between loads
-
-To put shots 1–5 on load A and shots 6–10 on load B:
-
-1. Import the string, tick only shots 1–5 (and any sighters you want), pick load A, save.
-2. Add another session from the same export and string, tick shots 6–10, pick load B, save.
-
-With a Garmin file loaded, unticking a ShotMarker shot also unticks the Garmin shot paired with it, so each session gets the right muzzle velocities.
-
-### Add Garmin muzzle velocity
-
-In the session form, choose the Garmin Xero **CSV** for the session. Its shots are paired with the ShotMarker shots:
+When you add a Garmin CSV in the session form (by hand, or editing a session), its shots are paired with the session's ShotMarker shots:
 
 - **Same count, timing agrees:** paired in order, no questions.
 - **Same count, timing disagrees:** you're asked whether to pair by timing (recommended) or by shot order.
@@ -241,45 +272,6 @@ In the session form, choose the Garmin Xero **CSV** for the session. Its shots a
 Garmin shots outside the string's time (a warm-up, another string) are left out. Muzzle average, SD and ES are worked out from the Garmin shots that are ticked.
 
 A session with Garmin data but no ShotMarker string opens a speed plot in place of the target.
-
-### Import sessions (a whole range day at once)
-
-1. Performance tab → **Import sessions**.
-2. Choose the ShotMarker `.tar`. Every string is listed with distance, shot count, score and time.
-3. Optional: choose the Garmin export. The `.xlsx` (one tab per session) is best; a single CSV also works.
-4. At the top, set the **Load**, **Rifle** and **Position** used by every string.
-5. On any string, change its own Load, Rifle, Position or Garmin session. Each row's dropdowns read "As above (…)" until you change them.
-6. Untick strings you don't want.
-7. Tap **Import**. Each ticked string becomes its own session, dated from its shots.
-
-How the Garmin sessions are matched:
-
-- Each string gets the Garmin session whose shot times line up with it. This works even when the two devices' clocks differ (a different time zone, or a few seconds off), because the difference is the same all day.
-- **One Garmin session left running across several strings** goes to each of them. Each string takes only the Garmin shots in its own stretch of time.
-- A Garmin shot can go to only one string.
-- Under each match a note says how it went, for example "22 of 22 paired by timing". An **orange** note means check it: either the pairing is weak, or two strings would take the same Garmin shots. Change the Garmin choice on that row, or check the session in the viewer afterwards.
-
-Splitting a string between loads (load development, for example five shots of each charge in one string):
-
-- **Garmin session per load:** if the Garmin was stopped and restarted for each load, the string is split for you at each Garmin session, and each part gets its own Garmin session. Check the split and pick a load for each part.
-- **By hand:** tap **Split between loads** on the string, then tap the shot where each new load starts. A blue line marks each start; tap the shot again to join it back. Each part becomes its own row with its own Load, Rifle and Position, and is imported as its own session. One Garmin session left running for all the loads works too: each part takes only its own shots from it.
-- **Sighters in a part:** when a part holds sighters, **Count the sighters in this part as record shots** decides whether they count in that load's group and scores. It starts ticked when the Garmin has the sighters in a session with that load's other shots.
-
-Strings already in the app:
-
-- **Fully saved** strings are greyed out with "Already saved as …" and can't be ticked.
-- **Partly saved** strings (split between loads earlier) show, for example, "12 of 22 shots already saved (A1). Importing takes the other 10." They start unticked; tick one to import the remaining shots as a new session.
-
-### View a file without saving
-
-For a friend's string, or a look before importing:
-
-1. Performance tab → **View file**.
-2. Choose a ShotMarker `.tar` and/or a Garmin export (the `.xlsx` or a CSV).
-3. If the export has several strings, pick one. With only a Garmin `.xlsx`, pick one of its sessions.
-4. Tap **View**. It opens in the shot viewer, marked "not saved". Nothing is written to the database, so no load or rifle is needed. The Garmin session that lines up with the string in time is used.
-
-To look at one load of a load-development string at a time, split it the same way as in [Import sessions](#import-sessions-a-whole-range-day-at-once): it splits by itself at each Garmin session, or tap **Split between loads** and tap the shot where each load starts. Each part is listed on its own; pick one and tap **View**.
 
 ### Compare sessions
 
@@ -380,7 +372,7 @@ Settings are saved with the **Save** button on the Settings page.
 
 **A Garmin note is orange.** The pairing is weak, or two strings would take the same Garmin shots. Open the session in the viewer and check that the muzzle speeds look right next to the shots, or pick another Garmin session for that string.
 
-**A string is greyed out in Import sessions.** All its shots are already saved. If only some are, it isn't greyed out; it imports the rest.
+**A string is greyed out in Upload sessions.** All its shots are already saved. If only some are, it isn't greyed out; it imports the rest.
 
 **A firearm won't delete.** It still has sessions; the message says how many.
 

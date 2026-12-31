@@ -114,6 +114,9 @@ body{font-family:'Roboto',sans-serif;background:var(--bg);color:var(--os);min-he
 .sg-f{display:flex;flex-direction:column;gap:2px;min-width:0}
 .sg-f>span{font-size:10px;font-weight:500;text-transform:uppercase;letter-spacing:.8px;color:var(--osv)}
 .sg-in{height:36px;width:100%;background:var(--sf);border:1px solid var(--ol);border-radius:var(--rsm);padding:0 8px;font-family:'Roboto',sans-serif;font-size:13px;color:var(--os);outline:none;min-width:0}
+/* iPad/iPhone Safari gives date boxes a wide built-in minimum width that ignores the field: hold them to it */
+input[type="date"]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;display:block}
+input[type="date"]::-webkit-date-and-time-value{text-align:left;margin:0}
 [data-theme=dark] .sg-in{background:var(--sf2)}
 .sg-in:focus{border-color:var(--p)}
 .rb{height:8px;border-radius:4px;background:var(--sfv);overflow:hidden}
@@ -208,6 +211,24 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
 .manual blockquote{border-left:3px solid var(--p);background:var(--sfv);padding:8px 12px;border-radius:var(--rsm)} .manual blockquote p{margin:0}
 .manual code{font-family:'Roboto Mono',monospace;font-size:12.5px;background:var(--sfv);padding:1px 4px;border-radius:4px}
 .manual hr{border:none;border-top:1px solid var(--olv);margin:16px 0} .manual hr+h2{border-top:none;padding-top:0} .manual a{color:var(--p)}
+/* Upload Sessions: one row per string, opened into its own editor */
+.mi-row{padding:8px 10px;border:1px solid var(--olv);border-radius:var(--rsm);font-size:13px}
+.mi-row.on{border-color:var(--p)}
+.mi-rh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mi-rh .btn{padding:0 8px}
+.mi-pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.mi-pill{font-size:11.5px;border-radius:999px;padding:2px 9px;background:var(--sfv);color:var(--osv);border:1px solid var(--olv)}
+.mi-pill.set{background:var(--pc);color:var(--p);border-color:transparent}
+.mi-pill.warn{background:var(--warnc);color:var(--warn);border-color:transparent}
+.mi-edit{margin-top:8px;padding:10px;border-radius:var(--rsm);background:var(--sfv);display:flex;flex-direction:column;gap:10px}
+.mi-tabs{display:flex;gap:2px;border-bottom:1px solid var(--olv)}
+.mi-tab{font-weight:500;font-size:13px;font-family:inherit;background:none;border:none;color:var(--osv);padding:6px 12px;border-bottom:2px solid transparent;cursor:pointer}
+.mi-tab.on{color:var(--p);border-color:var(--p)}
+.mi-chip{font-family:'Roboto Mono',monospace;font-size:12px;min-width:42px;height:34px;border-radius:9px;border:1px solid var(--ol);background:var(--sf);color:var(--os);cursor:pointer;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;padding:0 6px}
+.mi-chip small{font-size:10px;color:var(--osv)}
+.mi-chip.on{background:var(--pc);border-color:var(--p);color:var(--p)}
+.mi-stats{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;color:var(--osv)}
+.mi-stats b{color:var(--os);font-weight:500}
 .manual img{display:block;max-width:min(100%,420px);height:auto;margin:8px 0 14px;border:1px solid var(--olv);border-radius:12px}
 @media(min-width:701px){#loads-body td,#perf-body td,#firearms-body td{white-space:nowrap}}
 .no-data{display:none;flex-direction:column;align-items:center;justify-content:center;padding:60px 24px;gap:10px;color:var(--osv)}
@@ -489,8 +510,6 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
       <select class="fi" id="p-gun" onchange="perfSearch()"><option value="">Any</option></select>
     </div>
     <button class="btn btn-text btn-sm" onclick="clearPerfFilter()"><span class="mi material-icons-round">filter_alt_off</span>Clear</button>
-    <button class="btn btn-tonal btn-sm" style="margin-left:auto" onclick="openMultiImport()" title="Import several strings from one ShotMarker export at once"><span class="mi material-icons-round">library_add</span>Import sessions</button>
-    <button class="btn btn-tonal btn-sm" onclick="openViewFile()" title="Look at a ShotMarker or Garmin file without saving it"><span class="mi material-icons-round">visibility</span>View file</button>
   </div>
   <div id="perf-sel-bar" style="display:none;background:var(--pc);border-bottom:1px solid var(--ol);padding:8px 16px;display:none;align-items:center;gap:10px;font-size:13px;color:var(--p)">
     <span class="mi material-icons-round" style="font-size:18px">check_circle</span>
@@ -508,7 +527,7 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
       <div class="no-data" id="perf-empty"><span class="mi ms">target</span><p>No performance data yet</p></div>
     </div>
   </div>
-  <button class="fab" onclick="openPerfModal()" id="perf-add-fab"><span class="mi material-icons-round">add</span>Add Session</button>
+  <button class="fab" onclick="openMultiImport()" id="perf-add-fab"><span class="mi material-icons-round">upload</span>Upload Sessions</button>
   <!-- Selection mode FAB (mobile) -->
   <button class="fab" id="perf-compare-fab" style="display:none;background:var(--p)" onclick="openCompare()">
     <span class="mi material-icons-round">compare</span>Compare (<span id="perf-sel-count">0</span>)
@@ -1098,8 +1117,8 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
     <button class="icon-btn" onclick="closeModal('perf-overlay')"><span class="mi material-icons-round">close</span></button>
   </div>
 
-  <!-- ShotMarker import strip -->
-  <div style="padding:10px 16px;border-bottom:1px solid var(--olv);background:var(--sfv);display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex-shrink:0">
+  <!-- ShotMarker import strip (editing only: new sessions come in through Upload sessions) -->
+  <div id="pf-sm-strip" style="padding:10px 16px;border-bottom:1px solid var(--olv);background:var(--sfv);display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex-shrink:0">
     <span class="mi material-icons-round" style="color:var(--p);font-size:20px">my_location</span>
     <div style="flex:1;min-width:0">
       <div style="font-size:13px;font-weight:500">Import from ShotMarker</div>
@@ -1264,8 +1283,8 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
 <div class="overlay modal-lg" id="mi-overlay" onclick="overlayClick(event,'mi-overlay')">
 <div class="modal" style="max-width:760px;width:95vw">
   <div class="mhdr">
-    <div class="mhdr-icon"><span class="mi material-icons-round">library_add</span></div>
-    <div class="mtitle">Import sessions</div>
+    <div class="mhdr-icon"><span class="mi material-icons-round">upload</span></div>
+    <div class="mtitle">Upload sessions</div>
     <button class="icon-btn" onclick="closeModal('mi-overlay')"><span class="mi material-icons-round">close</span></button>
   </div>
   <div class="mbody single-col" style="padding:0;display:block;overflow-y:auto;-webkit-overflow-scrolling:touch">
@@ -1302,6 +1321,7 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
       </div>
     </div>
     <div id="mi-rows" style="padding:10px 16px;display:flex;flex-direction:column;gap:8px"></div>
+    <div style="padding:0 16px 14px"><button class="btn btn-text btn-sm" onclick="miByHand()"><span class="mi material-icons-round">edit_note</span>Add a session by hand (no files)</button></div>
   </div>
   <div class="mfooter">
     <div id="mi-count" style="font-size:12px;color:var(--osv);flex:1"></div>
@@ -1312,46 +1332,6 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
 </div>
 
 <!-- View a file without saving: a friend's string, or a look before importing -->
-<div class="overlay modal-sm" id="vf-overlay" onclick="overlayClick(event,'vf-overlay')">
-<div class="modal">
-  <div class="mhdr">
-    <div class="mhdr-icon"><span class="mi material-icons-round">visibility</span></div>
-    <div class="mtitle">View file</div>
-    <button class="icon-btn" onclick="closeModal('vf-overlay')"><span class="mi material-icons-round">close</span></button>
-  </div>
-  <div class="mbody single-col" style="padding:0;display:block">
-    <div style="padding:10px 16px;font-size:12px;color:var(--osv)">Opens the shot viewer on a file. Nothing is saved: no session, load or rifle is needed.</div>
-  <div style="padding:10px 16px;border-bottom:1px solid var(--olv);background:var(--sfv);display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-    <span class="mi material-icons-round" style="color:var(--p);font-size:20px">my_location</span>
-    <div style="flex:1;min-width:0">
-      <div style="font-size:13px;font-weight:500">ShotMarker export</div>
-      <div style="font-size:11px;color:var(--osv)" id="vf-sm-status">Optional: a .tar export</div>
-    </div>
-    <label class="btn btn-tonal btn-sm" style="cursor:pointer;margin:0">
-      <span class="mi material-icons-round">upload_file</span>Choose archive…
-      <input type="file" accept=".tar" id="vf-sm-file" style="display:none" onchange="vfLoadShotMarker(event)">
-    </label>
-    <button class="btn btn-text btn-sm" onclick="vfClear('sm')"><span class="mi material-icons-round">close</span>Clear</button>
-  </div>
-  <div style="padding:10px 16px;border-bottom:1px solid var(--olv);background:var(--sfv);display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-    <span class="mi material-icons-round" style="color:var(--p);font-size:20px">speed</span>
-    <div style="flex:1;min-width:0">
-      <div style="font-size:13px;font-weight:500">Garmin chronograph</div>
-      <div style="font-size:11px;color:var(--osv)" id="vf-ch-status">Optional: the .xlsx export or a CSV</div>
-    </div>
-    <label class="btn btn-tonal btn-sm" style="cursor:pointer;margin:0">
-      <span class="mi material-icons-round">upload_file</span>Choose file…
-      <input type="file" accept=".xlsx,.csv,text/csv" id="vf-ch-file" style="display:none" onchange="vfLoadChrono(event)">
-    </label>
-    <button class="btn btn-text btn-sm" onclick="vfClear('ch')"><span class="mi material-icons-round">close</span>Clear</button>
-  </div>
-    <div id="vf-strings" style="display:none;padding:10px 16px;flex-direction:column;gap:6px"></div>
-  </div>
-  <div class="mfooter">
-    <button class="btn btn-tonal" onclick="closeModal('vf-overlay')">Close</button>
-    <button class="btn btn-filled" id="vf-open" disabled onclick="vfOpen()"><span class="mi material-icons-round">visibility</span>View</button>
-  </div>
-</div>
 </div>
 
 <!-- Chronograph / ShotMarker alignment prompt -->
@@ -3162,7 +3142,8 @@ function openPerfModal(prefillLot){
   pfResetChrono();
   pfResetSmUI();
   pfSetScoreUI(null);
-  document.getElementById('perf-modal-title').textContent='Add Performance Session';
+  document.getElementById('perf-modal-title').textContent='Add a session by hand';
+  document.getElementById('pf-sm-strip').style.display='none';
   document.getElementById('pf-save-text').textContent='Save Session';
   ['pf-lot','pf-date','pf-shots','pf-dist','pf-vel','pf-sd','pf-es','pf-group','pf-group-x','pf-group-y','pf-notes'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('pf-dist-unit').value='yd';
@@ -3179,6 +3160,7 @@ function editPerformance(id){
   pfResetChrono();
   pfResetSmUI();
   document.getElementById('perf-modal-title').textContent='Edit Performance Session';
+  document.getElementById('pf-sm-strip').style.display='';
   document.getElementById('pf-save-text').textContent='Save Changes';
   document.getElementById('pf-lot').value=row.lot_number||'';
   document.getElementById('pf-firearm').value=row.firearm_id||'';
@@ -5028,7 +5010,7 @@ async function openShotViewer(perfId){
   setLoading(false);
 }
 
-// Show shots in the viewer. perfId is null for a file being viewed without saving (see vfOpen); its shots carry no
+// Show shots in the viewer. perfId is null for a file being viewed without saving (see miPreview); its shots carry no
 // face or distance of their own, so `session` supplies them.
 async function smvShow(title, perfId, perf, shots, chrono, session){
   smvPerfId=perfId; smvChrono=chrono;
@@ -5175,141 +5157,13 @@ ${x.loadParts.length?`<div class="load row"><b>Load</b>${x.loadParts.map(i=>`<sp
 // A friend's string, or a look before importing: the same viewer as a saved session, fed straight from the
 // parse-only upload endpoints, so nothing reaches the database. The files stay loaded until cleared, so another
 // string from the same archive is one click away.
-// A string can be split between loads here too (see Import sessions), to look at one load's shots at a time.
-// vfItems is what is listed: each string, or its parts where split; with no ShotMarker file, each Garmin session.
-let vfSource=[], vfSplit={}, vfSplitOpen={}, vfTabs=[], vfItems=[], vfPick=-1;
-const VF_SM_HINT='Optional: a .tar export', VF_CH_HINT='Optional: the .xlsx export or a CSV';
-
-function openViewFile(){ vfRender(); openModal('vf-overlay'); }
-
-async function vfUpload(path,file){
+// Send a file to the server to be read (nothing is saved): Upload sessions' ShotMarker and Garmin files
+async function readUpload(path,file){
   const form=new FormData(); form.append('file',file);
   const r=await fetch(path,{method:'POST',body:form});
   const d=await r.json().catch(()=>({}));
   if(!r.ok) throw new Error(d.error||'Could not read this file');
   return d;
-}
-
-async function vfLoadShotMarker(event){
-  const file=event.target.files[0]; event.target.value=''; if(!file) return;
-  document.getElementById('vf-sm-status').textContent='Decoding…';
-  try{
-    vfSource=(await vfUpload('/api/shotmarker/upload',file)).filter(s=>s.shots.length);
-    if(!vfSource.length) throw new Error('No shots found in this export');
-    vfSource.forEach(s=>s.shots.forEach(x=>delete x.saved));   // viewing only: whether a shot is saved doesn't matter here
-    vfSource.fileName=file.name; vfSplit={}; vfSplitOpen={};
-  }catch(e){ vfSource=[]; snack(e.message,'err'); }
-  vfSuggestSplits(); vfPick=-1; vfRender();
-}
-
-async function vfLoadChrono(event){
-  const file=event.target.files[0]; event.target.value=''; if(!file) return;
-  document.getElementById('vf-ch-status').textContent='Reading…';
-  try{
-    const d=await vfUpload('/api/chrono/upload',file);
-    vfTabs=d.sessions||[{...d, tab:file.name}];      // a CSV is a single session
-    vfTabs.fileName=file.name;
-  }catch(e){ vfTabs=[]; snack(e.message,'err'); }
-  vfSuggestSplits(); vfPick=-1; vfRender();
-}
-
-function vfClear(which){
-  if(which==='sm'){ vfSource=[]; vfSplit={}; vfSplitOpen={}; } else vfTabs=[];
-  vfSuggestSplits(); vfPick=-1; vfRender();
-}
-
-// Split at each Garmin session that covers part of a string, unless the string was split by hand
-function vfSuggestSplits(){
-  const tabs=vfTabs.map(t=>t.shots), off=chronoClockOffset(vfSource.map(s=>s.shots),tabs);
-  vfSource.forEach((s,pi)=>{
-    if(vfSplit[pi]&&vfSplit[pi].hand) return;
-    const pts=splitPointsFromTabs(s.shots,tabs,off);
-    vfSplit[pi]=new Set(pts);
-    if(pts.length) vfSplitOpen[pi]=true;
-  });
-}
-function vfToggleSplit(pi){ vfSplitOpen[pi]=!vfSplitOpen[pi]; vfRender(); }
-function vfSplitAt(pi,k){
-  const set=vfSplit[pi]||(vfSplit[pi]=new Set());
-  set.has(k)?set.delete(k):set.add(k);
-  set.hand=true;
-  vfPick=-1; vfRender();
-}
-
-function vfBuild(){
-  vfItems=[];
-  if(!vfSource.length){ vfItems=vfTabs.map((t,k)=>({tab:k})); return; }
-  vfSource.forEach((s,pi)=>{
-    const starts=[...(vfSplit[pi]||[])].sort((a,b)=>a-b);
-    if(!starts.length){ vfItems.push({...s, pi, from:0}); return; }
-    [0,...starts].forEach((from,n,arr)=>{
-      const shots=s.shots.slice(from,arr[n+1]??s.shots.length), lab=x=>x.label||'?';
-      vfItems.push({...s, pi, from, part:n+1, parts:arr.length, shots, group_text:null,
-        name:`${s.name||'String '+(pi+1)} · ${lab(shots[0])}–${lab(shots[shots.length-1])}`});
-    });
-  });
-}
-
-function vfRender(){
-  vfBuild();
-  const n=vfSource.length;
-  document.getElementById('vf-sm-status').textContent=n?`${vfSource.fileName} · ${n} string${n===1?'':'s'}`:VF_SM_HINT;
-  document.getElementById('vf-ch-status').textContent=vfTabs.length
-    ?`${vfTabs.fileName} · ${vfTabs.length>1?vfTabs.length+' sessions':vfTabs[0].shots.length+' shots'}${vfTabs[0].date?' · '+vfTabs[0].date:''}`:VF_CH_HINT;
-  if(vfItems.length===1) vfPick=0;
-  const list=document.getElementById('vf-strings');
-  const show=vfItems.length>1||vfSource.length===1;
-  list.style.display=show?'flex':'none';
-  const radio=(i,inner)=>`<label style="display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid ${i===vfPick?'var(--p)':'var(--olv)'};border-radius:var(--rsm);cursor:pointer;font-size:13px;flex-wrap:wrap">
-      <input type="radio" name="vf-pick" ${i===vfPick?'checked':''} onchange="vfPick=${i};vfRender()">${inner}</label>`;
-  list.innerHTML=!show?'':vfItems.map((it,i)=>{
-    if(it.tab!=null){
-      return radio(i,`<strong>${escHtml(miTabLabel(vfTabs[it.tab]))}</strong>`);
-    }
-    const rec=it.shots.filter(sh=>!sh.sighter).length, first=it.shots.find(sh=>sh.ts);
-    const when=first?new Date(first.ts).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
-    const row=radio(i,`<strong>${escHtml(it.name||'String '+(it.pi+1))}</strong>
-      <span style="color:var(--osv);font-size:12px">${it.distance}${it.dist_unit==='y'?'yd':'m'} · ${it.part?it.shots.length:rec} shots</span>
-      ${it.group_text?`<span style="color:var(--p);font-size:12px;font-weight:500">${escHtml(it.group_text)}</span>`:''}
-      <span style="color:var(--osv);font-size:11px;margin-left:auto">${escHtml(when)}</span>`);
-    // The split control goes after a string's last row (its last part, once split)
-    const last=!it.part||it.part===it.parts;
-    if(!last||vfSource[it.pi].shots.length<2) return row;
-    return row+`<div style="display:flex;justify-content:flex-end;margin:-2px 0 4px">
-      <button class="btn btn-text btn-sm" onclick="vfToggleSplit(${it.pi})"><span class="mi material-icons-round">content_cut</span>${it.part?`Split into ${it.parts} loads`:'Split between loads'}</button></div>
-      ${vfSplitOpen[it.pi]?`<div style="margin-bottom:6px">${splitStrip(vfSource[it.pi],vfSplit[it.pi],'vfSplitAt',it.pi,vfTabs.length)}</div>`:''}`;
-  }).join('');
-  document.getElementById('vf-open').disabled=!(vfPick>=0);
-}
-
-async function vfOpen(){
-  const it=vfItems[vfPick]; if(!it) return;
-  if(it.tab!=null){                            // Garmin only
-    const t=vfTabs[it.tab];
-    closeModal('vf-overlay');
-    return smvShow(t.title||vfTabs.fileName, null, null, [], t.shots.map(s=>({...s,sm_idx:null})));
-  }
-  let shots=it.shots.map(s=>({...s})), chrono=[];
-  if(vfTabs.length){
-    const tabs=vfTabs.map(t=>t.shots), off=chronoClockOffset(vfSource.map(s=>s.shots),tabs);
-    let k=matchTabsToStrings([shots],tabs,off)[0];
-    if(k<0&&vfTabs.length===1) k=0;            // one session: let the pairing step decide, as before
-    if(k>=0) chrono=vfTabs[k].shots.map(s=>({...s,sm_idx:null}));
-  }
-  if(chrono.length){
-    // A part of a split string whose every shot pairs by time takes those Garmin shots without asking: the rest
-    // of the session belongs to the string's other parts
-    const tm=it.part?pfChronoTimeMatch(shots,chrono):null;
-    const how=tm&&tm.matched===shots.length?{plan:tm.plan}:await chronoPlan(shots,chrono);
-    if(how===false) return;                  // cancelled: stay on the file picker
-    // Pair as an import would, and leave out chronograph shots that fall outside the string
-    chrono=chrono.filter((c,i)=>{ const j=how.plan.map[i]; if(j!=null) c.sm_idx=shots[j].idx; return !how.plan.outside.has(i); });
-    // A part's sighters that the Garmin has with the part's other shots were shot as part of that load
-    if(it.part&&chrono.some(c=>shots.find(x=>x.idx===c.sm_idx)?.sighter)&&chrono.some(c=>{ const x=shots.find(y=>y.idx===c.sm_idx); return x&&!x.sighter; }))
-      shots=shots.map(x=>({...x, sighter:false}));
-  }
-  closeModal('vf-overlay');
-  await smvShow(`${it.name||'String'} · ${it.distance} ${it.dist_unit==='y'?'yd':'m'}`, null, null, shots, chrono, it);
 }
 
 // ── Help: the user manual ─────────────────────────────────────
@@ -5445,7 +5299,7 @@ function miBuild(){
     });
   });
   miRows=miStrings.map(s=>{
-    const key=s.pi+':'+s.from, r=miRowState[key]||(miRowState[key]={on:!(s.saved&&s.saved.all), lot:'', gun:'', pos:'', tab:-1});
+    const key=s.pi+':'+s.from, r=miRowState[key]||(miRowState[key]=miNewRow(!(s.saved&&s.saved.all)));
     // A part's sighters start out counted when the Garmin has them in a session with the part's other shots:
     // shot as part of that load's group, not to settle the zero
     if(r.sighters==null&&s.part) r.sighters=miTabs.some(t=>{
@@ -5488,11 +5342,11 @@ async function miLoadShotMarker(event){
   const file=event.target.files[0]; event.target.value=''; if(!file) return;
   document.getElementById('mi-sm-status').textContent='Decoding…';
   try{
-    miSource=(await vfUpload('/api/shotmarker/upload',file)).filter(s=>s.shots.length);
+    miSource=(await readUpload('/api/shotmarker/upload',file)).filter(s=>s.shots.length);
     if(!miSource.length) throw new Error('No shots found in this export');
     miSplit={}; miSplitOpen={}; miRowState={};
     // Strings already saved can't be ticked; one split between loads (some shots saved) starts unticked
-    miSource.forEach(s=>{ miRowState[miSource.indexOf(s)+':0']={on:!s.saved, lot:'', gun:'', pos:'', tab:-1}; });
+    miSource.forEach((s,pi)=>{ miRowState[pi+':0']=miNewRow(!s.saved); });
     document.getElementById('mi-sm-status').textContent=`${file.name} · ${miSource.length} string${miSource.length===1?'':'s'}`;
   }catch(e){ miSource=[]; snack(e.message,'err'); document.getElementById('mi-sm-status').textContent='A .tar export: every string in it is listed'; }
   miSuggestSplits(); miBuild(); miAutoMatch(); miRender();
@@ -5502,7 +5356,7 @@ async function miLoadGarmin(event){
   const file=event.target.files[0]; event.target.value=''; if(!file) return;
   document.getElementById('mi-ch-status').textContent='Reading…';
   try{
-    const d=await vfUpload('/api/chrono/upload',file);
+    const d=await readUpload('/api/chrono/upload',file);
     miTabs=d.sessions||[{...d, tab:file.name}];      // a CSV is a single session
     document.getElementById('mi-ch-status').textContent=`${file.name} · ${miTabs.length} session${miTabs.length===1?'':'s'}`;
   }catch(e){ miTabs=[]; snack(e.message,'err'); document.getElementById('mi-ch-status').textContent='Optional: the .xlsx export (one tab per session) or a CSV, matched to the strings by time'; }
@@ -5577,6 +5431,62 @@ function miTabLabel(t){
 }
 function localDate(ts){ const d=new Date(ts); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 
+// A listed string's own settings. Blank means "as above" (load, rifle, position) or "as ShotMarker has it"
+// (distance, unit, face, date). excl: shot idx left out, never saved.
+function miNewRow(on){
+  return {on, lot:'', gun:'', pos:'', tab:-1, excl:new Set(), open:false, view:'shots', dist:'', unit:'', face:'', date:'', notes:'', useScore:null};
+}
+function miSmUnit(s){ return s.dist_unit==='y'?'yd':'m'; }
+function miDist(s,r){ return r.dist!==''?+r.dist:s.distance; }
+function miUnit(s,r){ return r.unit||miSmUnit(s); }
+function miFace(s,r){ return r.face||s.face_id; }
+function miDistChanged(s,r){ return +miDist(s,r)!==+s.distance||miUnit(s,r)!==miSmUnit(s); }
+// Use score follows the distance until ticked or unticked by hand: a string shot at another distance than
+// ShotMarker was set to has a score that doesn't mean much
+function miUseScore(s,r){ return r.useScore??!miDistChanged(s,r); }
+// The shots a row saves: its unsaved shots, less those left out; a split part's sighters can count as record shots
+function miSel(s,r){
+  const sel=miShots(s).filter(x=>!r.excl.has(x.idx));
+  return s.part&&r.sighters?sel.map(x=>({...x, sighter:false})):sel;
+}
+// Garmin shots a row saves: paired with the string as a whole, then those paired with left-out shots dropped
+function miChronoFor(s,r){
+  if(r.tab<0) return [];
+  const all=miShots(s), c=miTabs[r.tab].shots, a=autoChronoPlan(all,c);
+  return c.map((x,k)=>({...x, sm_idx:a.plan.map[k]!=null?all[a.plan.map[k]].idx:null}))
+    .filter((x,k)=>!a.plan.outside.has(k)&&!(x.sm_idx!=null&&r.excl.has(x.sm_idx)));
+}
+function miStats(s,r){
+  const rec=miSel(s,r).filter(x=>!x.sighter), unit=settingsCache.perf_angle||'MOA';
+  const d=miDist(s,r), yd=miUnit(s,r)==='m'?d*1.09361:d;
+  let g=0; const xy=rec.filter(x=>x.x_mm!=null&&x.y_mm!=null);
+  for(let i=0;i<xy.length;i++) for(let j=i+1;j<xy.length;j++) g=Math.max(g,Math.hypot(xy[i].x_mm-xy[j].x_mm,xy[i].y_mm-xy[j].y_mm));
+  return {n:rec.length, group:xy.length>1?mmToAngular(g,yd,unit):null, unit, score:scoreOf(rec,s.face_id)};
+}
+function miSet(i,k,v){ miRows[i][k]=v; miRender(); }
+function miToggleShot(i,idx){ const e=miRows[i].excl; e.has(idx)?e.delete(idx):e.add(idx); miRender(); }
+// Record / Sighters / All / None, as in the shot viewer
+function miQuick(i,which){
+  const s=miStrings[i], r=miRows[i], keep=x=>which==='all'||(which==='record'&&!x.sighter)||(which==='sighters'&&x.sighter);
+  r.excl=new Set(miShots(s).filter(x=>!keep(x)).map(x=>x.idx)); miRender();
+}
+
+// Open a row in the shot viewer as it would be saved, without saving: exports and the speed chart work as usual,
+// and closing the viewer comes back to this dialog as it was
+async function miPreview(i){
+  const s=miStrings[i], r=miRows[i];
+  const shots=miSel(s,r).map(x=>({...x}));
+  if(!shots.length){ snack('No shots ticked in this string','err'); return; }
+  await smvShow(`${s.name||'String'} · ${miDist(s,r)} ${miUnit(s,r)}`, null, null, shots, miChronoFor(s,r),
+    {face_id:miFace(s,r), distance:miDist(s,r), dist_unit:miUnit(s,r)==='yd'?'y':'m', bullet_d_mm:s.bullet_d_mm});
+}
+function miPreviewTab(k){
+  const t=miTabs[k];
+  smvShow(t.title||miTabLabel(t), null, null, [], t.shots.map(x=>({...x,sm_idx:null})));
+}
+// Adding a session by hand: the form without the ShotMarker part (it's here)
+function miByHand(){ closeModal('mi-overlay'); openPerfModal(); }
+
 function miRender(){
   const n=miStrings.length;
   document.getElementById('mi-defaults').style.display=n?'':'none';
@@ -5589,58 +5499,96 @@ function miRender(){
   const lots=allLoads.filter(l=>l.lot_number).map(l=>[l.lot_number,l.lot_number]);
   const guns=allFirearms.map(f=>[f.id,f.name]);
   const poss=[...document.getElementById('pf-position').options].filter(o=>o.value).map(o=>[o.value,o.textContent]);
-  document.getElementById('mi-rows').innerHTML=miStrings.map((s,i)=>{
-    const r=miRows[i], shots=miShots(s), first=shots.find(x=>x.ts)||s.shots.find(x=>x.ts);
-    const rec=(shots.length?shots:s.shots).filter(x=>!x.sighter||(s.part&&r.sighters)).length;
+  const faces=Object.keys(SM_FACES).map(k=>[k,faceName(k)]);
+  const pill=(t,kind)=>`<span class="mi-pill${kind?' '+kind:''}">${escHtml(t)}</span>`;
+  const btn=(icon,label,click,title)=>`<button class="btn btn-text btn-sm" onclick="${click}"${title?` title="${title}"`:''}><span class="mi material-icons-round">${icon}</span>${label}</button>`;
+  // Garmin file but no ShotMarker file: each Garmin session can be looked at
+  if(!n&&miTabs.length){
+    document.getElementById('mi-rows').innerHTML=`<div style="font-size:12px;color:var(--osv)">Garmin sessions only. To save one, use <b>Add a session by hand</b> below.</div>`+
+      miTabs.map((t,k)=>`<div class="mi-row"><div class="mi-rh"><strong>${escHtml(miTabLabel(t))}</strong><span style="margin-left:auto"></span>${btn('visibility','Preview',`miPreviewTab(${k})`)}</div></div>`).join('');
+  }else document.getElementById('mi-rows').innerHTML=miStrings.map((s,i)=>{
+    const r=miRows[i], shots=miShots(s), st=miStats(s,r), first=shots.find(x=>x.ts)||s.shots.find(x=>x.ts);
     const done=s.saved?s.saved.sessions.map(x=>x.lot_number||'a session').join(', '):'';
     const full=s.saved&&s.saved.all;
     const when=first?new Date(first.ts).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
-    const head=`<label style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;cursor:${full?'default':'pointer'}">
-        <input type="checkbox" ${r.on?'checked':''} ${full?'disabled':''} onchange="miRows[${i}].on=this.checked;miRender()">
+    const head=`<div class="mi-rh">
+        <input type="checkbox" ${r.on?'checked':''} ${full?'disabled':''} onchange="miSet(${i},'on',this.checked)" aria-label="Save ${escHtml(s.name||'string '+(i+1))}">
         <strong>${escHtml(s.name||'String '+(i+1))}</strong>
-        <span style="color:var(--osv);font-size:12px">${s.distance}${s.dist_unit==='y'?'yd':'m'} · ${rec} shots</span>
-        ${s.group_text&&!s.saved&&!s.part?`<span style="color:var(--p);font-size:12px;font-weight:500">${escHtml(s.group_text)}</span>`:''}
-        <span style="color:var(--osv);font-size:11px;margin-left:auto">${escHtml(when)}</span></label>`;
+        <span style="color:var(--osv);font-size:12px">${miDist(s,r)} ${miUnit(s,r)} · ${full?s.shots.filter(x=>!x.sighter).length:st.n} shots</span>
+        ${s.group_text&&!s.saved&&!s.part&&!r.excl.size?`<span style="color:var(--p);font-size:12px;font-weight:500">${escHtml(s.group_text)}</span>`:''}
+        <span style="color:var(--osv);font-size:11px;margin-left:auto">${escHtml(when)}</span>
+        ${full?'':btn('visibility','Preview',`miPreview(${i})`,'Open in the shot viewer without saving')+btn(r.open?'expand_less':'edit',r.open?'Done':'Edit',`miSet(${i},'open',${!r.open})`)}
+      </div>`;
     // The split control sits on a string's first row (its first part, once split)
     const lead=!s.part||s.part===1, src=miSource[s.pi];
     const split=lead&&!(src.saved&&src.saved.all)&&src.shots.length>1?`<div style="display:flex;justify-content:flex-end;margin-top:2px">
         <button class="btn btn-text btn-sm" onclick="miToggleSplit(${s.pi})" title="Split this string between loads"><span class="mi material-icons-round">content_cut</span>${s.part?`Split into ${s.parts} loads`:'Split between loads'}</button></div>
         ${miSplitOpen[s.pi]?miSplitStrip(s.pi):''}`:'';
-    const sighters=s.part&&s.shots.some(x=>x.sighter&&!x.saved)?`<label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--osv);margin-top:6px;cursor:pointer">
-        <input type="checkbox" ${r.sighters?'checked':''} onchange="miRows[${i}].sighters=this.checked;miRender()"> Count the sighters in this part as record shots</label>`:'';
-    if(full) return `<div style="padding:8px 10px;border:1px solid var(--olv);border-radius:var(--rsm);font-size:13px"><div style="opacity:.55">${head}
+    if(full) return `<div class="mi-row"><div style="opacity:.55">${head}
       <div style="font-size:12px;color:var(--osv);margin-top:4px">Already saved${s.part?'':' as '+escHtml(done)}</div></div>${split}</div>`;
-    const part=s.saved&&!s.part?`<div style="font-size:12px;color:var(--warn);margin-top:4px">${s.saved.shots} of ${s.shots.length} shots already saved (${escHtml(done)}). Importing takes the other ${shots.length}.</div>`:'';
-    let garmin='';
-    if(miTabs.length){
-      let note='';
-      if(r.tab>=0){
-        const c=miTabs[r.tab].shots, a=autoChronoPlan(shots,c), paired=a.plan.map.filter(j=>j!=null).length;
-        // Another string on the same Garmin session: fine, unless they would both take some of the same shots
-        const mine=miChronoTakes(i), shared=miRows.map((x,j)=>j!==i&&x.on&&x.tab===r.tab?j:-1).filter(j=>j>=0);
-        const clash=shared.filter(j=>[...miChronoTakes(j)].some(k=>mine.has(k)));
-        const nm=j=>miStrings[j].name||'string '+(j+1);
-        note=`<span style="font-size:11px;color:${a.weak||clash.length?'var(--warn)':'var(--osv)'}">${paired} of ${c.length} paired by ${a.how}`+
-          (clash.length?`: some of the same Garmin shots go to ${clash.map(nm).join(', ')}, pick the right session for each`
-          :a.weak?': check it in the viewer':shared.length?' (the rest belong to other strings)':'')+`</span>`;
-      }
-      garmin=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">
-        <label class="sg-f" style="flex:1 1 200px"><span>Garmin</span>${sel([[-1,'— none —'],...miTabs.map((t,k)=>{
+    const part=s.saved&&!s.part?`<div style="font-size:12px;color:var(--warn);margin-top:4px">${s.saved.shots} of ${s.shots.length} shots already saved (${escHtml(done)}). Saving takes the other ${shots.length}.</div>`:'';
+    // Garmin pairing note, and whether two strings would take the same Garmin shots
+    let gNote='', gWarn=false, gLabel='Garmin: none';
+    if(miTabs.length&&r.tab>=0){
+      const c=miTabs[r.tab].shots, a=autoChronoPlan(shots,c), paired=a.plan.map.filter(j=>j!=null).length;
+      const mine=miChronoTakes(i), shared=miRows.map((x,j)=>j!==i&&x.on&&x.tab===r.tab?j:-1).filter(j=>j>=0);
+      const clash=shared.filter(j=>[...miChronoTakes(j)].some(k=>mine.has(k)));
+      const nm=j=>miStrings[j].name||'string '+(j+1);
+      gWarn=a.weak||clash.length>0;
+      gNote=`${paired} of ${c.length} paired by ${a.how}`+(clash.length?`: some of the same Garmin shots go to ${clash.map(nm).join(', ')}, pick the right session for each`
+        :a.weak?': check it with Preview':shared.length?' (the rest belong to other strings)':'');
+      gLabel=`Garmin ${miTabLabel(miTabs[r.tab]).split(' · ')[0]} · ${paired} paired`;
+    }
+    const recAll=shots.filter(x=>!x.sighter).length;
+    const pills=r.open?'':`<div class="mi-pills">${[
+      pill('Load: '+(r.lot||`as above (${lotName(top.lot)})`), r.lot?'set':''),
+      r.gun?pill('Rifle: '+gunName(r.gun),'set'):'', r.pos?pill('Position: '+r.pos,'set'):'',
+      miTabs.length?pill(gLabel, gWarn?'warn':''):'',
+      r.excl.size?pill(`${shots.length-r.excl.size} of ${shots.length} shots`,'set'):'',
+      miDistChanged(s,r)?pill(`Distance: ${miDist(s,r)} ${miUnit(s,r)}`,'set'):'',
+      r.face&&r.face!==s.face_id?pill('Face: '+faceName(r.face),'set'):'',
+      r.date?pill('Date: '+r.date,'set'):'',
+      !miUseScore(s,r)?pill('Score not used','warn'):'',
+      s.part&&r.sighters?pill('Sighters count'):'',
+    ].join('')}</div>`;
+    let editor='';
+    if(r.open){
+      const tab=(k,t)=>`<button class="mi-tab${r.view===k?' on':''}" data-view="${k}" onclick="miSet(${i},'view',this.dataset.view)">${t}</button>`;
+      let body='';
+      if(r.view==='shots') body=`<div style="font-size:12px;color:var(--osv)">Tap a shot to leave it out; left-out shots aren't saved. Sighters are kept but don't count toward the score.</div>
+        <div style="display:flex;flex-wrap:wrap;gap:4px">${shots.map(x=>{ const on=!r.excl.has(x.idx);
+          return `<button class="mi-chip${on?' on':''}" onclick="miToggleShot(${i},${x.idx})" aria-pressed="${on}">${escHtml(x.label||'?')}<small>${escHtml(String(x.score??''))}</small></button>`; }).join('')}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">${[['record','Record'],['sighters','Sighters'],['all','All'],['none','None']].map(([k,t])=>`<button class="btn btn-tonal btn-sm" data-q="${k}" onclick="miQuick(${i},this.dataset.q)">${t}</button>`).join('')}</div>
+        <div class="mi-stats"><span><b>${st.n}</b> of ${recAll} record shots</span>${st.group!=null?`<span>Group <b>${st.group} ${st.unit}</b></span>`:''}${st.score?`<span>Score <b>${escHtml(st.score)}</b></span>`:''}${s.group_text&&!s.part?`<span>SM score <b>${escHtml(s.group_text)}</b></span>`:''}</div>
+        ${s.part&&shots.some(x=>x.sighter)?`<label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--osv);cursor:pointer">
+          <input type="checkbox" ${r.sighters?'checked':''} onchange="miSet(${i},'sighters',this.checked)"> Count the sighters in this part as record shots</label>`:''}
+        ${split}`;
+      if(r.view==='details') body=`<div style="display:flex;gap:8px;flex-wrap:wrap">
+          <label class="sg-f" style="flex:1 1 130px"><span>Load</span>${sel([['',`As above (${lotName(top.lot)})`],...lots],r.lot,`miSet(${i},'lot',this.value)`)}</label>
+          <label class="sg-f" style="flex:1 1 130px"><span>Rifle</span>${sel([['',`As above (${gunName(top.gun)})`],...guns],r.gun,`miSet(${i},'gun',this.value)`)}</label>
+          <label class="sg-f" style="flex:1 1 150px"><span>Position</span>${sel([['',`As above (${posName(top.pos)})`],...poss],r.pos,`miSet(${i},'pos',this.value)`)}</label>
+          <label class="sg-f" style="flex:1 1 130px"><span>Date</span><input class="sg-in" type="date" value="${escHtml(r.date||(first?localDate(first.ts):''))}" onchange="miSet(${i},'date',this.value)"></label>
+          <label class="sg-f" style="flex:1 1 90px"><span>Distance</span><input class="sg-in" type="number" inputmode="decimal" value="${miDist(s,r)}" onchange="miSet(${i},'dist',this.value===''||+this.value===+miStrings[${i}].distance?'':this.value)"></label>
+          <label class="sg-f" style="flex:0 1 80px"><span>Unit</span>${sel([['yd','yd'],['m','m']],miUnit(s,r),`miSet(${i},'unit',this.value===miSmUnit(miStrings[${i}])?'':this.value)`)}</label>
+          <label class="sg-f" style="flex:1 1 170px"><span>Target face</span>${sel(faces.some(([k])=>k===miFace(s,r))?faces:[[miFace(s,r),miFace(s,r)],...faces],miFace(s,r),`miSet(${i},'face',this.value===miStrings[${i}].face_id?'':this.value)`)}</label>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" ${miUseScore(s,r)?'checked':''} onchange="miSet(${i},'useScore',this.checked)"> Use score${st.score?` <b>(${escHtml(st.score)})</b>`:''}</label>
+        <div style="font-size:11px;color:var(--osv)">${miDistChanged(s,r)&&r.useScore==null?`The distance isn't the ${s.distance} ${miSmUnit(s)} ShotMarker was set to, so the score isn't used unless you tick it. `:''}${r.face&&r.face!==s.face_id?`Saving scores the shots again on ${escHtml(faceName(r.face))} and keeps ShotMarker's own score.`:'A different target face scores the shots again when saved.'}</div>
+        <label class="sg-f"><span>Notes</span><input class="sg-in" value="${escHtml(r.notes)}" placeholder="Notes…" onchange="miRows[${i}].notes=this.value"></label>`;
+      if(r.view==='garmin') body=miTabs.length?`<label class="sg-f"><span>Garmin session</span>${sel([[-1,'— none —'],...miTabs.map((t,k)=>{
           const others=miRows.map((x,j)=>j!==i&&x.tab===k?miStrings[j].name||'string '+(j+1):null).filter(Boolean);
           return [k, miTabLabel(t)+(others.length?` (also on ${others.join(', ')})`:'')];
-        })],r.tab,`miRows[${i}].tab=+this.value;miRender()`)}</label>${note}</div>`;
+        })],r.tab,`miSet(${i},'tab',+this.value)`)}</label>${gNote?`<div style="font-size:12px;color:${gWarn?'var(--warn)':'var(--osv)'}">${escHtml(gNote)}</div>`:''}
+        <div style="font-size:11px;color:var(--osv)">The Garmin shots follow the shots ticked on the Shots tab.</div>`
+        :`<div style="font-size:12px;color:var(--osv)">No Garmin file loaded. Choose one at the top to pair muzzle velocities.</div>`;
+      editor=`<div class="mi-edit"><div class="mi-tabs">${tab('shots','Shots')}${tab('details','Details')}${tab('garmin','Garmin')}</div>${body}</div>`;
     }
-    return `<div style="padding:8px 10px;border:1px solid ${r.on?'var(--p)':'var(--olv)'};border-radius:var(--rsm);font-size:13px">${head}${part}${split}${sighters}
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px${r.on?'':';opacity:.5'}">
-        <label class="sg-f" style="flex:1 1 120px"><span>Load</span>${sel([['',`As above (${lotName(top.lot)})`],...lots],r.lot,`miRows[${i}].lot=this.value;miRender()`)}</label>
-        <label class="sg-f" style="flex:1 1 120px"><span>Rifle</span>${sel([['',`As above (${gunName(top.gun)})`],...guns],r.gun,`miRows[${i}].gun=this.value;miRender()`)}</label>
-        <label class="sg-f" style="flex:1 1 150px"><span>Position</span>${sel([['',`As above (${posName(top.pos)})`],...poss],r.pos,`miRows[${i}].pos=this.value;miRender()`)}</label>
-      </div>${garmin}</div>`;
+    return `<div class="mi-row${r.on?' on':''}">${head}${part}${pills}${editor}</div>`;
   }).join('');
   const k=miRows.filter(r=>r.on).length;
   document.getElementById('mi-count').textContent=n?`${k} of ${n} selected`:'';
   document.getElementById('mi-save').disabled=!k;
-  document.getElementById('mi-save').innerHTML=`<span class="mi material-icons-round">save</span>Import${k?' '+k:''}`;
+  document.getElementById('mi-save').innerHTML=`<span class="mi material-icons-round">save</span>Save${k?' '+k:''}`;
 }
 
 // Garmin shots a string would take from its session (paired, or inside its time span), for spotting two strings
@@ -5660,28 +5608,25 @@ async function miSave(){
   let done=0;
   try{
     for(const {s,r} of jobs){
-      const shots=miShots(s), first=shots.find(x=>x.ts);
-      // Load development: a part's sighters can be shots of its load
-      const send=r.sighters?shots.map(x=>({...x, sighter:false})):shots;
+      const send=miSel(s,r), all=miShots(s), first=all.find(x=>x.ts);
+      if(!send.length) continue;                 // every shot left out: nothing to save
+      const dist=miDist(s,r), unit=miUnit(s,r);
       const perf=await api('POST','/api/performance',{
         lot_number:r.lot||top.lot, firearm_id:(r.gun||top.gun)||null, position:(r.pos||top.pos)||null,
-        date:first?localDate(first.ts):new Date().toISOString().slice(0,10),
-        distance:s.distance, distance_unit:s.dist_unit==='y'?'yd':'m', group_unit:settingsCache.perf_angle||'MOA'});
-      await api('POST',`/api/performance/${perf.id}/shots`,{shots:send, face_id:s.face_id, distance:s.distance, dist_unit:s.dist_unit, bullet_d_mm:s.bullet_d_mm});
-      if(r.tab>=0){
-        const c=miTabs[r.tab].shots, a=autoChronoPlan(shots,c);
-        // Paired as a single import would pair them; shots outside the string (a warm-up, another string, or
-        // the part of a split string saved before) are left out
-        const ch=c.map((x,k)=>({...x, sm_idx:a.plan.map[k]!=null?shots[a.plan.map[k]].idx:null})).filter((_,k)=>!a.plan.outside.has(k));
-        await api('POST',`/api/performance/${perf.id}/chrono`,{shots:ch});
-      }
+        date:r.date||(first?localDate(first.ts):new Date().toISOString().slice(0,10)), notes:r.notes||null,
+        distance:dist, distance_unit:unit, group_unit:settingsCache.perf_angle||'MOA'});
+      await api('POST',`/api/performance/${perf.id}/shots`,{shots:send, face_id:s.face_id, distance:dist, dist_unit:unit==='yd'?'y':'m',
+        bullet_d_mm:s.bullet_d_mm, use_score:miUseScore(s,r), resync:miDistChanged(s,r), face_override:r.face||null});
+      // Paired as a single import would pair them; Garmin shots outside the string, or paired with shots left
+      // out, are left out too
+      if(r.tab>=0) await api('POST',`/api/performance/${perf.id}/chrono`,{shots:miChronoFor(s,r)});
       // So a retry after an error can't save it twice
-      shots.forEach(x=>x.saved=true);
+      send.forEach(x=>{ const o=all.find(y=>y.idx===x.idx); if(o) o.saved=true; });
       s.saved={shots:s.shots.length, all:true, sessions:[...(s.saved?s.saved.sessions:[]), {id:perf.id, lot_number:perf.lot_number, date:perf.date}]};
       r.on=false;
       done++;
     }
-    snack(`Imported ${done} session${done===1?'':'s'}`,'ok');
+    snack(`Saved ${done} session${done===1?'':'s'}`,'ok');
     closeModal('mi-overlay'); miSource=[]; miSplit={}; miSplitOpen={}; miRowState={}; miStrings=[]; miRows=[]; miTabs=[];
     document.getElementById('mi-sm-status').textContent='A .tar export: every string in it is listed';
     miClearGarmin();

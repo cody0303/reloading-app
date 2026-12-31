@@ -602,6 +602,15 @@ call(ns["save_perf_shots"], {"shots": realC["shots"], "face_id": "NRA_MR1", "dis
                              "bullet_d_mm": realC["bullet_d_mm"]}, rp)
 r0 = row(rp)
 check("an import records the face it was scored on and has no re-score", r0["orig_face"] == "NRA_MR1" and r0["rescore_text"] is None and r0["score_text"] == "191-5X", r0)
+# Upload Sessions: a face picked before saving scores the shots again; a distance picked redoes their MOA
+ro = call(ns["create_performance"], {"lot_number": "RS1", "distance": 300, "distance_unit": "yd", "group_unit": "MOA"})["id"]
+call(ns["save_perf_shots"], {"shots": realC["shots"], "face_id": "NRA_MR1", "distance": 300, "dist_unit": "y", "bullet_d_mm": realC["bullet_d_mm"],
+                             "face_override": "NRA_MR1FC", "resync": True, "use_score": False}, ro)
+rr = row(ro)
+check("upload: a face picked before saving re-scores, keeping the device score",
+      rr["score_text"] == "191-5X" and rr["rescore_face"] == "NRA_MR1FC" and rr["rescore_total"] is not None and rr["use_score"] == 0, rr)
+s0 = con.execute("SELECT x_mm, x_moa, distance FROM shotmarker_shots WHERE performance_id=? AND x_mm IS NOT NULL LIMIT 1", (ro,)).fetchone()
+check("upload: a distance picked before saving redoes the shots' MOA", s0["distance"] == 300 and abs(s0["x_moa"] - s0["x_mm"] / (0.29088822 * 300 * 0.9144)) < 0.01, tuple(s0))
 
 request.method = "PUT"
 up = call(ns["update_performance"], {"lot_number": "RS1", "distance": 600, "distance_unit": "yd", "group_unit": "MOA", "face_id": "NRA_MR1FC"}, rp)
