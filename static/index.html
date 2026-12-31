@@ -1219,8 +1219,8 @@ tbody tr.sel td{background:color-mix(in srgb,var(--p) 9%,var(--sf))}
       </div>
       <div class="field"><input class="finput" type="number" step=".001" id="pf-group-x" placeholder=" "><label class="flabel">Group X (horizontal)</label></div>
       <div class="field"><input class="finput" type="number" step=".001" id="pf-group-y" placeholder=" "><label class="flabel">Group Y (vertical)</label></div>
-      <div class="f-section">ShotMarker score</div>
-      <div class="f-full" style="display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap">
+      <div class="f-section" id="pf-score-head">ShotMarker score</div>
+      <div class="f-full" id="pf-score-row" style="display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap">
         <label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;color:var(--os)">
           <input type="checkbox" id="pf-use-score" checked style="width:16px;height:16px;accent-color:var(--p)">
           Use score <b id="pf-score-text"></b>
@@ -2548,6 +2548,7 @@ let pfSmSessions=[], pfSmSelected=null;
 
 function pfResetSmUI(){
   pfSmSessions=[]; pfSmSelected=null; pfShotSelected=new Set(); pfLastShotClick=null;
+  pfScoreFromSelection(null);
   document.getElementById('pf-sm-status').textContent='Upload an archive to auto-fill date, distance, and shot data';
   document.getElementById('pf-sm-btn-text').textContent='Choose archive…';
   document.getElementById('pf-sm-clear').style.display='none';
@@ -2786,6 +2787,7 @@ function pfUpdateFromSelection(){
   const tt=stringTiming(sel);
   if(tt) statsHtml+=`<span title="${TIMING_TIP}">First to last shot <b>${fmtSec(tt.seconds)}</b></span>`;
   const sc=importScore(session,sel);
+  pfScoreFromSelection(sc);
   const statsEl=document.getElementById('pf-live-stats');
   if(statsEl) statsEl.innerHTML=(sc?importScoreSpans(sc):'')+statsHtml;
   if(pfChrono) pfChronoFollowShots();
@@ -3124,6 +3126,19 @@ function pfSetScoreUI(row){
     ?'Unticks itself if the distance is changed afterwards. Changing the target face scores the shots again on the new face and keeps ShotMarker\'s own score.'+re
     :(row?'No ShotMarker score is saved for this session.':'');
   pfOrig=row?{dist:row.distance,unit:row.distance_unit||'yd',face:row.face_id||'',use:row.use_score!==0}:null;
+  // Adding: nothing to show until a ShotMarker string is picked (see pfScoreFromSelection)
+  ['pf-score-head','pf-score-row'].forEach(id=>document.getElementById(id).style.display=row?'':'none');
+}
+// Adding a session from a ShotMarker string: the score its ticked shots will get, which can be left out
+function pfScoreFromSelection(sc){
+  if(perfEditId) return;
+  const cb=document.getElementById('pf-use-score'), score=sc&&(sc.checked||null);
+  ['pf-score-head','pf-score-row'].forEach(id=>document.getElementById(id).style.display=sc?'':'none');
+  cb.disabled=!score;
+  document.getElementById('pf-score-text').textContent=score?`(${score})`:'';
+  document.getElementById('pf-score-note').textContent=score
+    ?'The score of the shots ticked above. Untick it to keep it out of match scores and records, for example when the string wasn\'t shot at the distance the target face is meant for.'
+    :sc?'No record shots ticked, so no score.':'';
 }
 
 function pfScoreGuard(){
@@ -3221,6 +3236,7 @@ async function savePerformance(){
         distance:pfSmSelected.distance,
         dist_unit:pfSmSelected.dist_unit,
         bullet_d_mm:pfSmSelected.bullet_d_mm,
+        use_score:document.getElementById('pf-use-score').checked,
       };
       await api('POST',`/api/performance/${pid}/shots`,payload);
     }

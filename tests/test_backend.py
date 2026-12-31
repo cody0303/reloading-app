@@ -93,6 +93,9 @@ r = row(sid)
 check("import stores score text/total and trusts it", (r["score_text"], r["score_total"], r["use_score"]) == ("37-1X", 37, 1), r)
 lst = [x for x in call(ns["list_performance"]) if x["id"] == sid][0]
 check("list includes the target face", lst["face_id"] == "NRA_MR1")
+pn = call(ns["create_performance"], {"lot_number": "S1", "distance": 600, "distance_unit": "yd"})
+call(ns["save_perf_shots"], {"shots": shots, "face_id": "NRA_MR1", "distance": 600, "dist_unit": "y", "use_score": False}, pn["id"])
+check("adding with Use score unticked keeps the score but doesn't use it", (row(pn["id"])["score_text"], row(pn["id"])["use_score"]) == ("37-1X", 0))
 g600 = r["group_size"]
 check("group size saved at 600 yd", g600 and g600 > 0, g600)
 

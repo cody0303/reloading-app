@@ -1825,10 +1825,12 @@ def save_perf_shots(pid):
              face_id, distance, dist_unit, bullet]
         )
 
-    # A fresh import means the score is the device's original again, so it's trusted
+    # A fresh import means the score is the device's original again, so it's trusted, unless the person adding
+    # the session unticked "Use score"
     _store_score(conn, pid)
-    conn.execute("UPDATE performance SET use_score=1, orig_face=?, rescore_text=NULL, rescore_total=NULL, rescore_face=NULL WHERE id=?",
-                 (face_id or None, pid))
+    use = 0 if data.get("use_score") is False else 1
+    conn.execute("UPDATE performance SET use_score=?, orig_face=?, rescore_text=NULL, rescore_total=NULL, rescore_face=NULL WHERE id=?",
+                 (use, face_id or None, pid))
 
     # Auto-update performance stats from selected record shots
     stats = compute_stats(shots)
