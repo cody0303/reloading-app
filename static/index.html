@@ -4954,7 +4954,7 @@ function smUpdateStats(barId, shots, opts={}){
     }
   }
   const line=inner=>`<div style="display:flex;gap:12px;flex-wrap:wrap;width:100%">${inner}</div>`;
-  const label=t=>`<span style="min-width:52px;color:var(--p);font-weight:500">${t}</span>`;
+  const label=t=>`<span class="sb-l" style="min-width:52px;color:var(--p);font-weight:500">${t}</span>`;
   let rows=line(html);
   if(opts.muzzle&&opts.muzzle.length) rows+=line(label('Muzzle')+velSpans(opts.muzzle,['Avg','SD','ES']));
   if(targetHtml) rows+=line(label('Target')+targetHtml);
@@ -5026,19 +5026,24 @@ async function smvShow(title, perfId, perf, shots, chrono, session){
 function smvExportParts(){
   const title=document.getElementById('sm-view-title').textContent;
   // One line per row of the stats bar: its loose items share the first line, each labelled row (Muzzle, Target, ...) gets its own
-  const stats=[], loose=[], txt=el=>el.innerText.replace(/\s+/g,' ').trim();
+  // rows: the same as lists of items, labelled rows with their label first and labelled, for the report's layout
+  const stats=[], rows=[], loose=[], txt=el=>el.innerText.replace(/\s+/g,' ').trim();
   for(const el of document.getElementById('smv-stats-bar').children){
-    if(el.tagName==='DIV') stats.push([...el.children].map(txt).filter(Boolean).join('   '));
+    if(el.tagName==='DIV'){
+      const items=[...el.children].map(txt).filter(Boolean), lab=el.firstElementChild?.classList.contains('sb-l');
+      stats.push(items.join('   ')); rows.push(lab?{label:items[0], items:items.slice(1)}:{label:'', items});
+    }
     else loose.push(txt(el));
   }
-  if(loose.length) stats.unshift(loose.filter(Boolean).join('   '));
+  if(loose.length){ stats.unshift(loose.filter(Boolean).join('   ')); rows.unshift({label:'', items:loose.filter(Boolean)}); }
   const load=document.getElementById('smv-load-bar');
   const loadText=load.style.display==='none'?'':load.innerText.replace(/^Load\s*/,'Load: ').replace(/\s*\n\s*/g,' · ').replace('Load: · ','Load: ').trim();
   const p=allPerf.find(x=>x.id===smvPerfId);
   const first=smvShots.find(x=>x.ts);
   const date=p&&p.date?p.date:first?new Date(first.ts).toLocaleDateString():'';
   const rifle=p&&p.firearm_name||'';
-  return {title, stats, loadText, sub:[date, rifle].filter(Boolean).join(' · '), img:document.getElementById('smv-canvas')};
+  const loadParts=load.style.display==='none'?[]:[...load.children].slice(1).map(txt).filter(Boolean);
+  return {title, stats, rows, loadText, loadParts, sub:[date, rifle].filter(Boolean).join(' · '), img:document.getElementById('smv-canvas')};
 }
 function smvFileName(ext){
   return (document.getElementById('sm-view-title').textContent||'session').replace(/[^\w.-]+/g,'_').replace(/^_+|_+$/g,'')+'.'+ext;
@@ -5070,8 +5075,23 @@ function smvExportImage(){
   ctx.drawImage(src,0,head);
   ctx.fillStyle='#1b1b1f';
   lines.forEach((l,i)=>ctx.fillText(l,pad,head+src.height+pad/2+i*fs*1.35,W-2*pad));
-  const a=document.createElement('a'); a.download=smvFileName('png'); a.href=C.toDataURL('image/png'); a.click();
+  const url=C.toDataURL('image/png'), name=smvFileName('png');
+  // iPhone and iPad save a download to Files; the share sheet has "Save Image", which puts it in Photos. The file
+  // is built synchronously so the share still counts as part of the tap (Safari refuses it otherwise).
+  const bin=atob(url.split(',')[1]), bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+  const file=new File([bytes],name,{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})&&isTouch()){
+    navigator.share({files:[file]}).catch(e=>{ if(e.name!=='AbortError') smvDownload(url,name); });
+    return;
+  }
+  smvDownload(url,name);
 }
+function smvDownload(url,name){
+  const a=document.createElement('a'); a.download=name; a.href=url; a.click();
+}
+// A touch device (phone or tablet), where the share sheet is the natural way to keep a picture
+function isTouch(){ return window.matchMedia('(pointer:coarse)').matches; }
 
 function smvExportReport(){
   const x=smvExportParts();
@@ -5097,7 +5117,10 @@ function smvExportReport(){
   body{font-family:system-ui,sans-serif;color:#1b1b1f;background:#fff;margin:24px auto;max-width:800px;padding:0 16px}
   h1{font-size:20px;margin:0 0 2px} .sub{color:#5f5f66;font-size:13px;margin-bottom:12px}
   img{display:block;max-width:100%;max-height:60vh;margin:0 auto 12px;border:1px solid #ddd}
-  .stats div{font-size:13px;margin:2px 0} .load{font-size:12px;color:#5f5f66;margin:6px 0 14px}
+  .stats{display:grid;gap:6px;font-size:13px;margin-bottom:10px}
+  .row{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:baseline} .row b{font-weight:600;min-width:64px;color:#2457c5}
+  .load{font-size:12px;color:#5f5f66;margin:0 0 16px;padding-top:8px;border-top:1px solid #e3e3e8}
+  .load b{color:#1b1b1f}
   table{border-collapse:collapse;width:100%;font-size:12px} th,td{border-bottom:1px solid #e3e3e8;padding:4px 6px;text-align:left}
   th{background:#f4f4f7} .bar{margin-bottom:16px} button{font:inherit;padding:6px 14px;cursor:pointer}
   @media print{.bar{display:none} body{margin:0} img{max-height:none;width:70%}}
@@ -5105,8 +5128,8 @@ function smvExportReport(){
 <div class="bar"><button onclick="print()">Print / save as PDF</button></div>
 <h1>${e(x.title)}</h1><div class="sub">${e(x.sub)}</div>
 <img src="${img}" alt="Target">
-<div class="stats">${x.stats.map(l=>`<div>${e(l)}</div>`).join('')}</div>
-${x.loadText?`<div class="load">${e(x.loadText)}</div>`:''}
+<div class="stats">${x.rows.map(r=>`<div class="row">${r.label?`<b>${e(r.label)}</b>`:''}${r.items.map(i=>`<span>${e(i)}</span>`).join('')}</div>`).join('')}</div>
+${x.loadParts.length?`<div class="load row"><b>Load</b>${x.loadParts.map(i=>`<span>${e(i)}</span>`).join('')}</div>`:''}
 <table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
 <tbody>${rows.map(r=>`<tr>${r.map(v=>`<td>${e(String(v))}</td>`).join('')}</tr>`).join('')}</tbody></table>
 </body></html>`);
