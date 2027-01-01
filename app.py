@@ -1823,6 +1823,7 @@ def print_label(load_id):
 PAPER_IN = {"letter": (8.5, 11.0), "legal": (8.5, 14.0), "tabloid": (11.0, 17.0), "a4": (8.27, 11.69), "a3": (11.69, 16.54)}
 TGT_MARGIN, TGT_MARK = 0.4, 0.5      # inches: the edge printers can't reach, and the corner mark's size
 TGT_TOP, TGT_BOTTOM = 1.45, 1.0      # inches kept clear for the heading and for the scale bar
+TGT_LABEL_GRAY = 0.15                # ring numbers on the black: dark gray, as lighter ones are taken for holes in a photo
 TGT_TICK = 0.3                      # inches: the alignment marks at the middle of each edge
 
 def target_layout(face, scale, nra, cal_in, paper):
@@ -1912,7 +1913,7 @@ def target_pdf():
         band = (rg["r"] - inner) * MM
         size = min(14.0, band * (0.5 if i else 0.4))
         if size >= 5:
-            c.setFillColor(colors.white if rg.get("dark") else colors.black)
+            c.setFillColor(colors.Color(*(TGT_LABEL_GRAY,) * 3) if rg.get("dark") else colors.black)
             c.setFont("Helvetica-Bold", size)
             x = cx if i == 0 else cx + (inner + rg["r"]) / 2 * MM
             c.drawCentredString(x, cy - size * 0.35, str(rg["score"]))
