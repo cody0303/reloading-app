@@ -384,6 +384,9 @@ def face_keep(img, center, half_mm, rings=None):
     keep &= r < half_mm
     inner = 0.0
     for rg in sorted(rings or [], key=lambda q: q["r"]):
+        if str(rg["score"]) == "X":                     # no official face prints a number in the X ring
+            inner = rg["r"]
+            continue
         mid, half = (inner + rg["r"]) / 2, min(6.0, (rg["r"] - inner) * 0.4)
         for sx in (-1, 1):
             x0, x1 = int(center[0] + (sx * mid - half) * PX), int(center[0] + (sx * mid + half) * PX)
