@@ -1,0 +1,331 @@
+"""Finds new bullet holes in stills from a fixed camera near the target. NumPy only, so it runs in Termux.
+
+Every still is straightened to a square-on view of the target (Plane), lined up with the reference picture (the paper
+moves in the wind), and compared with it. What has changed, is about the size of a bullet, and is still there on the
+next look is a new hole. Positions are mm from the center, x to the right and y up, as in the reloading app."""
+import numpy as np
+
+MAX_SIDE = 900           # px across the straightened view: enough for a .224 hole to be 10 px or more on a 21 in face
+MIN_FIT = 0.75           # a still whose printing matches the reference less than this is skipped
+MAX_PX = 3.6             # px per mm, at most
+
+
+def homography(src, dst):
+    """The 3x3 matrix taking four src points to four dst points. ValueError if three are in a line."""
+    A, b = [], []
+    for (x, y), (u, v) in zip(src, dst):
+        A += [[x, y, 1, 0, 0, 0, -u * x, -u * y], [0, 0, 0, x, y, 1, -v * x, -v * y]]
+        b += [u, v]
+    A = np.array(A, float)
+    if np.linalg.matrix_rank(A) < 8:
+        raise ValueError("The four points don't make a usable shape")
+    return np.append(np.linalg.solve(A, np.array(b, float)), 1).reshape(3, 3)
+
+
+class Plane:
+    """Where the target is in the picture, from the top, right, bottom and left of the black's edge. Four points
+    fix the camera's angle exactly, which a center and a radius would not."""
+
+    def __init__(self, points, black_r, view_r):
+        R = black_r
+        self.to_img = homography([(0, R), (R, 0), (0, -R), (-R, 0)], points)      # mm -> picture
+        self.view_r = float(view_r)
+        self.px = min(MAX_PX, MAX_SIDE / (2 * self.view_r))
+        self.side = int(2 * self.view_r * self.px)
+        ax = (np.arange(self.side) + 0.5) / self.px - self.view_r
+        self.X, self.Y = np.meshgrid(ax.astype(np.float32), -ax.astype(np.float32))
+
+    def to_px(self, x, y):
+        return (x + self.view_r) * self.px - 0.5, (self.view_r - y) * self.px - 0.5
+
+    def to_mm(self, i, j):
+        return (i + 0.5) / self.px - self.view_r, self.view_r - (j + 0.5) / self.px
+
+    def straighten(self, gray, move=None, at=None):
+        """The square-on view. `move` is the paper's movement since the reference (see register); `at` picks out
+        some of the points."""
+        X, Y = at or (self.X, self.Y)
+        if move is not None:
+            a, b, c, d, e, f = move
+            X, Y = X + a + b * X + c * Y, Y + d + e * X + f * Y
+        H = self.to_img.astype(np.float32)
+        w = H[2, 0] * X + H[2, 1] * Y + H[2, 2]
+        return sample(gray, (H[0, 0] * X + H[0, 1] * Y + H[0, 2]) / w, (H[1, 0] * X + H[1, 1] * Y + H[1, 2]) / w)
+
+
+def sample(a, x, y):
+    """Bilinear lookup; outside the picture takes the nearest edge."""
+    h, w = a.shape
+    x, y = np.clip(x, 0, w - 1.001), np.clip(y, 0, h - 1.001)
+    x0, y0 = x.astype(np.int32), y.astype(np.int32)
+    fx, fy = x - x0, y - y0
+    i, f = y0 * w + x0, a.ravel()
+    return ((f[i] * (1 - fx) + f[i + 1] * fx) * (1 - fy) + (f[i + w] * (1 - fx) + f[i + w + 1] * fx) * fy).astype(np.float32)
+
+
+def box(a, r):
+    """Mean over a (2r+1) square."""
+    if r < 1:
+        return a
+    for ax in (0, 1):
+        p = np.pad(a, [(r + 1, r) if k == ax else (0, 0) for k in (0, 1)], mode="edge")
+        c = np.cumsum(p, axis=ax, dtype=np.float64)
+        n = a.shape[ax]
+        hi, lo = [slice(None)] * 2, [slice(None)] * 2
+        hi[ax], lo[ax] = slice(2 * r + 1, 2 * r + 1 + n), slice(0, n)
+        a = ((c[tuple(hi)] - c[tuple(lo)]) / (2 * r + 1)).astype(np.float32)
+    return a
+
+
+def detail(a, r):
+    """The picture with its lighting taken out: log brightness less its surroundings'."""
+    L = np.log(a + 10)
+    return L - box(L, r)
+
+
+class Register:
+    """How the paper has moved since the reference, as (a, b, c, d, e, f): x += a + bx + cy, y += d + ex + fy, in mm.
+    Gauss-Newton on detail() so sun and shade don't pull it about, coarse to fine, on a grid of points near printed
+    edges. Points that don't fit (new holes, a fly) are left out."""
+    LEVELS = ((14, 9), (5, 6), (1, 3))                      # blur, and every how many px
+
+    def __init__(self, plane, ref):
+        self.plane, self.levels = plane, []
+        D = detail(ref, int(12 * plane.px))
+        R = plane.view_r
+        for r, step in self.LEVELS:
+            B = box(D, r)
+            gy, gx = np.gradient(B)
+            s = (slice(step, -step, step),) * 2
+            gx, gy, X, Y = gx[s] * plane.px, -gy[s] * plane.px, plane.X[s], plane.Y[s]
+            g = np.hypot(gx, gy)
+            on = g > np.percentile(g, 60)
+            gx, gy, X, Y = (v[on] for v in (gx, gy, X, Y))
+            J = np.stack([gx, gx * X / R, gx * Y / R, gy, gy * X / R, gy * Y / R, np.ones_like(X)], -1)
+            self.levels.append((r, X, Y, B[s][on], J))
+        # picture px per mm, to blur the picture as much as the reference was
+        h, w = ref.shape
+        p = np.array([[0, 10, 0], [0, 0, 10], [1, 1, 1]], float)
+        q = plane.to_img @ p
+        q = q[:2] / q[2]
+        self.scale = float(np.sqrt(abs(np.linalg.det(q[:, 1:] - q[:, :1]))) / 10)
+
+    def __call__(self, gray, start=None):
+        """(movement, fit): fit is how well the printing lines up afterwards, 1 at best. Tried from no movement and
+        from the last one, since paper swings back as often as it drifts."""
+        D, best = detail(gray, int(12 * self.scale)), (None, -1.0)
+        blurred = [box(D, int(round(l[0] * self.scale / self.plane.px))) for l in self.levels]
+        for m in [np.zeros(6)] + ([np.array(start, float)] if start is not None else []):
+            m = self._fit(blurred, m)
+            _, X, Y, want, _ = self.levels[-1]
+            got = self.plane.straighten(blurred[-1], m, (X, Y))
+            q = float(np.corrcoef(got, want)[0, 1])
+            if q > best[1]:
+                best = (m, q)
+            if q > 0.9:
+                break
+        return best
+
+    def _fit(self, blurred, m):
+        R = self.plane.view_r
+        for (r, X, Y, want, J), C in zip(self.levels, blurred):
+            for _ in range(10):
+                e = self.plane.straighten(C, m, (X, Y)) - want
+                e0 = e - np.median(e)
+                lim = max(0.02, 2.5 * 1.48 * float(np.median(np.abs(e0))))
+                w = np.maximum(0, 1 - (e0 / lim) ** 2) ** 2                # Tukey's weights
+                A = (J * w[:, None]).T @ J
+                A = A.astype(np.float64) + np.eye(7) * (1e-4 * np.trace(A) / 7 + 1e-9)
+                d = np.linalg.solve(A, (J * w[:, None]).T @ e0)[:6]
+                d[[1, 2, 4, 5]] /= R
+                m = m - d
+                if np.abs(d[[0, 3]]).max() < 0.01 and np.abs(d[[1, 2, 4, 5]]).max() * R < 0.02:
+                    break
+        return m
+
+
+def spots(mask):
+    """Connected areas of a mask, as (row, column) index arrays."""
+    h, w = mask.shape
+    todo, out = set(np.flatnonzero(mask).tolist()), []
+    while todo:
+        stack, got = [todo.pop()], []
+        while stack:
+            i = stack.pop()
+            got.append(i)
+            for j in (i - 1, i + 1, i - w, i + w, i - w - 1, i - w + 1, i + w - 1, i + w + 1):
+                if j in todo:
+                    todo.discard(j)
+                    stack.append(j)
+        got = np.array(got)
+        out.append((got // w, got % w))
+    return out
+
+
+def erode_dilate(m):
+    """Clears specks and hairlines: a 3x3 opening."""
+    n = box(m.astype(np.float32), 1) > 0.99
+    return box(n.astype(np.float32), 1) > 0.05
+
+
+class Detector:
+    def __init__(self, plane, bullet_mm, confirm=2):
+        self.plane, self.bullet = plane, bullet_mm
+        self.hole = bullet_mm * plane.px                     # px across
+        self.confirm = confirm
+        self.ref = self.move = None
+        self.frames, self.pending, self.stale = [], [], 0
+        self.known = np.zeros((plane.side,) * 2, bool)       # where there are holes already
+        r = self.hole / 2
+        k = int(np.ceil(r))
+        yy, xx = np.mgrid[-k:k + 1, -k:k + 1]
+        self.disc = (np.hypot(xx, yy) <= r).astype(np.float32)
+
+    def start(self, grays):
+        """Takes the reference from a few stills. Holes already in the paper are part of it and never count."""
+        first = self.plane.straighten(grays[0])
+        reg = Register(self.plane, first)
+        fits = [(g,) + reg(g) for g in grays[1:]]
+        lined = [first] + [self.plane.straighten(g, m) for g, m, q in fits if q > MIN_FIT]
+        self.ref = np.median(lined, axis=0).astype(np.float32)
+        self.register = Register(self.plane, self.ref)
+        self.frames, self.pending, self.move, self.stale = [], [], None, 0
+
+    def look(self, gray):
+        """One still. Returns {state, holes: [(x_mm, y_mm)], view}; state is 'ok', or 'blocked' while something big
+        is in the way or the camera has been knocked."""
+        self.move, self.fit = self.register(gray, self.move)
+        if self.fit < MIN_FIT:                                   # this still can't be lined up: leave it out
+            self.move = None
+            return {"state": "blocked", "holes": [], "view": self.plane.straighten(gray)}
+        view = self.plane.straighten(gray, self.move)
+        self.frames = (self.frames + [view])[-3:]
+        if len(self.frames) < 3:
+            return {"state": "ok", "holes": [], "view": view}
+        now = np.median(self.frames, axis=0).astype(np.float32)
+        change, hidden, now = self._changes(now)
+        if change.mean() > 0.04:
+            self.pending = []
+            return {"state": "blocked", "holes": [], "view": view}
+        cands, other = self._holes(change, hidden)
+        kept = []
+        for c in cands:
+            was = next((p for p in self.pending if np.hypot(p[0] - c[0], p[1] - c[1]) < 0.4 * self.hole), None)
+            kept.append((c[0], c[1], was[2] + 1 if was else 1))
+        new = [p for p in kept if p[2] >= self.confirm]
+        self.pending = [p for p in kept if p[2] < self.confirm]
+        for x, y, _ in new:
+            self._adopt(now, x, y)
+        # Light drifts through a string. The reference follows it slowly, but never where something may be a hole.
+        if not self.pending and not new:
+            calm = ~(box(change.astype(np.float32), 3) > 0)
+            self.ref[calm] += 0.1 * (now[calm] - self.ref[calm])
+            # A change that isn't a hole (a shadow's edge, a lifted corner) and stays is taken in after a while
+            self.stale = self.stale + 1 if other.any() else 0
+            if self.stale >= 8:
+                near = box(other.astype(np.float32), 3) > 0
+                self.ref[near] = now[near]
+                self.stale = 0
+        return {"state": "ok", "holes": [self.plane.to_mm(x, y) for x, y, _ in new], "view": view}
+
+    def _adopt(self, now, x, y):
+        """Makes a found hole part of the reference, so it isn't found again."""
+        n = self.plane.side
+        k = int(np.ceil(self.hole * 1.1))
+        x0, x1, y0, y1 = max(0, int(x) - k), min(n, int(x) + k + 2), max(0, int(y) - k), min(n, int(y) + k + 2)
+        self.ref[y0:y1, x0:x1] = now[y0:y1, x0:x1]
+        yy, xx = np.mgrid[y0:y1, x0:x1]
+        self.known[y0:y1, x0:x1] |= np.hypot(xx - x, yy - y) <= self.hole / 2
+
+    def _changes(self, now):
+        """(mask of what changed, pixels where a change couldn't be seen, `now` in the reference's light)."""
+        a, b = box(self.ref, 1), box(now, 1)
+        dark = a < (np.percentile(a[::7, ::7], 5) + np.percentile(a[::7, ::7], 95)) / 2
+        light = self._light(a, b, dark)
+        now, b = now / light, b / light
+        # Edges never line up perfectly. A pixel counts only when it's outside the range of the reference around it.
+        lo, hi = a.copy(), a.copy()
+        p = np.pad(a, 1, mode="edge")
+        n = a.shape[0]
+        for dy in (0, 1, 2):
+            for dx in (0, 1, 2):
+                q = p[dy:dy + n, dx:dx + n]
+                np.minimum(lo, q, lo)
+                np.maximum(hi, q, hi)
+        d, raw = np.maximum(lo - b, b - hi), np.abs(b - a)
+        cut = np.empty_like(a)
+        for where, floor in ((dark, 9.0), (~dark, 20.0)):
+            v = raw[where][::13]
+            cut[where] = max(floor, 6 * float(np.median(v)) if v.size else floor)
+        return erode_dilate(d > cut), hi - lo > cut, now
+
+    def _light(self, a, b, dark):
+        """How much brighter each place is than in the reference: the middle value of the change around it, which a
+        hole is too small to sway and a shadow's slope passes through. Black and white paper apart, since glare
+        lifts the black more."""
+        q = max(2, int(self.hole / 3.5))
+        n = a.shape[0] // q
+        small = lambda v: v[:n * q, :n * q].reshape(n, q, n, q).mean((1, 3))
+        A, B, D = small(a), small(b), small(dark.astype(np.float32))
+        ratio, out = (B + 4) / (A + 4), np.empty_like(a)
+        g = (np.arange(a.shape[0], dtype=np.float32) + 0.5) / q - 0.5
+        GX, GY = np.meshgrid(g, g)
+        maps = []
+        for part in (D > 0.95, D < 0.05):
+            v = np.pad(np.where(part, ratio, np.inf), 4, constant_values=np.inf)
+            w = np.sort(np.lib.stride_tricks.sliding_window_view(v, (9, 9)).reshape(n, n, 81), -1)
+            k = np.isfinite(w).sum(-1)
+            m = np.take_along_axis(w, (k // 2)[..., None], -1)[..., 0]
+            maps.append(np.where((k > 8) & np.isfinite(m), m, np.nan))
+        for where, m, other in ((dark, maps[0], maps[1]), (~dark, maps[1], maps[0])):
+            m = np.where(np.isnan(m), other, m)              # a white number in the black has the black's light
+            m = np.where(np.isnan(m), 1, m).astype(np.float32)
+            out[where] = sample(m, GX[where], GY[where])
+        return out
+
+    def _holes(self, change, hidden):
+        """Places where a bullet-sized disc explains the change: ([(x, y)], mask of changes that aren't holes)."""
+        one, out, other = self.disc.sum(), [], np.zeros_like(change)
+        k, n = self.disc.shape[0] // 2, self.plane.side
+        # A printed line across a hole cuts the change in two, so pieces with a small gap are taken together
+        for ys, xs in spots(box(change.astype(np.float32), max(1, int(0.17 * self.hole))) > 0):
+            real = change[ys, xs]
+            ys, xs = ys[real], xs[real]
+            if len(ys) < 0.2 * one:
+                continue
+            y0, x0 = max(0, ys.min() - 2 * k), max(0, xs.min() - 2 * k)
+            y1, x1 = min(n, ys.max() + 2 * k + 1), min(n, xs.max() + 2 * k + 1)
+            if len(ys) > 8 * one or max(y1 - y0, x1 - x0) > 14 * k:
+                other[ys, xs] = True
+                continue
+            left = np.zeros((y1 - y0, x1 - x0), np.float32)
+            left[ys - y0, xs - x0] = 1
+            left[self.known[y0:y1, x0:x1]] = 0           # a change inside an old hole is only a flap of paper
+            # A disc gains by covering change and loses by covering paper that hasn't changed. Over a printed line,
+            # where a change can't be seen, it loses nothing, nor over an old hole: a bullet that clips one only changes the part that was still paper.
+            cost = np.where(left > 0, 0, np.where((self.known | hidden)[y0:y1, x0:x1], 0, 0.5)).astype(np.float32)
+            got = []
+            while len(got) < 4:
+                cover, loss = disc_sum(left, self.disc), disc_sum(cost, self.disc)
+                s = cover - loss
+                best = s.max()
+                j, i = np.unravel_index(int(np.argmax(s)), s.shape)
+                if cover[j, i] < (0.25 if not got else 0.45) * one or best < 0.15 * one:
+                    break
+                yy, xx = np.nonzero(s > best - 0.04 * one)          # the middle of the equally good places
+                near = np.hypot(yy - j, xx - i) < k
+                j, i = yy[near].mean(), xx[near].mean()
+                got.append((i + x0, j + y0))
+                gy, gx = np.mgrid[0:left.shape[0], 0:left.shape[1]]
+                left[np.hypot(gx - i, gy - j) < 1.3 * self.hole / 2] = 0
+            if got:
+                out += got
+            else:
+                other[ys, xs] = True
+        return out, other
+
+
+def disc_sum(a, disc):
+    k = disc.shape[0] // 2
+    w = np.lib.stride_tricks.sliding_window_view(np.pad(a, k), disc.shape)
+    return np.tensordot(w, disc, axes=([2, 3], [0, 1]))
