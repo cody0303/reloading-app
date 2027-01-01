@@ -1823,6 +1823,7 @@ def print_label(load_id):
 PAPER_IN = {"letter": (8.5, 11.0), "legal": (8.5, 14.0), "tabloid": (11.0, 17.0), "a4": (8.27, 11.69), "a3": (11.69, 16.54)}
 TGT_MARGIN, TGT_MARK = 0.4, 0.5      # inches: the edge printers can't reach, and the corner mark's size
 TGT_TOP, TGT_BOTTOM = 1.45, 1.0      # inches kept clear for the heading and for the scale bar
+TGT_TICK = 0.3                      # inches: the alignment marks at the middle of each edge
 
 def target_layout(face, scale, nra, cal_in, paper):
     """Where everything goes on the page, in inches from the bottom left. Ring radii stay in mm.
@@ -1926,10 +1927,21 @@ def target_pdf():
                  (TGT_MARGIN, H - TGT_MARGIN - TGT_MARK), (W - TGT_MARGIN - TGT_MARK, H - TGT_MARGIN - TGT_MARK)):
         c.setFillColor(colors.black); c.rect(x * IN, y * IN, TGT_MARK * IN, TGT_MARK * IN, stroke=0, fill=1)
         c.setFillColor(colors.white); c.rect((x + 0.15) * IN, (y + 0.15) * IN, 0.2 * IN, 0.2 * IN, stroke=0, fill=1)
-    # Heading
+    # Alignment marks: short lines at the middle of each edge, in line with the aim point
+    c.setStrokeColor(colors.black); c.setLineWidth(1)
+    for x0, y0, x1, y1 in ((L["cx"], H - TGT_MARGIN, L["cx"], H - TGT_MARGIN - TGT_TICK),
+                           (L["cx"], TGT_MARGIN, L["cx"], TGT_MARGIN + TGT_TICK),
+                           (TGT_MARGIN, L["cy"], TGT_MARGIN + TGT_TICK, L["cy"]),
+                           (W - TGT_MARGIN, L["cy"], W - TGT_MARGIN - TGT_TICK, L["cy"])):
+        c.line(x0 * IN, y0 * IN, x1 * IN, y1 * IN)
+    # Heading, kept clear of the top mark
     tx, ty = (TGT_MARGIN + TGT_MARK + 0.2) * IN, (H - TGT_MARGIN - 0.2) * IN
-    c.setFillColor(colors.black); c.setFont("Helvetica-Bold", 12)
-    c.drawString(tx, ty, f"{face['name']} at {dist_txt}")
+    title = f"{face['name']} at {dist_txt}"
+    size = 12
+    while size > 8 and c.stringWidth(title, "Helvetica-Bold", size) > cx - 0.12 * IN - tx:
+        size -= 0.5
+    c.setFillColor(colors.black); c.setFont("Helvetica-Bold", size)
+    c.drawString(tx, ty, title)
     c.setFont("Helvetica", 7.5); c.setFillColor(colors.HexColor("#555555"))
     how = "Full size" if abs(scale - 1) < 1e-6 else f"Scaled x{scale:.3f}"
     if L["shrink"]:
@@ -1962,7 +1974,7 @@ def target_pdf():
             c.drawCentredString(bx + i * step * IN, by + 0.16 * IN, str(i // per))
     c.drawString(bx + length * IN + 4, by + 0.16 * IN, unit_txt)
     c.setFillColor(colors.HexColor("#555555"))
-    c.drawCentredString(W / 2 * IN, by - 0.18 * IN,
+    c.drawRightString(cx - 0.12 * IN, by - 0.18 * IN,              # left of the bottom mark
         f"Print at Actual size (100%). This bar should measure exactly {'10 cm' if metric else '4 in'}.")
     c.showPage(); c.save(); buf.seek(0)
     name = re.sub(r"[^A-Za-z0-9]+", "_", f"target {face['name']} {dist_txt}").strip("_")
