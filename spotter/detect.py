@@ -5,7 +5,7 @@ moves in the wind), and compared with it. What has changed, is about the size of
 next look is a new hole. Positions are mm from the center, x to the right and y up, as in the reloading app."""
 import numpy as np
 
-MAX_SIDE = 900           # px across the straightened view: enough for a .224 hole to be 10 px or more on a 21 in face
+MAX_SIDE = 700           # px across the straightened view: a .224 hole is still 7 px or more on a 21 in face, and a look is about 1.5x quicker than at 900
 MIN_FIT = 0.75           # a still whose printing matches the reference less than this is skipped
 MAX_PX = 3.6             # px per mm, at most
 
@@ -301,7 +301,11 @@ def paper_mask(ref, plane, black_r):
             break
         outside = grown
     inner = ~outside
-    inner = box((inner).astype(np.float32), 2) > 0.999        # keep 2 coarse px (a few mm) off the paper's edge
+    # Open by about 30 mm: a strip of bright wall or board touching the paper, narrower than that, is cut off. Then keep 2
+    # coarse px (a few mm) off the paper's edge.
+    R = max(3, int(round(30 * plane.px / 3)))
+    eroded = box(inner.astype(np.float32), R) > 1 - 0.5 / (2 * R + 1) ** 2
+    inner = box(eroded.astype(np.float32), R - 2) > 0.5 / (2 * R - 3) ** 2
     keep = np.zeros_like(inner)                                 # only the piece that holds the middle of the target
     keep[n // 2 - 3:n // 2 + 4, n // 2 - 3:n // 2 + 4] = True
     keep &= inner
