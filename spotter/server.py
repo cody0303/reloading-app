@@ -36,8 +36,8 @@ def value(s, face):
 
 
 class Spotter:
-    def __init__(self, data_dir, interval=1.5):
-        self.data_dir, self.interval = data_dir, interval
+    def __init__(self, data_dir, interval=0.5, confirm=2):
+        self.data_dir, self.interval, self.confirm = data_dir, interval, confirm
         self.lock = threading.Lock()
         self.phase = "setup"            # setup -> starting (taking the reference) -> live
         self.face_key = self.plane = self.det = None
@@ -73,7 +73,7 @@ class Spotter:
         if phase == "starting":
             self.ref_frames.append(gray)
             if len(self.ref_frames) >= FRAMES_FOR_REFERENCE:
-                det = Detector(self.plane, self.bullet, black_r=black_r(self.face()))
+                det = Detector(self.plane, self.bullet, confirm=self.confirm, black_r=black_r(self.face()))
                 det.start(self.ref_frames)
                 view = self.plane.straighten(self.ref_frames[0])
                 self.ref_frames = []
@@ -95,17 +95,39 @@ class Spotter:
         self.view_rev += 1
 
     def run(self, source):
-        """The loop for the real thing: a still, then the wait."""
+        """The loop for the real thing. One thread keeps taking stills, another works on the newest one, so the camera's
+        wait doesn't add to the work, and a slow look never falls behind: stills it missed are dropped."""
+        newest, wake = {"raw": None, "n": 0}, threading.Condition()
+
+        def failed(e):
+            with self.lock:
+                self.camera_ok, self.error = False, str(e)[:200]
+
+        def grab():
+            while True:
+                t = time.time()
+                try:
+                    raw = source()
+                except Exception as e:                  # the camera dropped
+                    failed(e)
+                    time.sleep(2)
+                    continue
+                with wake:
+                    newest["raw"], newest["n"] = raw, newest["n"] + 1
+                    wake.notify()
+                time.sleep(max(0.0, self.interval - (time.time() - t)))
+
+        threading.Thread(target=grab, daemon=True).start()
+        done = 0
         while True:
-            t = time.time()
+            with wake:
+                while newest["n"] == done:
+                    wake.wait()
+                raw, done = newest["raw"], newest["n"]
             try:
-                self.step(source())
-            except Exception as e:                      # the camera dropped, or sent something that isn't a picture
-                with self.lock:
-                    self.camera_ok, self.error = False, str(e)[:200]
-                time.sleep(2)
-                continue
-            time.sleep(max(0.0, self.interval - (time.time() - t)))
+                self.step(raw)
+            except Exception as e:                      # the camera sent something that isn't a picture
+                failed(e)
 
     # ---- shots
     def _add(self, x, y, auto):
@@ -393,12 +415,75 @@ def focus_lock_for(url):
     return lock
 
 
+def mjpeg_source(url):
+    """A function returning the newest picture of a camera's MJPEG stream, waiting for one that's new. The stream is read by
+    its own thread, so the picture is never older than a frame or two, and nothing waits for a still to be taken."""
+    full, headers, tls = camera_parts(url)
+    got, wake = {"raw": None, "n": 0, "err": None}, threading.Condition()
+
+    def reader():
+        while True:
+            try:
+                resp = urllib.request.urlopen(urllib.request.Request(full, headers=headers), timeout=10, context=tls)
+                buf = b""
+                while True:
+                    chunk = resp.read1(65536) if hasattr(resp, "read1") else resp.read(65536)
+                    if not chunk:
+                        raise ConnectionError("the stream ended")
+                    buf += chunk
+                    while True:
+                        a = buf.find(b"\xff\xd8")
+                        if a < 0:
+                            buf = buf[-1:]
+                            break
+                        size = None
+                        h = buf.rfind(b"Content-Length:", max(0, a - 300), a)
+                        if h >= 0:
+                            try:
+                                size = int(buf[h + 15:buf.index(b"\r", h)])
+                            except ValueError:
+                                size = None
+                        if size:
+                            if len(buf) < a + size:
+                                break
+                            frame, buf = buf[a:a + size], buf[a + size:]
+                        else:
+                            b = buf.find(b"\xff\xd9", a + 2)
+                            if b < 0:
+                                break
+                            frame, buf = buf[a:b + 2], buf[b + 2:]
+                        with wake:
+                            got["raw"], got["n"], got["err"] = frame, got["n"] + 1, None
+                            wake.notify_all()
+            except Exception as e:
+                with wake:
+                    got["err"] = str(e) or type(e).__name__
+                    wake.notify_all()
+                time.sleep(2)
+
+    threading.Thread(target=reader, daemon=True).start()
+    seen = [0]
+
+    def newest():
+        with wake:
+            end = time.time() + 15
+            while got["n"] == seen[0] and not got["err"] and time.time() < end:
+                wake.wait(1.0)
+            if got["n"] == seen[0]:
+                raise RuntimeError(got["err"] or "no pictures from the stream in 15 s")
+            seen[0] = got["n"]
+            return got["raw"]
+    return newest
+
+
 def sources(args):
     """(a function returning the next still's bytes, extra routes for the sim)"""
     if args.camera:
         base, headers, tls = camera_parts(args.camera)
         req = urllib.request.Request(base, headers=headers)
         return lambda: urllib.request.urlopen(req, timeout=8, context=tls).read(), None
+    if args.stream:
+        return mjpeg_source(args.stream), None
     if args.folder:
         files = sorted(os.path.join(args.folder, f) for f in os.listdir(args.folder) if f.lower().endswith((".jpg", ".jpeg", ".png")))
         pos = [0]
@@ -432,16 +517,18 @@ if __name__ == "__main__":
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--camera", help="URL that returns the current picture, e.g. http://127.0.0.1:8080/shot.jpg")
     ap.add_argument("--keep", metavar="DIR", help="also save every still in this folder, so a run can be replayed with --folder")
+    g.add_argument("--stream", help="URL of the camera's MJPEG video, e.g. http://127.0.0.1:4444/video/mjpeg: the newest frame, with no wait for a still")
     g.add_argument("--folder", help="a folder of stills, replayed in name order")
     g.add_argument("--sim", metavar="FACE", help="made-up stills of a target face such as NRA_MR31")
     ap.add_argument("--data", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "data"))
     ap.add_argument("--port", type=int, default=5070)
-    ap.add_argument("--interval", type=float, default=1.5, help="seconds between stills")
+    ap.add_argument("--interval", type=float, default=0.5, help="least seconds between stills")
+    ap.add_argument("--confirm", type=int, default=2, help="looks a change must last before it counts as a hole (1 is quicker, 2 is steadier)")
     a = ap.parse_args()
-    sp = Spotter(a.data, a.interval)
+    sp = Spotter(a.data, a.interval, a.confirm)
     source, routes = sources(a)
-    if a.camera:
-        sp.focus = focus_lock_for(a.camera)
+    if a.camera or a.stream:
+        sp.focus = focus_lock_for(a.camera or a.stream)
     if a.keep:
         os.makedirs(a.keep, exist_ok=True)
         grab, count = source, [0]
