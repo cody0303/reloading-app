@@ -7,7 +7,7 @@ chosen face (faces.py) and serves a page for any phone or tablet on the same Wi-
   python server.py --folder stills/                              # replays saved stills, for trying it at home
   python server.py --sim NRA_MR31                                # made-up stills, to try the page with no camera
 """
-import argparse, datetime, io, json, os, threading, time, urllib.request
+import argparse, datetime, io, json, math, os, subprocess, threading, time, urllib.request
 import numpy as np
 from PIL import Image, ImageOps
 from flask import Flask, abort, jsonify, request, send_from_directory, Response
@@ -55,6 +55,7 @@ class Spotter:
         self.focus = None               # set to a function that locks the camera's focus, when the camera app can
         self.focused = 0.0
         self.turn = None                # degrees clockwise to turn each picture; None turns landscape video upright
+        self.roll = 0                   # degrees the phone is turned, from its gravity sensor (0 when it can't be read)
         self.video = False              # the pictures come from the camera's video, which has no orientation tag
         self.snap = 0.0                 # how far the taps moved to sit on the printed target; 0 means they couldn't be snapped
 
@@ -63,8 +64,10 @@ class Spotter:
         im = Image.open(io.BytesIO(raw))
         im.draft("RGB", (MAX_W, MAX_W))                   # a phone's 12 MP still decodes at half or quarter size, several times faster
         im = ImageOps.exif_transpose(im).convert("RGB")
-        if self.turn is None and self.video and im.width > im.height:
-            im = im.rotate(-90, expand=True)                  # video frames carry no orientation tag: the sensor's landscape, turned upright
+        if self.turn is None and self.video:                  # video frames carry no orientation tag: the sensor's landscape, turned upright
+            ang = self.roll - (90 if im.width > im.height else 0)
+            if ang % 360:
+                im = im.rotate(ang, expand=True)
         elif self.turn:
             im = im.rotate(-self.turn, expand=True)
         if im.width > MAX_W:
@@ -111,7 +114,7 @@ class Spotter:
                 "fit": r(d.fit) if d else None, "change_pct": r(d.change_mean * 100, 2) if d and d.change_mean is not None else None,
                 "candidates": d.candidates if d else None, "pending": len(d.pending) if d else None,
                 "confirm": self.confirm, "paper_pct": r(d.paper.mean() * 100, 0) if d is not None and d.paper is not None else None,
-                "snap_px": r(self.snap, 1), "focus_age_s": r(time.time() - self.focused, 0) if self.focused else None,
+                "snap_px": r(self.snap, 1), "roll_deg": self.roll, "focus_age_s": r(time.time() - self.focused, 0) if self.focused else None,
                 "phase": self.phase, "detect": self.detect_state, "error": self.error or None}
 
     def _done(self, t_in, arrived):
@@ -295,6 +298,10 @@ def make_app(sp):
     def find():
         """Frees the focus and locks it again on the target, takes fresh stills, then finds the black."""
         rev = sp.frame_rev
+        if sp.video and sp.turn is None:
+            r = gravity_roll()
+            if r is not None:
+                sp.roll = r
         focus = sp.settle(release=True)
         if sp.live_camera:                               # wait for two stills taken after the focus settled
             end = time.time() + 10
@@ -449,6 +456,17 @@ def focus_lock_for(url):
     return lock
 
 
+def gravity_roll():
+    """How far the phone is turned in its own plane, to the nearest 90 degrees, from Termux:API's gravity sensor; None if it
+    can't be read. 0 is upright. Positive is the phone's right edge tipped up (its picture needs turning that far counterclockwise)."""
+    try:
+        out = subprocess.run(["termux-sensor", "-s", "gravity", "-n", "1"], capture_output=True, text=True, timeout=8).stdout
+        v = next(iter(json.loads(out).values()))["values"]
+        return int(round(math.degrees(math.atan2(v[0], v[1])) / 90)) * 90 % 360
+    except Exception:
+        return None
+
+
 def mjpeg_source(url):
     """A function returning the newest picture of a camera's MJPEG stream, waiting for one that's new. The stream is read by
     its own thread, so the picture is never older than a frame or two, and nothing waits for a still to be taken."""
@@ -563,6 +581,10 @@ if __name__ == "__main__":
     sp = Spotter(a.data, a.interval, a.confirm)
     source, routes = sources(a)
     sp.video, sp.turn = bool(a.stream), a.turn
+    if sp.video and sp.turn is None:
+        r = gravity_roll()
+        sp.roll = r or 0
+        print("Phone turned %s degrees (gravity sensor)." % sp.roll if r is not None else "No gravity sensor: assuming the phone is upright.")
     if a.camera or a.stream:
         sp.focus = focus_lock_for(a.camera or a.stream)
     if a.keep:
