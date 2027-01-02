@@ -1,0 +1,52 @@
+# Target spotter
+
+Watches a target through a fixed camera, finds each new bullet hole, scores it, and shows it live on any phone or
+tablet on the same Wi-Fi. Strings save as JSON files. Nothing here needs the internet.
+
+Status: tested on simulated stills and in a desktop browser only. Not yet tried on a real camera, a real target, or
+an Android phone.
+
+## How it works
+1. The camera takes a still every couple of seconds (`server.py`).
+2. You pick the face and tap the edge of the black four times. The service snaps those taps onto the printed
+   target (`detect.py`, `refine_points`), so a finger's accuracy is enough.
+3. It takes a reference picture, then compares each new still with it. A change that is bullet-sized and stays is a
+   new hole. Paper moving in the wind, changing light and shimmer are lined up or ignored.
+4. Scores come from the same ring tables as the reloading app (`../static/faces.js`).
+
+## Files
+- `server.py`: the service and its page (`static/index.html`).
+- `detect.py`: hole detection, numpy only. `faces.py`: faces and scoring.
+- `simulate.py`: made-up stills, for tests and for trying the page with no camera.
+- `test_detect.py` (detector, slow), `test_server.py` (service end to end). Both need numpy, pillow and flask.
+
+## Try it on a computer first
+```
+pip install -r requirements.txt
+python server.py --sim NRA_MR31            # pretend camera; open http://localhost:5070
+python server.py --folder my_stills/       # replay pictures you took of a real target, in name order
+```
+With `--sim`, add holes by opening `/sim/shoot?x=10&y=5` (millimeters from the center).
+
+## On the phone (Android, Termux), not yet tried
+1. Install Termux and the IP Webcam app (from F-Droid, or the Play Store for IP Webcam).
+2. In Termux: `pkg install python python-numpy python-pillow`, then `pip install flask`. Copy this folder plus
+   `faces.js` (from the reloading app's `static/` folder) into it.
+3. In IP Webcam, turn on a fixed resolution, lock focus and exposure, and start the server. Find the address of a
+   single current picture on its web page (often `/shot.jpg`).
+4. `python server.py --camera http://127.0.0.1:8080/shot.jpg`
+5. On your iPhone or iPad, join the same Wi-Fi and open `http://<the phone's address>:5070`.
+6. Keep the phone on external power, shaded, with battery optimization turned off for Termux and IP Webcam.
+
+## Using it
+Mount the camera rigidly, 2 to 3 feet from the target and a little off to one side. Tap the four edges of the black,
+press Start, and keep the target clear for the few seconds the reference takes. After each string, Save it, then
+New string. Press "Target changed" if you hang a new target.
+
+## Known limits
+- A shadow moving across the target can cause false hits. Use full sun or full shade.
+- A hole that straddles a printed number or ring line may be placed about 1 mm off, or split in two.
+- Hole positions in simulation: 0.1 to 1.3 mm from the truth, one 3.5 mm outlier seen in a browser run.
+- Speed: about 1 second a look on a desktop, slower on a phone. Not measured there.
+- No login. Anyone on the Wi-Fi can use it, so give the network a password.
+- Getting strings into the reloading app is not built yet (they save as JSON: face, bullet, shots in mm, scores).

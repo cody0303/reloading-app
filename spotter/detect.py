@@ -16,10 +16,95 @@ def homography(src, dst):
     for (x, y), (u, v) in zip(src, dst):
         A += [[x, y, 1, 0, 0, 0, -u * x, -u * y], [0, 0, 0, x, y, 1, -v * x, -v * y]]
         b += [u, v]
-    A = np.array(A, float)
+    A, b = np.array(A, float), np.array(b, float)
     if np.linalg.matrix_rank(A) < 8:
         raise ValueError("The four points don't make a usable shape")
-    return np.append(np.linalg.solve(A, np.array(b, float)), 1).reshape(3, 3)
+    return np.append(np.linalg.lstsq(A, b, rcond=None)[0], 1).reshape(3, 3)        # exact for four points, best fit for more
+
+
+def refine_points(gray, points, rings):
+    """Snaps four rough taps (top, right, bottom, left of the black's edge) onto the printed target. A finger is a
+    few percent off, which moves every score. The black's edge and the black ring lines outside it are sharp, so
+    they are found all the way round and the mapping is fitted to them: each found point must lie at its ring's
+    radius, which doesn't depend on which way the target is turned, so the taps' sideways errors don't creep in.
+    The taps only settle the turn. `rings` is [{r, dark}]. Returns four points; the taps themselves if too little is found."""
+    R = max(r["r"] for r in rings if r["dark"])
+    lines = sorted(r["r"] for r in rings if not r["dark"] and r["r"] > R)
+    src = [(0, R), (R, 0), (0, -R), (-R, 0)]
+    taps = np.array([tuple(map(float, p)) for p in points])
+    H = homography(src, taps)
+    hgt, wid = gray.shape
+    angles = np.deg2rad(np.arange(0, 360, 10.0))
+    for scale in (1.0, 0.35):
+        found = []                                              # (x, y, true radius)
+        gaps = np.diff([R] + lines)
+        for k, rk in enumerate([R] + lines):
+            half = (0.25 * R if k == 0 else 0.35 * gaps[k - 1] if k <= len(gaps) else 0.2 * R) * scale
+            half = min(half, 0.3 * (gaps[k] if k < len(gaps) else 1e9), 0.3 * (gaps[k - 1] if k else 1e9)) if k else half
+            for th in angles:
+                t = np.linspace(rk - half, rk + half, 61)
+                q = H @ np.stack([t * np.cos(th), t * np.sin(th), np.ones_like(t)])
+                x, y = q[0] / q[2], q[1] / q[2]
+                if x.min() < 2 or y.min() < 2 or x.max() > wid - 3 or y.max() > hgt - 3:
+                    continue
+                v = np.convolve(sample(gray, x.astype(np.float32), y.astype(np.float32)), np.ones(5) / 5, "same")[2:-2]
+                tt = t[2:-2]
+                if k == 0:                                        # black inside, paper outside: the brightness rises
+                    d = np.diff(v)
+                    i = int(np.argmax(d))
+                    ok, at = d[i] > 1.0 and 0 < i < len(d) - 1, (tt[i] + tt[i + 1]) / 2
+                else:                                             # a dark line on paper
+                    i = int(np.argmin(v))
+                    ok, at = np.median(v) - v[i] > 15 and 0 < i < len(v) - 1, tt[i]
+                if ok:
+                    f = H @ np.array([at * np.cos(th), at * np.sin(th), 1.0])
+                    found.append((f[0] / f[2], f[1] / f[2], rk, float(d[i]) if k == 0 else 0.0))
+        if len(found) < 12:
+            return [tuple(p) for p in taps]
+        edge = [f[3] for f in found if f[3]]
+        if edge:                                                  # weak edge readings are shadows and numbers, not the black
+            cut = 0.4 * np.median(edge)
+            found = [f for f in found if f[3] == 0.0 or f[3] > cut]
+        P = np.array([f[:2] for f in found])
+        rad = np.array([f[2] for f in found])
+        def resid(hv):
+            M = np.append(hv, 1.0).reshape(3, 3)
+            try:
+                m = np.linalg.inv(M) @ np.vstack([P.T, np.ones(len(P))])
+            except np.linalg.LinAlgError:
+                return np.full(len(P) + 8, 1e3)
+            u = np.hypot(m[0] / m[2], m[1] / m[2]) - rad
+            tp = M @ np.vstack([np.array(src).T, np.ones(4)])
+            tap = (tp[:2] / tp[2] - taps.T).T.ravel() * 0.03      # 30 px off the tap costs as much as 1 mm off a ring
+            return np.concatenate([u, tap])
+        hv, lam = H.ravel()[:8] / H[2, 2], 1e-3
+        keep = np.ones(len(P), bool)
+        for it in range(40):
+            r0 = resid(hv)
+            J = np.empty((len(r0), 8))
+            for j in range(8):
+                e = max(abs(hv[j]) * 1e-6, 1e-9)
+                d = np.zeros(8); d[j] = e
+                J[:, j] = (resid(hv + d) - resid(hv - d)) / (2 * e)
+            w = np.ones(len(r0)); w[:len(P)] = keep
+            A, g = J.T @ (J * w[:, None]), J.T @ (r0 * w)
+            step = np.linalg.solve(A + lam * np.diag(np.diag(A) + 1e-12), -g)
+            if np.sum(w * resid(hv + step) ** 2) < np.sum(w * r0 ** 2):
+                hv, lam = hv + step, lam * 0.3
+            else:
+                lam *= 5
+            if it == 12:                                          # drop what doesn't fit: a shadow, a number, a hole
+                u = np.abs(resid(hv)[:len(P)])
+                keep = u < max(1.0, 3 * 1.48 * np.median(u))
+            if np.abs(step / np.maximum(np.abs(hv), 1e-9)).max() < 1e-9:
+                break
+        H = np.append(hv, 1.0).reshape(3, 3)
+    q = H @ np.vstack([np.array(src).T, np.ones(4)])
+    out = np.array([(q[0, i] / q[2, i], q[1, i] / q[2, i]) for i in range(4)])
+    r_px = np.mean(np.hypot(*(taps - taps.mean(0)).T))
+    if not np.isfinite(out).all() or np.abs(out - taps).max() > 0.18 * r_px:           # strayed too far: the taps were nowhere near
+        return [tuple(p) for p in taps]
+    return [(float(x), float(y)) for x, y in out]
 
 
 class Plane:

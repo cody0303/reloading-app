@@ -24,7 +24,7 @@ class Scene:
         t[d < self.black] = 42
         for r in rings:                                                 # ring lines and numbers
             t[np.abs(d - r["r"]) < 0.4] = 165 if r["r"] < self.black else 60
-            for s in (-1, 1):
+            for s in (-1, 1) if r["r"] > 20 else ():                   # no numbers in the X ring, as on real faces
                 t[(np.abs(self.x - s * (r["r"] - 7)) < 2) & (np.abs(self.y) < 4)] = 165 if r["r"] <= self.black else 60
         t += self._smooth(n, 60) * 5 + self.rng.normal(0, 2, t.shape).astype(np.float32)     # paper grain
         self.tex, self.holes, self.k = t, [], 0

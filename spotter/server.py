@@ -1,0 +1,333 @@
+"""The spotter service, for a phone or any small computer beside the target.
+
+It takes a still from the camera every couple of seconds, finds new bullet holes (detect.py), scores them on the
+chosen face (faces.py) and serves a page for any phone or tablet on the same Wi-Fi.
+
+  python server.py --camera http://127.0.0.1:8080/shot.jpg      # the IP Webcam app on the same phone
+  python server.py --folder stills/                              # replays saved stills, for trying it at home
+  python server.py --sim NRA_MR31                                # made-up stills, to try the page with no camera
+"""
+import argparse, datetime, io, json, os, threading, time, urllib.request
+import numpy as np
+from PIL import Image, ImageOps
+from flask import Flask, abort, jsonify, request, send_from_directory, Response
+
+from detect import Detector, Plane, refine_points
+from faces import FACES, black_r, score as ring_score
+
+MAX_W = 1600                  # wider stills are shrunk: the page, the taps and the detector all use this size
+FRAMES_FOR_REFERENCE = 5
+
+
+def jpeg(img, quality=82):
+    b = io.BytesIO()
+    img.save(b, "JPEG", quality=quality)
+    return b.getvalue()
+
+
+def value(s, face):
+    if s in ("X", "V"):
+        return face["score"][0] if face.get("score") else 10
+    try:
+        return int(s)
+    except ValueError:
+        return 0
+
+
+class Spotter:
+    def __init__(self, data_dir, interval=1.5):
+        self.data_dir, self.interval = data_dir, interval
+        self.lock = threading.Lock()
+        self.phase = "setup"            # setup -> starting (taking the reference) -> live
+        self.face_key = self.plane = self.det = None
+        self.bullet = 5.69
+        self.shots, self.next_id = [], 1
+        self.frame = self.frame_size = self.view = None
+        self.frame_rev = self.view_rev = 0
+        self.ref_frames, self.detect_state, self.last_gray = [], "ok", None
+        self.camera_ok, self.error, self.looks, self.last_look = False, "", 0, 0.0
+        self.source = None
+
+    # ---- the camera side
+    def decode(self, raw):
+        im = ImageOps.exif_transpose(Image.open(io.BytesIO(raw))).convert("RGB")
+        if im.width > MAX_W:
+            im = im.resize((MAX_W, round(im.height * MAX_W / im.width)), Image.BILINEAR)
+        return im, np.asarray(im.convert("L"), np.float32)
+
+    def step(self, raw):
+        """One still from the camera."""
+        im, gray = self.decode(raw)
+        self.last_gray = gray
+        with self.lock:
+            self.frame, self.frame_size, self.frame_rev = jpeg(im), im.size, self.frame_rev + 1
+            self.camera_ok, self.error = True, ""
+            phase = self.phase
+        if phase == "starting":
+            self.ref_frames.append(gray)
+            if len(self.ref_frames) >= FRAMES_FOR_REFERENCE:
+                det = Detector(self.plane, self.bullet)
+                det.start(self.ref_frames)
+                view = self.plane.straighten(self.ref_frames[0])
+                self.ref_frames = []
+                with self.lock:
+                    self.det, self.phase, self.detect_state = det, "live", "ok"
+                    self._show(view)
+        elif phase == "live":
+            t = time.time()
+            res = self.det.look(gray)
+            with self.lock:
+                self.detect_state, self.looks, self.last_look = res["state"], self.looks + 1, time.time() - t
+                for x, y in res["holes"]:
+                    if all(np.hypot(x - s["x"], y - s["y"]) > 0.6 * self.bullet for s in self.shots):
+                        self._add(x, y, auto=True)
+                self._show(res["view"])
+
+    def _show(self, view):
+        self.view = jpeg(Image.fromarray(np.clip(view, 0, 255).astype(np.uint8)), 85)
+        self.view_rev += 1
+
+    def run(self, source):
+        """The loop for the real thing: a still, then the wait."""
+        while True:
+            t = time.time()
+            try:
+                self.step(source())
+            except Exception as e:                      # the camera dropped, or sent something that isn't a picture
+                with self.lock:
+                    self.camera_ok, self.error = False, str(e)[:200]
+                time.sleep(2)
+                continue
+            time.sleep(max(0.0, self.interval - (time.time() - t)))
+
+    # ---- shots
+    def _add(self, x, y, auto):
+        self.shots.append({"id": self.next_id, "x": round(float(x), 1), "y": round(float(y), 1), "sighter": False,
+                           "auto": auto, "t": time.time()})
+        self.next_id += 1
+
+    def face(self):
+        return FACES.get(self.face_key)
+
+    def state(self):
+        with self.lock:
+            face, shots = self.face(), []
+            total = xs = counted = 0
+            for i, s in enumerate(self.shots):
+                sc = ring_score(s["x"], s["y"], self.bullet, face) if face else ""
+                shots.append({**s, "n": i + 1, "score": sc})
+                if not s["sighter"] and face:
+                    total, counted, xs = total + value(sc, face), counted + 1, xs + (sc == "X")
+            return {"phase": self.phase, "face": self.face_key, "face_name": face["name"] if face else "",
+                    "bullet_mm": self.bullet, "frame_rev": self.frame_rev, "frame_size": self.frame_size,
+                    "view_rev": self.view_rev, "view_r": self.plane.view_r if self.plane else None,
+                    "rings": [{"r": r["r"], "dark": bool(r["dark"])} for r in face["rings"]] if face else [],
+                    "detect": self.detect_state, "camera_ok": self.camera_ok, "error": self.error,
+                    "look_seconds": round(self.last_look, 1), "shots": shots,
+                    "total": total, "xs": xs, "counted": counted}
+
+    def set_up(self, face_key, points, bullet_mm):
+        face = FACES.get(face_key)
+        if not face:
+            raise ValueError("Pick a target face")
+        if len(points) != 4 or any(len(p) != 2 for p in points):
+            raise ValueError("Tap the four edges of the black")
+        R = black_r(face)
+        view_r = max(max(r["r"] for r in face["rings"]), 1.5 * R)
+        taps = [(float(x), float(y)) for x, y in points]
+        Plane(taps, R, view_r)                                  # ValueError if the taps don't make a shape
+        if self.last_gray is not None:
+            taps = refine_points(self.last_gray, taps, face["rings"])      # snap the taps onto the printed target
+        plane = Plane(taps, R, view_r)
+        with self.lock:
+            self.face_key, self.plane, self.bullet = face_key, plane, float(bullet_mm)
+            # The picture the taps were snapped to is the first of the reference, so shots are measured in its pose
+            self.det, self.shots, self.phase = None, [], "starting"
+            self.ref_frames = [self.last_gray] if self.last_gray is not None else []
+
+    def save(self, name):
+        with self.lock:
+            face = self.face()
+        st = self.state()
+        os.makedirs(os.path.join(self.data_dir, "strings"), exist_ok=True)
+        now = datetime.datetime.now()
+        sid = now.strftime("%Y%m%d-%H%M%S")
+        doc = {"source": "spotter", "id": sid, "name": name or "String " + sid, "saved": now.isoformat(timespec="seconds"),
+               "face_id": self.face_key, "face_name": st["face_name"], "bullet_mm": self.bullet,
+               "total": st["total"], "xs": st["xs"], "counted": st["counted"],
+               "shots": [{"n": s["n"], "x_mm": s["x"], "y_mm": s["y"], "score": s["score"], "sighter": s["sighter"],
+                          "auto": s["auto"], "ts": round(s["t"], 1)} for s in st["shots"]]}
+        with open(os.path.join(self.data_dir, "strings", sid + ".json"), "w") as f:
+            json.dump(doc, f, indent=1)
+        if self.view:
+            with open(os.path.join(self.data_dir, "strings", sid + ".jpg"), "wb") as f:
+                f.write(self.view)
+        return doc
+
+
+def make_app(sp):
+    app = Flask(__name__, static_folder=None)
+    here = os.path.dirname(os.path.abspath(__file__))
+
+    def ok(**kw):
+        return jsonify(ok=True, **kw)
+
+    def bad(msg, code=400):
+        return jsonify(error=msg), code
+
+    @app.route("/")
+    def index():
+        return send_from_directory(os.path.join(here, "static"), "index.html")
+
+    @app.route("/api/faces")
+    def faces():
+        return jsonify([{"key": k, "name": f["name"]} for k, f in FACES.items()])
+
+    @app.route("/api/state")
+    def state():
+        return jsonify(sp.state())
+
+    @app.route("/api/frame.jpg")
+    def frame():
+        if not sp.frame:
+            abort(404)
+        return Response(sp.frame, mimetype="image/jpeg", headers={"Cache-Control": "no-store"})
+
+    @app.route("/api/view.jpg")
+    def view():
+        if not sp.view:
+            abort(404)
+        return Response(sp.view, mimetype="image/jpeg", headers={"Cache-Control": "no-store"})
+
+    @app.route("/api/setup", methods=["POST"])
+    def setup():
+        d = request.get_json(silent=True) or {}
+        try:
+            sp.set_up(d.get("face"), d.get("points") or [], d.get("bullet_mm") or 5.69)
+        except (ValueError, TypeError) as e:
+            return bad(str(e))
+        return ok()
+
+    @app.route("/api/back", methods=["POST"])
+    def back():
+        with sp.lock:
+            sp.phase = "setup"
+        return ok()
+
+    @app.route("/api/retake", methods=["POST"])
+    def retake():
+        with sp.lock:
+            if sp.plane:
+                sp.ref_frames, sp.det, sp.phase = [], None, "starting"
+        return ok()
+
+    @app.route("/api/new", methods=["POST"])
+    def new():
+        with sp.lock:
+            sp.shots = []
+        return ok()
+
+    @app.route("/api/shots", methods=["POST"])
+    def add_shot():
+        d = request.get_json(silent=True) or {}
+        try:
+            x, y = float(d["x"]), float(d["y"])
+        except (KeyError, TypeError, ValueError):
+            return bad("Need x and y in mm")
+        with sp.lock:
+            sp._add(x, y, auto=False)
+        return ok()
+
+    @app.route("/api/shots/<int:sid>", methods=["PATCH", "DELETE"])
+    def one_shot(sid):
+        with sp.lock:
+            s = next((s for s in sp.shots if s["id"] == sid), None)
+            if not s:
+                return bad("No such shot", 404)
+            if request.method == "DELETE":
+                sp.shots.remove(s)
+            else:
+                d = request.get_json(silent=True) or {}
+                for k in ("x", "y"):
+                    if k in d:
+                        s[k] = round(float(d[k]), 1)
+                if "sighter" in d:
+                    s["sighter"] = bool(d["sighter"])
+        return ok()
+
+    @app.route("/api/save", methods=["POST"])
+    def save():
+        if not sp.face_key:
+            return bad("Nothing to save yet")
+        return jsonify(sp.save((request.get_json(silent=True) or {}).get("name", "")))
+
+    @app.route("/api/strings")
+    def strings():
+        d, out = os.path.join(sp.data_dir, "strings"), []
+        for f in sorted(os.listdir(d), reverse=True) if os.path.isdir(d) else []:
+            if f.endswith(".json"):
+                j = json.load(open(os.path.join(d, f)))
+                out.append({k: j[k] for k in ("id", "name", "saved", "face_name", "total", "xs", "counted")})
+        return jsonify(out)
+
+    @app.route("/api/strings/<sid>.json")
+    def string(sid):
+        if not sid.replace("-", "").isdigit():
+            abort(404)
+        p = os.path.join(sp.data_dir, "strings", sid + ".json")
+        if not os.path.exists(p):
+            abort(404)
+        return Response(open(p).read(), mimetype="application/json",
+                        headers={"Content-Disposition": f"attachment; filename=spotter-{sid}.json"})
+    return app
+
+
+def sources(args):
+    """(a function returning the next still's bytes, extra routes for the sim)"""
+    if args.camera:
+        return lambda: urllib.request.urlopen(args.camera, timeout=8).read(), None
+    if args.folder:
+        files = sorted(os.path.join(args.folder, f) for f in os.listdir(args.folder) if f.lower().endswith((".jpg", ".jpeg", ".png")))
+        pos = [0]
+        def replay():
+            f = files[min(pos[0], len(files) - 1)]
+            pos[0] += 1
+            return open(f, "rb").read()
+        return replay, None
+    from simulate import Scene
+    sc, lk = Scene(FACES[args.sim], seed=1, wind=1.0, light=0.1), threading.Lock()
+    for x, y in ((12, 20), (-30, 8)):
+        sc.shoot(x, y)                                               # holes from an earlier string
+    def grab():
+        with lk:
+            return sc.jpeg()
+    def routes(app):
+        @app.route("/sim/shoot")
+        def shoot():
+            with lk:
+                sc.shoot(float(request.args["x"]), float(request.args["y"]))
+            return jsonify(ok=True)
+        @app.route("/sim/points")
+        def points():
+            k = min(1.0, MAX_W / sc.w)
+            return jsonify([[x * k, y * k] for x, y in sc.points])
+    return grab, routes
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    g = ap.add_mutually_exclusive_group(required=True)
+    g.add_argument("--camera", help="URL that returns the current picture, e.g. http://127.0.0.1:8080/shot.jpg")
+    g.add_argument("--folder", help="a folder of stills, replayed in name order")
+    g.add_argument("--sim", metavar="FACE", help="made-up stills of a target face such as NRA_MR31")
+    ap.add_argument("--data", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "data"))
+    ap.add_argument("--port", type=int, default=5070)
+    ap.add_argument("--interval", type=float, default=1.5, help="seconds between stills")
+    a = ap.parse_args()
+    sp = Spotter(a.data, a.interval)
+    source, routes = sources(a)
+    app = make_app(sp)
+    if routes:
+        routes(app)
+    threading.Thread(target=sp.run, args=(source,), daemon=True).start()
+    app.run(host="0.0.0.0", port=a.port, threaded=True)

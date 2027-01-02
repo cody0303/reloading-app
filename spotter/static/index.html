@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Target spotter</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#1b1f24;--dim:#5b6470;--line:#d5d9df;--p:#1565c0;--ok:#1e8e3e;--warn:#c77700;--bad:#c62828}
+@media(prefers-color-scheme:dark){:root{--bg:#14171a;--card:#1f2428;--ink:#e8eaed;--dim:#9aa3ad;--line:#343b42;--p:#64a8ff;--ok:#5fd07a;--warn:#ffb347;--bad:#ff7b72}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+header{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2}
+header b{flex:1}
+.chip{font-size:13px;padding:3px 9px;border-radius:12px;border:1px solid var(--line);color:var(--dim)}
+.chip.ok{color:var(--ok);border-color:var(--ok)}.chip.warn{color:var(--warn);border-color:var(--warn)}.chip.bad{color:var(--bad);border-color:var(--bad)}
+main{max-width:760px;margin:0 auto;padding:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--dim);margin:8px 0 3px}
+select,input{width:100%;font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+button{font:inherit;min-height:46px;padding:0 16px;border-radius:8px;border:1px solid var(--p);background:var(--p);color:#fff}
+button.alt{background:transparent;color:var(--p)}
+button.danger{background:transparent;color:var(--bad);border-color:var(--bad)}
+button:disabled{opacity:.4}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.row>*{flex:1 1 120px}
+.stage{position:relative;line-height:0;touch-action:manipulation;background:#000;border-radius:8px;overflow:hidden}
+.stage img{width:100%;display:block}
+.stage svg{position:absolute;inset:0;width:100%;height:100%}
+.hint{font-size:14px;color:var(--dim);margin:8px 0}
+.big{font-size:34px;font-weight:700}
+.shot{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:8px;margin-top:6px}
+.shot.sel{border-color:var(--p);background:color-mix(in srgb,var(--p) 10%,transparent)}
+.shot.out{opacity:.55}
+.shot b{min-width:28px}.shot .sc{font-size:22px;font-weight:700;min-width:36px}.shot span.d{flex:1;color:var(--dim);font-size:13px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><b>Target spotter</b><span id="cam" class="chip">camera</span><span id="det" class="chip" hidden></span></header>
+<main>
+
+<section id="s-setup">
+  <div class="card">
+    <label for="face">Target face</label><select id="face"></select>
+    <label for="bul">Bullet diameter (inches)</label><input id="bul" type="number" step="0.001" value="0.224" inputmode="decimal">
+  </div>
+  <div class="card">
+    <div class="hint" id="step"></div>
+    <div class="stage" id="frame-stage"><img id="frame" alt="Camera"><svg id="frame-svg"></svg></div>
+    <div class="row"><button class="alt" id="undo">Undo</button><button id="start" disabled>Start</button></div>
+    <div class="hint">Tap the edge of the black at the top, right, bottom, then left of the target, as it really is (not as the camera is turned).</div>
+  </div>
+</section>
+
+<section id="s-live" hidden>
+  <div class="card">
+    <div class="big"><span id="total">0</span> <span id="xs" class="chip"></span></div>
+    <div class="hint" id="sub"></div>
+    <div class="stage" id="view-stage"><img id="view" alt="Target"><svg id="view-svg"></svg></div>
+    <div class="row">
+      <button id="t-select">Select</button><button class="alt" id="t-add">Add a shot</button>
+    </div>
+    <div class="hint" id="tool-hint"></div>
+    <div id="bar" hidden class="row"><button class="alt" id="b-sight">Sighter</button><button class="danger" id="b-del">Delete</button></div>
+  </div>
+  <div class="card"><div id="list"></div></div>
+  <div class="card">
+    <div class="row"><button id="save">Save string</button><button class="alt" id="new">New string</button></div>
+    <div class="row"><button class="alt" id="retake">Target changed: retake</button><button class="alt" id="back">Setup</button></div>
+    <div class="hint" id="saved"></div>
+  </div>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id), NS='http://www.w3.org/2000/svg';
+let S=null, taps=[], tool='select', sel=null, lastView=-1, lastFrame=-1, lastJson='';
+const STEPS=['Tap the TOP edge of the black','Tap the RIGHT edge of the black','Tap the BOTTOM edge of the black','Tap the LEFT edge of the black','Check the marks, then press Start'];
+
+async function api(path,body,method){
+  const r=await fetch(path,body!==undefined||method?{method:method||'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})}:undefined);
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(d.error||'That did not work');
+  return d;
+}
+function el(name,attrs,text){const e=document.createElementNS(NS,name);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;return e}
+function fail(e){$('saved').textContent=e.message;alert(e.message)}
+
+// ---- setup
+fetch('/api/faces').then(r=>r.json()).then(fs=>{
+  $('face').innerHTML='';
+  fs.forEach(f=>{const o=document.createElement('option');o.value=f.key;o.textContent=f.name;$('face').appendChild(o)});
+  const keep=localStorage.getItem('face'); if(keep) $('face').value=keep;
+  const b=localStorage.getItem('bullet'); if(b) $('bul').value=b;
+});
+function drawTaps(){
+  const svg=$('frame-svg'), [w,h]=S.frame_size||[1,1]; svg.setAttribute('viewBox',`0 0 ${w} ${h}`); svg.innerHTML='';
+  const r=w/70;
+  taps.forEach((p,i)=>{svg.appendChild(el('circle',{cx:p[0],cy:p[1],r:r,fill:'none',stroke:'#ff3b30','stroke-width':r/3}));
+    svg.appendChild(el('text',{x:p[0]+r*1.3,y:p[1]-r*1.3,fill:'#ff3b30','font-size':r*2.4,'font-weight':700},'TRBL'[i]))});
+  if(taps.length===4){ // a circle through the four marks, to check them by eye
+    const c=taps.reduce((a,p)=>[a[0]+p[0]/4,a[1]+p[1]/4],[0,0]);
+    svg.appendChild(el('polygon',{points:taps.map(p=>p.join(',')).join(' '),fill:'none',stroke:'#ff3b30','stroke-width':r/4,'stroke-dasharray':r}));
+  }
+  $('step').textContent=STEPS[taps.length]; $('start').disabled=taps.length!==4; $('undo').disabled=!taps.length;
+}
+$('frame-stage').addEventListener('click',e=>{
+  if(taps.length>=4||!S.frame_size) return;
+  const b=$('frame').getBoundingClientRect();
+  taps.push([(e.clientX-b.left)/b.width*S.frame_size[0],(e.clientY-b.top)/b.height*S.frame_size[1]]); drawTaps();
+});
+$('undo').onclick=()=>{taps.pop();drawTaps()};
+$('start').onclick=async()=>{
+  const inch=parseFloat($('bul').value)||0.224;
+  localStorage.setItem('face',$('face').value); localStorage.setItem('bullet',$('bul').value);
+  try{ await api('/api/setup',{face:$('face').value,points:taps,bullet_mm:inch*25.4}); lastView=-1; sel=null; }catch(e){fail(e)}
+};
+
+// ---- live
+function ringsAndShots(){
+  const svg=$('view-svg'), R=S.view_r; svg.setAttribute('viewBox',`${-R} ${-R} ${2*R} ${2*R}`); svg.innerHTML='';
+  const sw=R/260;
+  S.rings.forEach(r=>svg.appendChild(el('circle',{cx:0,cy:0,r:r.r,fill:'none',stroke:r.dark?'#5ee08a':'#1e8e3e','stroke-opacity':.7,'stroke-width':sw})));
+  svg.appendChild(el('path',{d:`M${-R/40} 0H${R/40}M0 ${-R/40}V${R/40}`,stroke:'#ffd60a','stroke-width':sw}));
+  const rr=Math.max(S.bullet_mm/2,R/45);
+  S.shots.forEach(s=>{
+    const c=s.id===sel?'#ffd60a':s.sighter?'#9aa3ad':s.auto?'#ff453a':'#ff9f0a';
+    svg.appendChild(el('circle',{cx:s.x,cy:-s.y,r:rr,fill:'none',stroke:c,'stroke-width':sw*2.2}));
+    svg.appendChild(el('text',{x:s.x+rr*1.15,y:-s.y-rr*1.15,fill:c,'font-size':rr*1.9,'font-weight':700,stroke:'#000','stroke-width':sw*.5,'paint-order':'stroke'},String(s.n)));
+  });
+}
+$('view-stage').addEventListener('click',async e=>{
+  if(!S||S.phase!=='live') return;
+  const b=$('view').getBoundingClientRect(), R=S.view_r;
+  const x=(e.clientX-b.left)/b.width*2*R-R, y=R-(e.clientY-b.top)/b.height*2*R;
+  if(tool==='add'){ try{await api('/api/shots',{x,y});poll()}catch(er){fail(er)} return; }
+  let best=null,bd=Math.max(S.bullet_mm*1.5,R/14);
+  S.shots.forEach(s=>{const d=Math.hypot(s.x-x,s.y-y);if(d<bd){bd=d;best=s}});
+  sel=best?best.id:null; render(true);
+});
+function setTool(t){tool=t;$('t-select').className=t==='select'?'':'alt';$('t-add').className=t==='add'?'':'alt';
+  $('tool-hint').textContent=t==='add'?'Tap where a hole was missed.':'Tap a shot to make it a sighter or delete it.';if(t==='add')sel=null;if(S)render(true)}
+$('t-select').onclick=()=>setTool('select'); $('t-add').onclick=()=>setTool('add');
+$('b-sight').onclick=async()=>{const s=S.shots.find(s=>s.id===sel);if(s)try{await api('/api/shots/'+sel,{sighter:!s.sighter},'PATCH');poll()}catch(e){fail(e)}};
+$('b-del').onclick=async()=>{if(sel!=null)try{await api('/api/shots/'+sel,undefined,'DELETE');sel=null;poll()}catch(e){fail(e)}};
+$('save').onclick=async()=>{try{const d=await api('/api/save',{});$('saved').innerHTML='';
+  const a=document.createElement('a');a.href=`/api/strings/${d.id}.json`;a.textContent=`Saved ${d.name} (${d.counted} shots, ${d.total}). Download`;$('saved').appendChild(a)}catch(e){fail(e)}};
+$('new').onclick=async()=>{if(confirm('Clear the shots and start a new string? Save first if you want to keep this one.')){await api('/api/new');sel=null;poll()}};
+$('retake').onclick=async()=>{if(confirm('Take a new reference picture? Do it when the target is clear and nobody is in front of it.')){await api('/api/retake');lastView=-1;poll()}};
+$('back').onclick=async()=>{await api('/api/back');taps=[];poll()};
+
+function render(force){
+  const live=S.phase!=='setup';
+  $('s-setup').hidden=live; $('s-live').hidden=!live;
+  $('cam').textContent=S.camera_ok?'camera ok':'no camera'; $('cam').className='chip '+(S.camera_ok?'ok':'bad');
+  $('cam').title=S.error||'';
+  const dt=$('det'); dt.hidden=!live;
+  dt.textContent=S.phase==='starting'?'taking reference…':S.detect==='blocked'?'view blocked':'watching'; dt.className='chip '+(S.phase==='starting'?'warn':S.detect==='blocked'?'warn':'ok');
+  if(!live){
+    if(S.frame_rev&&S.frame_rev!==lastFrame){lastFrame=S.frame_rev;$('frame').src='/api/frame.jpg?r='+S.frame_rev}
+    drawTaps(); return;
+  }
+  $('total').textContent=S.total; $('xs').textContent=S.xs?S.xs+'X':''; $('xs').hidden=!S.xs;
+  $('sub').textContent=`${S.face_name}: ${S.counted} counted${S.shots.length>S.counted?', '+(S.shots.length-S.counted)+' sighter':''}`+(S.phase==='starting'?'. Hold still: taking the reference picture.':'');
+  if(S.view_rev!==lastView&&S.view_rev){lastView=S.view_rev;$('view').src='/api/view.jpg?r='+S.view_rev}
+  if(S.view_r) ringsAndShots();
+  $('bar').hidden=sel==null||!S.shots.some(s=>s.id===sel);
+  const cur=S.shots.find(s=>s.id===sel); if(cur) $('b-sight').textContent=cur.sighter?'Count it':'Sighter';
+  const L=$('list'); L.innerHTML='';
+  if(!S.shots.length) L.textContent='No shots yet.';
+  [...S.shots].reverse().forEach(s=>{
+    const d=document.createElement('div'); d.className='shot'+(s.id===sel?' sel':'')+(s.sighter?' out':'');
+    d.innerHTML='<b></b><span class="sc"></span><span class="d"></span>';
+    d.children[0].textContent=s.n; d.children[1].textContent=s.score;
+    d.children[2].textContent=`${s.x.toFixed(1)}, ${s.y.toFixed(1)} mm${s.sighter?' · sighter':''}${s.auto?'':' · by hand'}`;
+    d.onclick=()=>{sel=s.id;tool='select';setTool('select');render(true)};
+    L.appendChild(d);
+  });
+}
+async function poll(){
+  try{ S=await (await fetch('/api/state')).json(); render(); }
+  catch(e){ $('cam').textContent='no link'; $('cam').className='chip bad'; }
+}
+setTool('select'); poll(); setInterval(poll,1000);
+</script>
+</body>
+</html>
