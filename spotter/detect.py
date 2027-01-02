@@ -260,6 +260,7 @@ class Detector:
         self.confirm = confirm
         self.ref = self.move = None
         self.frames, self.pending, self.stale = [], [], 0
+        self.inside = np.hypot(plane.X, plane.Y) <= plane.view_r      # the corners of the square view are past the last ring
         self.known = np.zeros((plane.side,) * 2, bool)       # where there are holes already
         r = self.hole / 2
         k = int(np.ceil(r))
@@ -342,7 +343,7 @@ class Detector:
         for where, floor in ((dark, 9.0), (~dark, 20.0)):
             v = raw[where][::13]
             cut[where] = max(floor, 6 * float(np.median(v)) if v.size else floor)
-        return erode_dilate(d > cut), hi - lo > cut, now
+        return erode_dilate(d > cut) & self.inside, hi - lo > cut, now
 
     def _light(self, a, b, dark):
         """How much brighter each place is than in the reference: the middle value of the change around it, which a

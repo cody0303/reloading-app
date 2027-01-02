@@ -371,6 +371,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--camera", help="URL that returns the current picture, e.g. http://127.0.0.1:8080/shot.jpg")
+    ap.add_argument("--keep", metavar="DIR", help="also save every still in this folder, so a run can be replayed with --folder")
     g.add_argument("--termux-camera", type=int, nargs="?", const=0, metavar="ID",
                    help="take stills with Termux:API's termux-camera-photo; ID 0 is the back camera")
     g.add_argument("--folder", help="a folder of stills, replayed in name order")
@@ -381,6 +382,15 @@ if __name__ == "__main__":
     a = ap.parse_args()
     sp = Spotter(a.data, a.interval)
     source, routes = sources(a)
+    if a.keep:
+        os.makedirs(a.keep, exist_ok=True)
+        grab, count = source, [0]
+        def source():
+            raw = grab()
+            count[0] += 1
+            with open(os.path.join(a.keep, "%05d.jpg" % count[0]), "wb") as f:
+                f.write(raw)
+            return raw
     app = make_app(sp)
     if routes:
         routes(app)
