@@ -59,7 +59,7 @@ New string. Press "New reference picture" after a new target goes up with the ph
 
 ## Updating the phone
 `sh update.sh` (in the spotter folder, with internet) pulls the latest from GitHub. `sh go.sh` starts it on the Termux:API
-camera, with no internet needed. The Android IP Camera app needs the full `python server.py --camera ...` command instead.
+camera, with no internet needed. `sh ip.sh` does the same for the Android IP Camera app (start its server first); give it another address if yours differs.
 
 ## Getting strings into the reloading app
 Save a string, then use the "For the reloading app" link (one string) or "Download every saved string" (all of them).
