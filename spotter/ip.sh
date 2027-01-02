@@ -12,7 +12,20 @@ case "$1" in
     *) URL="$1"; shift ;;
 esac
 # Open the camera app if we can. Its server may still need starting inside the app, so wait for it to answer.
-am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.github.digitallyrefined.androidipcamera >/dev/null 2>&1
+PKG=com.github.digitallyrefined.androidipcamera
+opened=""
+for try in \
+    "am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p $PKG" \
+    "monkey -p $PKG -c android.intent.category.LAUNCHER 1" \
+    "am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER $PKG"; do
+    out=$($try 2>&1)
+    if [ $? -eq 0 ] && ! echo "$out" | grep -qi "error\|exception\|no activities\|not found\|aborted"; then opened=1; break; fi
+    last="$out"
+done
+if [ -z "$opened" ]; then
+    echo "Couldn't open the camera app from here: $(echo "$last" | head -2 | tr '\n' ' ')"
+    echo "Android blocks apps opened from the background. Fix: Settings > Apps > Termux > Display over other apps > Allow."
+fi
 echo "Waiting for the camera app ($URL). If it doesn't start by itself, open it and start its server."
 n=0
 until python -c "import sys,ssl,urllib.request as u; u.urlopen(sys.argv[1],timeout=3,context=ssl._create_unverified_context())" "$URL" >/dev/null 2>&1; do
