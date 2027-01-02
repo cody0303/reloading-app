@@ -54,6 +54,8 @@ class Spotter:
         self.live_camera = False        # a camera thread is feeding stills (tests step by hand instead)
         self.focus = None               # set to a function that locks the camera's focus, when the camera app can
         self.focused = 0.0
+        self.turn = None                # degrees clockwise to turn each picture; None turns landscape video upright
+        self.video = False              # the pictures come from the camera's video, which has no orientation tag
         self.snap = 0.0                 # how far the taps moved to sit on the printed target; 0 means they couldn't be snapped
 
     # ---- the camera side
@@ -61,6 +63,10 @@ class Spotter:
         im = Image.open(io.BytesIO(raw))
         im.draft("RGB", (MAX_W, MAX_W))                   # a phone's 12 MP still decodes at half or quarter size, several times faster
         im = ImageOps.exif_transpose(im).convert("RGB")
+        if self.turn is None and self.video and im.width > im.height:
+            im = im.rotate(-90, expand=True)                  # video frames carry no orientation tag: the sensor's landscape, turned upright
+        elif self.turn:
+            im = im.rotate(-self.turn, expand=True)
         if im.width > MAX_W:
             im = im.resize((MAX_W, round(im.height * MAX_W / im.width)), Image.BILINEAR)
         return im, np.asarray(im.convert("L"), np.float32)
@@ -549,12 +555,14 @@ if __name__ == "__main__":
     g.add_argument("--folder", help="a folder of stills, replayed in name order")
     g.add_argument("--sim", metavar="FACE", help="made-up stills of a target face such as NRA_MR31")
     ap.add_argument("--data", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "data"))
+    ap.add_argument("--turn", type=int, choices=(0, 90, 180, 270), help="turn each picture this many degrees clockwise (video is turned upright by itself; use 270 if it comes out upside down)")
     ap.add_argument("--port", type=int, default=5070)
     ap.add_argument("--interval", type=float, default=0.5, help="least seconds between stills")
     ap.add_argument("--confirm", type=int, default=2, help="looks a change must last before it counts as a hole (1 is quicker, 2 is steadier)")
     a = ap.parse_args()
     sp = Spotter(a.data, a.interval, a.confirm)
     source, routes = sources(a)
+    sp.video, sp.turn = bool(a.stream), a.turn
     if a.camera or a.stream:
         sp.focus = focus_lock_for(a.camera or a.stream)
     if a.keep:
