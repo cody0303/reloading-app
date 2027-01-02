@@ -229,6 +229,75 @@ def find_black(img):
     return ((cx / k, cy / k), (w / k, h / k), ang)
 
 
+def find_sheet(img, ellipse):
+    """The four corners of the sheet the black is printed on, clockwise from the photo's top left, or None when
+    they aren't all in the photo (or the paper doesn't stand out from what's behind it). Worked out on a copy about
+    1500 px across, from the paper just outside the black, grown out to its edges."""
+    k = min(1.0, 1500.0 / max(img.shape[:2]))
+    small = cv2.resize(img, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else img
+    h, w = small.shape[:2]
+    # Thin ring lines and holes would stop the paper growing out to its edges, so they're wiped first
+    gray = cv2.morphologyEx(cv2.GaussianBlur(small, (5, 5), 0), cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    (cx, cy), (a, b), ang = ellipse
+    cx, cy, a, b = cx * k, cy * k, a * k, b * k
+    t = np.deg2rad(ang)
+    # The paper is what's reached from just outside the black without crossing an edge; the sheet's own edge is
+    # the first one out (ring lines were wiped above)
+    # Each color on its own: white paper on a cream backer differs mostly in blue
+    edges = np.zeros((h, w), np.uint8)
+    for ch in cv2.split(gray):
+        edges |= cv2.Canny(ch, 12, 36)
+    edges = cv2.dilate(edges, np.ones((5, 5), np.uint8))
+    _, lab = cv2.connectedComponents((edges == 0).astype(np.uint8), connectivity=4)
+    seeds = []
+    for th in np.linspace(0, 2 * np.pi, 16, endpoint=False):       # all round, just outside the black
+        u, v = 0.56 * a * np.cos(th), 0.56 * b * np.sin(th)
+        x, y = int(cx + u * np.cos(t) - v * np.sin(t)), int(cy + u * np.sin(t) + v * np.cos(t))
+        if 0 <= x < w and 0 <= y < h and lab[y, x]:
+            seeds.append(lab[y, x])
+    if not seeds:
+        return None
+    sheet = np.isin(lab, list(set(seeds))).astype(np.uint8) * 255
+    cv2.ellipse(sheet, ((cx, cy), (a, b), ang), 255, -1)
+    sheet = cv2.morphologyEx(sheet, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
+    cs, _ = cv2.findContours(sheet, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if not cs:
+        return None
+    c = max(cs, key=cv2.contourArea)
+    hull = cv2.convexHull(c)
+    quad = None
+    for eps in (0.01, 0.02, 0.03, 0.05):
+        ap = cv2.approxPolyDP(hull, eps * cv2.arcLength(hull, True), True)
+        if len(ap) == 4:
+            quad = ap.reshape(4, 2).astype(np.float32)
+            break
+    if quad is None or not cv2.isContourConvex(quad.reshape(-1, 1, 2)):
+        return None
+    # Not a sheet: grew into the whole photo, hugs the black, or the outline isn't a four-sided shape
+    area = cv2.contourArea(quad)
+    if area > 0.95 * w * h or area < 1.15 * np.pi * a * b / 4 or cv2.contourArea(c) < 0.93 * area:
+        return None
+    m = 0.01 * max(w, h)                                             # a corner on the photo's edge is cut off
+    if (quad[:, 0] < m).any() or (quad[:, 0] > w - m).any() or (quad[:, 1] < m).any() or (quad[:, 1] > h - m).any():
+        return None
+    ctr = quad.mean(axis=0)
+    quad = quad[np.argsort(np.arctan2(quad[:, 1] - ctr[1], quad[:, 0] - ctr[0]))]
+    quad = np.roll(quad, -int(np.argmin(quad.sum(axis=1))), axis=0)
+    return quad / k
+
+
+def square_sheet(img, quad):
+    """The photo with the sheet made a rectangle again, undoing the near-side-bigger look of a photo taken at an
+    angle. The sheet's real shape isn't known, so any stretch left over is taken out by straighten_face."""
+    sw = (np.linalg.norm(quad[1] - quad[0]) + np.linalg.norm(quad[2] - quad[3])) / 2
+    sh = (np.linalg.norm(quad[3] - quad[0]) + np.linalg.norm(quad[2] - quad[1])) / 2
+    pad = 0.05 * max(sw, sh)                                         # a little of what's round the sheet
+    dst = np.float32([[pad, pad], [pad + sw, pad], [pad + sw, pad + sh], [pad, pad + sh]])
+    M = cv2.getPerspectiveTransform(np.float32(quad), dst)
+    return cv2.warpPerspective(img, M, (int(sw + 2 * pad), int(sh + 2 * pad)), flags=cv2.INTER_LINEAR,
+                               borderMode=cv2.BORDER_REPLICATE)
+
+
 def straighten_face(img, ellipse, black_r_mm, half_mm):
     """A square around the black, straightened so the black is a circle of its real size: half_mm each side of the
     aim point. Corrects stretch from a photo taken at an angle, not the change in size from near to far."""
@@ -433,6 +502,12 @@ def scan(data, faces, printed, face_key=None, bullet_mm=None):
         el = find_black(img)
         if el is None:
             raise ValueError("The black wasn't found. Take the photo square on, with the whole black in it.")
+        quad = find_sheet(img, el)
+        if quad is not None:                  # a photo taken at an angle: the sheet's corners put it square first
+            img = square_sheet(img, quad)
+            el = find_black(img)
+            if el is None:
+                raise ValueError("The black wasn't found. Take the photo square on, with the whole black in it.")
         half = max(dark) * 2.3
         out, center = straighten_face(img, el, max(dark), half)
         keep = face_keep(out, center, half, rings)

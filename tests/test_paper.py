@@ -151,6 +151,31 @@ bad = [f"{w}x{h}" for (h, w) in ((4032, 3024), (3200, 2400), (2000, 1500)) for s
        if len(ps.scan(camera(one, seed=seed, size=(h, w)), FACES, printed, bullet_mm=BUL)["holes"]) != 1]
 check("printed page found at 3024x4032, 2400x3200 and 1500x2000", not bad, bad)
 
+# A store-bought center, the black filling most of the sheet, photographed at a steep angle (a camera below the
+# target or off to the side): the sheet's corners square it up first. The black alone can't undo that.
+b19 = [r for r in FACES["CMP_RFS"]["rings"] if r["r"] <= 100.0]
+k = DPI / 25.4; side = int(9 * DPI)
+sheet = np.full((side, side, 3), 250, np.uint8); c0 = (side // 2, side // 2)
+for r in reversed(b19):
+    cv2.circle(sheet, c0, int(r["r"] * k), (20, 20, 20) if r["dark"] else (250, 250, 250), -1, cv2.LINE_AA)
+    cv2.circle(sheet, c0, int(r["r"] * k), (250, 250, 250) if r["dark"] else (20, 20, 20), 2, cv2.LINE_AA)
+B19_HOLES = [(5, 8), (-18, 4), (30, -20), (-45, -35), (60, 15), (0, 70), (-75, 30), (20, -85)]
+for x, y in B19_HOLES:
+    p = (int(c0[0] + x * k), int(c0[1] - y * k)); rr = int(5.7 / 2 * k)
+    if x * x + y * y < 25 ** 2:              # the white 10 and X: a dark hole
+        cv2.circle(sheet, p, rr + 2, (150, 150, 150), -1, cv2.LINE_AA); cv2.circle(sheet, p, rr, (40, 35, 30), -1, cv2.LINE_AA)
+    else:
+        cv2.circle(sheet, p, rr + 2, (95, 95, 95), -1, cv2.LINE_AA); cv2.circle(sheet, p, max(1, rr - 2), (55, 50, 45), -1, cv2.LINE_AA)
+res = ps.scan(camera(sheet, tilt=0.15, seed=2, size=(4032, 3024)), FACES, printed, face_key="CMP_RFS", bullet_mm=5.7)
+hits, extra = match(res["holes"], B19_HOLES, tol=2.0)
+check(f"B-19 center at a steep angle: squared up by the sheet, holes within 2 mm ({hits}/8, {extra} extra)", hits == 8 and extra == 0)
+side_on = np.ascontiguousarray(np.rot90(draw_page(FACES_SR1 := sorted(FACES["NRA_SR1"]["rings"], key=lambda r: r["r"]), HOLES, BUL, marks=False)))
+photo = cv2.imdecode(np.frombuffer(camera(side_on, tilt=0.15, seed=4, size=(3024, 4032)), np.uint8), 1)
+photo = cv2.imencode(".jpg", np.ascontiguousarray(np.rot90(photo, -1)))[1].tobytes()
+res = ps.scan(photo, FACES, printed, face_key="NRA_SR1", bullet_mm=BUL)
+hits, extra = match(res["holes"], HOLES, tol=2.0)
+check(f"SR-1 from off to the side: holes within 2 mm ({hits}/{len(HOLES)}, {extra} extra)", hits >= 9 and extra <= 1)
+
 # Staples are thin bars, at any angle: not holes
 pg = draw_page(rings, HOLES, BUL)
 k = DPI / 25.4
