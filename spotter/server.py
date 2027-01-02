@@ -321,8 +321,23 @@ def sources(args):
         import subprocess, tempfile
         path = os.path.join(tempfile.gettempdir(), "spotter-still.jpg")
         def termux_still():
-            subprocess.run(["termux-camera-photo", "-c", str(args.termux_camera), path], check=True, timeout=20)
-            return open(path, "rb").read()
+            if os.path.exists(path):
+                os.remove(path)
+            # the command can keep running after the picture is written, so wait for the file, not for the command
+            proc = subprocess.Popen(["termux-camera-photo", "-c", str(args.termux_camera), path])
+            try:
+                size, end = -1, time.time() + 20
+                while time.time() < end:
+                    time.sleep(0.2)
+                    now = os.path.getsize(path) if os.path.exists(path) else 0
+                    if now and now == size:
+                        return open(path, "rb").read()
+                    size = now
+                raise RuntimeError("termux-camera-photo gave no picture in 20 s")
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+                proc.wait()
         return termux_still, None
     if args.folder:
         files = sorted(os.path.join(args.folder, f) for f in os.listdir(args.folder) if f.lower().endswith((".jpg", ".jpeg", ".png")))
