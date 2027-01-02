@@ -39,7 +39,7 @@ With `--sim`, add holes by opening `/sim/shoot?x=10&y=5` (millimeters from the c
    address (`http://127.0.0.1:4444/video/snapshot`) and starts the spotter, printing the address to open on the iPad or
    iPhone. (Termux can't open other apps on this phone, so the app is started by hand.)
    Options, which can be combined (`sh ip.sh stream quick`): `stream` reads the camera's video instead of taking stills
-   (the newest frame, less waiting; video is turned upright using the phone's gravity sensor (Termux:API, read at start and at Find the target); `--turn 0/90/180/270` overrides it; it also asks the app for its biggest video size, `--res high` or `--res 1920x1080` to pick another, `--res none` to leave the app's setting); `quick` shows a shot one look sooner, with a few more false hits; `keep` saves every
+   (the newest frame, less waiting; video is turned upright using the phone's gravity sensor (Termux:API, read at start and at Find the target); `--turn 0/90/180/270` overrides it; it also asks the app for a 2048x1536 video size (its `max` only gives 800x600), `--res 2560x1920` or `--res 1920x1080` to pick another, `--res none` to leave the app's setting); `quick` shows a shot one look sooner, with a few more false hits; `keep` saves every
    still.
 5. On the page, press Find the target, step back and hold still through the countdown, check the marks, press Start.
 6. Keep the phone on external power and shaded.

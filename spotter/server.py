@@ -499,8 +499,8 @@ def set_video_size(url, res):
                 for k, v in o.items():
                     if k in ("effectiveResolution", "scale") and not isinstance(v, (dict, list)):
                         found.setdefault(k, v)
-                    elif "resolution" in k.lower() and isinstance(v, list) and v:
-                        found.setdefault("sizes available (%s)" % k, ", ".join(str(x) if not isinstance(x, dict) else "x".join(str(w) for w in x.values()) for x in v[:40]))
+                    elif k == "sizes" and isinstance(v, list) and v and isinstance(v[0], dict):
+                        found.setdefault("sizes available", ", ".join("%sx%s" % (x.get("w"), x.get("h")) for x in v[:12]))
                     walk(v)
             elif isinstance(o, list):
                 for v in o:
@@ -629,7 +629,7 @@ if __name__ == "__main__":
     g.add_argument("--sim", metavar="FACE", help="made-up stills of a target face such as NRA_MR31")
     ap.add_argument("--data", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "data"))
     ap.add_argument("--turn", type=int, choices=(0, 90, 180, 270), help="turn each picture this many degrees clockwise (video is turned upright by itself; use 270 if it comes out upside down)")
-    ap.add_argument("--res", default="max", help="video size to ask the camera app for with --stream: max, high, medium, low or WxH (default max)")
+    ap.add_argument("--res", default="2048x1536", help="video size to ask the camera app for with --stream: WxH, or max, high, medium, low (default 2048x1536, the phone's 4:3 size that is still quick to read)")
     ap.add_argument("--port", type=int, default=5070)
     ap.add_argument("--interval", type=float, default=0.5, help="least seconds between stills")
     ap.add_argument("--confirm", type=int, default=2, help="looks a change must last before it counts as a hole (1 is quicker, 2 is steadier)")
