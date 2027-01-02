@@ -49,6 +49,7 @@ class Spotter:
         self.ref_frames, self.detect_state, self.last_gray = [], "ok", None
         self.camera_ok, self.error, self.looks, self.last_look = False, "", 0, 0.0
         self.source = None
+        self.snap = 0.0                 # how far the taps moved to sit on the printed target; 0 means they couldn't be snapped
 
     # ---- the camera side
     def decode(self, raw):
@@ -126,7 +127,7 @@ class Spotter:
                     "view_rev": self.view_rev, "view_r": self.plane.view_r if self.plane else None,
                     "rings": [{"r": r["r"], "dark": bool(r["dark"])} for r in face["rings"]] if face else [],
                     "detect": self.detect_state, "camera_ok": self.camera_ok, "error": self.error,
-                    "look_seconds": round(self.last_look, 1), "shots": shots,
+                    "snap_px": round(float(self.snap), 1), "look_seconds": round(self.last_look, 1), "shots": shots,
                     "total": total, "xs": xs, "counted": counted}
 
     def set_up(self, face_key, points, bullet_mm, distance=100.0, dist_unit="y"):
@@ -140,7 +141,11 @@ class Spotter:
         taps = [(float(x), float(y)) for x, y in points]
         Plane(taps, R, view_r)                                  # ValueError if the taps don't make a shape
         if self.last_gray is not None:
-            taps = refine_points(self.last_gray, taps, face["rings"])      # snap the taps onto the printed target
+            snapped = refine_points(self.last_gray, taps, face["rings"])   # snap the taps onto the printed target
+            self.snap = max(np.hypot(a[0] - b[0], a[1] - b[1]) for a, b in zip(snapped, taps))
+            taps = snapped
+        else:
+            self.snap = 0.0
         plane = Plane(taps, R, view_r)
         with self.lock:
             self.face_key, self.plane, self.bullet = face_key, plane, float(bullet_mm)

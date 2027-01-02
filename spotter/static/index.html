@@ -165,7 +165,7 @@ function render(force){
     drawTaps(); return;
   }
   $('total').textContent=S.total; $('xs').textContent=S.xs?S.xs+'X':''; $('xs').hidden=!S.xs;
-  $('sub').textContent=`${S.face_name}: ${S.counted} counted${S.shots.length>S.counted?', '+(S.shots.length-S.counted)+' sighter':''}`+(S.phase==='starting'?'. Hold still: taking the reference picture.':'');
+  $('sub').textContent=`${S.face_name}: ${S.counted} counted${S.shots.length>S.counted?', '+(S.shots.length-S.counted)+' sighter':''}`+(S.phase==='starting'?'. Hold still: taking the reference picture.':'')+(S.snap_px===0?' The taps could not be fitted to the printed rings, so scores rely on where you tapped: Retake and tap closer to the edge of the black.':'');
   if(S.view_rev!==lastView&&S.view_rev){lastView=S.view_rev;$('view').src='/api/view.jpg?r='+S.view_rev}
   if(S.view_r) ringsAndShots();
   $('bar').hidden=sel==null||!S.shots.some(s=>s.id===sel);
