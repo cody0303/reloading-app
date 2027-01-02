@@ -456,6 +456,19 @@ def focus_lock_for(url):
     return lock
 
 
+def set_resolution(url, res):
+    """Asks the Android IP Camera app for a video size (max, high, or WxH such as 1920x1080). True if it answered."""
+    import urllib.parse
+    full, headers, tls = camera_parts(url)
+    u = urllib.parse.urlsplit(full)
+    try:
+        urllib.request.urlopen(urllib.request.Request(f"{u.scheme}://{u.netloc}/?resolution={res}", headers=headers), timeout=8, context=tls).read()
+        time.sleep(2.0)                                  # the camera restarts at the new size
+        return True
+    except Exception:
+        return False
+
+
 def gravity_roll():
     """How far the phone is turned in its own plane, to the nearest 90 degrees, from Termux:API's gravity sensor; None if it
     can't be read. 0 is upright. Positive is the phone's right edge tipped up (its picture needs turning that far counterclockwise)."""
@@ -574,11 +587,14 @@ if __name__ == "__main__":
     g.add_argument("--sim", metavar="FACE", help="made-up stills of a target face such as NRA_MR31")
     ap.add_argument("--data", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "data"))
     ap.add_argument("--turn", type=int, choices=(0, 90, 180, 270), help="turn each picture this many degrees clockwise (video is turned upright by itself; use 270 if it comes out upside down)")
+    ap.add_argument("--res", default="max", help="video size to ask the camera app for with --stream: max, high, medium, low or WxH (default max)")
     ap.add_argument("--port", type=int, default=5070)
     ap.add_argument("--interval", type=float, default=0.5, help="least seconds between stills")
     ap.add_argument("--confirm", type=int, default=2, help="looks a change must last before it counts as a hole (1 is quicker, 2 is steadier)")
     a = ap.parse_args()
     sp = Spotter(a.data, a.interval, a.confirm)
+    if a.stream and a.res != "none":
+        print("Video size %s: %s" % (a.res, "set" if set_resolution(a.stream, a.res) else "the camera app didn't answer; using its own setting"))
     source, routes = sources(a)
     sp.video, sp.turn = bool(a.stream), a.turn
     if sp.video and sp.turn is None:
