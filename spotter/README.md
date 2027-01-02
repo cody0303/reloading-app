@@ -61,6 +61,11 @@ New string. Press "New reference picture" after a new target goes up with the ph
 `sh update.sh` (in the spotter folder, with internet) pulls the latest from GitHub. `sh go.sh` starts it on the Termux:API
 camera, with no internet needed. `sh ip.sh` does the same for the Android IP Camera app (start its server first); give it another address if yours differs.
 
+## One-tap start
+Run `sh shortcuts.sh` once on the phone, install **Termux:Widget** from F-Droid, and add its widget to the home screen. It
+lists Spotter (Termux camera), Spotter-IPCamera and Spotter-Update. Each start prints the address to open on the iPad, and
+keeps the phone awake while it runs.
+
 ## Getting strings into the reloading app
 Save a string, then use the "For the reloading app" link (one string) or "Download every saved string" (all of them).
 The file is a ShotMarker-style export (`sm_export.py`), so in the app it goes through Upload Sessions like a range's

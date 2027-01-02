@@ -326,6 +326,17 @@ def make_app(sp):
     return app
 
 
+def my_address():
+    """This machine's address on the Wi-Fi, for telling the person where to point the iPad."""
+    import socket
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as so:
+            so.connect(("192.0.2.1", 9))                 # nothing is sent; it only picks the way out
+            return so.getsockname()[0]
+    except OSError:
+        return socket.gethostname()
+
+
 def sources(args):
     """(a function returning the next still's bytes, extra routes for the sim)"""
     if args.camera:
@@ -417,4 +428,5 @@ if __name__ == "__main__":
     if routes:
         routes(app)
     threading.Thread(target=sp.run, args=(source,), daemon=True).start()
+    print("\nOpen this on the iPad or iPhone (same Wi-Fi):  http://%s:%d\n" % (my_address(), a.port), flush=True)
     app.run(host="0.0.0.0", port=a.port, threaded=True)
