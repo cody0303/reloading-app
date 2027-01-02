@@ -442,7 +442,7 @@ def page_keep(shape, page):
 
 def face_keep(img, center, half_mm, rings=None):
     """Where holes can be on an official face: the paper, found as what's not the backer around it, less the ring
-    numbers printed across the middle (a hole there has to be added by hand)."""
+    numbers printed across the middle and up and down it (a hole there has to be added by hand)."""
     h, w = img.shape[:2]
     hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
     yy, xx = np.mgrid[0:h, 0:w]
@@ -452,6 +452,7 @@ def face_keep(img, center, half_mm, rings=None):
     keep = cv2.morphologyEx(keep.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8)) > 0
     keep &= r < half_mm
     inner = 0.0
+    xc, yc = int(center[0]), int(center[1])
     for rg in sorted(rings or [], key=lambda q: q["r"]):
         if str(rg["score"]) == "X":                     # no official face prints a number in the X ring
             inner = rg["r"]
@@ -461,6 +462,7 @@ def face_keep(img, center, half_mm, rings=None):
             x0, x1 = int(center[0] + (sx * mid - half) * PX), int(center[0] + (sx * mid + half) * PX)
             y0, y1 = int(center[1] - 4.5 * PX), int(center[1] + 4.5 * PX)
             keep[max(0, y0):max(0, y1), max(0, x0):max(0, x1)] = False
+            keep[max(0, x0 - xc + yc):max(0, x1 - xc + yc), max(0, y0 - yc + xc):max(0, y1 - yc + xc)] = False
         inner = rg["r"]
     return keep
 

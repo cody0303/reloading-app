@@ -272,7 +272,7 @@ For load development, for example five shots of each charge in one string:
 
 In **Upload Sessions**, the **Paper target** line turns a photo of a paper target into a string, like one from ShotMarker. Each photo is one string.
 
-1. Pick the target face: **Printed by this app** for a target from ☰ → **Print a target** (its corner squares and code give the face and scale), or the official face you shot on (SR-1, for example). **CMP Rimfire Sporter (B-19)** is in the list too, though ShotMarker doesn't have it. On official faces, the strip where ring numbers are printed (beside the 10 and outward) is skipped, so add a hole there by hand.
+1. Pick the target face: **Printed by this app** for a target from ☰ → **Print a target** (its corner squares and code give the face and scale), or the official face you shot on (SR-1, for example). **CMP Rimfire Sporter (B-19)** is in the list too, though ShotMarker doesn't have it. On official faces, the spots where ring numbers are printed (left, right, above and below the center) are skipped, so add a hole there by hand.
 2. Enter the **bullet diameter** in inches.
 3. **Choose photo…** and take or pick the photo. Hold the camera square to the target, with the whole page in the picture. An app-printed target can be at an angle or upside down. An official face can be at an angle too when all four corners of its sheet (or of the backer it's stapled to) are in the picture and stand out from what's behind them; otherwise photograph it square on and upright.
 4. The straightened target opens with the holes it found circled in green. Check them:
