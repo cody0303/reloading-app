@@ -16,7 +16,7 @@ from detect import Detector, Plane, find_black, refine_points
 from faces import FACES, black_r, score as ring_score
 from sm_export import build_tar
 
-MAX_W = 1600                  # wider stills are shrunk: the page, the taps and the detector all use this size
+MAX_W = 1500                  # wider stills are shrunk: the page, the taps and the detector all use this size
 FRAMES_FOR_REFERENCE = 5
 
 
@@ -55,7 +55,9 @@ class Spotter:
 
     # ---- the camera side
     def decode(self, raw):
-        im = ImageOps.exif_transpose(Image.open(io.BytesIO(raw))).convert("RGB")
+        im = Image.open(io.BytesIO(raw))
+        im.draft("RGB", (MAX_W, MAX_W))                   # a phone's 12 MP still decodes at half or quarter size, several times faster
+        im = ImageOps.exif_transpose(im).convert("RGB")
         if im.width > MAX_W:
             im = im.resize((MAX_W, round(im.height * MAX_W / im.width)), Image.BILINEAR)
         return im, np.asarray(im.convert("L"), np.float32)
