@@ -499,6 +499,8 @@ def set_video_size(url, res):
                 for k, v in o.items():
                     if k in ("effectiveResolution", "scale") and not isinstance(v, (dict, list)):
                         found.setdefault(k, v)
+                    elif "resolution" in k.lower() and isinstance(v, list) and v:
+                        found.setdefault("sizes available (%s)" % k, ", ".join(str(x) if not isinstance(x, dict) else "x".join(str(w) for w in x.values()) for x in v[:40]))
                     walk(v)
             elif isinstance(o, list):
                 for v in o:
