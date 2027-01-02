@@ -456,17 +456,36 @@ def focus_lock_for(url):
     return lock
 
 
-def set_resolution(url, res):
-    """Asks the Android IP Camera app for a video size (max, high, or WxH such as 1920x1080). True if it answered."""
+def set_video_size(url, res):
+    """Asks the Android IP Camera app for a video size (max, high, or WxH such as 1920x1080) at full scale, then reads back
+    what it settled on. Returns a line to print."""
     import urllib.parse
     full, headers, tls = camera_parts(url)
     u = urllib.parse.urlsplit(full)
+    base = f"{u.scheme}://{u.netloc}/"
+    def get(path):
+        return urllib.request.urlopen(urllib.request.Request(base + path, headers=headers), timeout=8, context=tls).read()
     try:
-        urllib.request.urlopen(urllib.request.Request(f"{u.scheme}://{u.netloc}/?resolution={res}", headers=headers), timeout=8, context=tls).read()
-        time.sleep(2.0)                                  # the camera restarts at the new size
-        return True
+        get(f"?resolution={res}")
+        get("?scale=1.0")
+        time.sleep(2.5)                                  # the camera restarts at the new size
     except Exception:
-        return False
+        return "the camera app didn't answer; using its own setting"
+    try:
+        found = {}
+        def walk(o):
+            if isinstance(o, dict):
+                for k, v in o.items():
+                    if k in ("effectiveResolution", "scale") and not isinstance(v, (dict, list)):
+                        found.setdefault(k, v)
+                    walk(v)
+            elif isinstance(o, list):
+                for v in o:
+                    walk(v)
+        walk(json.loads(get("info.json")))
+        return "asked for %s at scale 1.0; the app reports %s" % (res, ", ".join("%s %s" % kv for kv in found.items()) or "nothing useful")
+    except Exception:
+        return "asked for %s at scale 1.0 (couldn't read back what it settled on)" % res
 
 
 def gravity_roll():
@@ -594,7 +613,7 @@ if __name__ == "__main__":
     a = ap.parse_args()
     sp = Spotter(a.data, a.interval, a.confirm)
     if a.stream and a.res != "none":
-        print("Video size %s: %s" % (a.res, "set" if set_resolution(a.stream, a.res) else "the camera app didn't answer; using its own setting"))
+        print("Video size:", set_video_size(a.stream, a.res))
     source, routes = sources(a)
     sp.video, sp.turn = bool(a.stream), a.turn
     if sp.video and sp.turn is None:
