@@ -286,8 +286,10 @@ def paper_mask(ref, plane, black_r):
     ax = (np.arange(n) + 0.5) * 3 / plane.px - plane.view_r
     rr = np.hypot(ax[None, :], -ax[:, None])
     band = (rr > 1.1 * black_r) & (rr < 1.3 * black_r)
+    core = rr <= 1.05 * black_r
     if paper[band].mean() < 0.6:                 # the paper should surround the black
         return allow
+    paper |= core                                # the black and what's inside it are always paper, so shade on the paper can't let the outside flood in
     # what the outside of the paper reaches from the edge of the view; everything else is paper, or inside it
     outside = np.zeros_like(paper)
     outside[0, :] = outside[-1, :] = outside[:, 0] = outside[:, -1] = True
