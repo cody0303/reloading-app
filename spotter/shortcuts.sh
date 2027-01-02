@@ -1,12 +1,15 @@
 #!/bin/sh
-# Puts one-tap buttons for the spotter on the phone's home screen. Run once: sh shortcuts.sh
-# Then install the Termux:Widget app from F-Droid and add its widget to the home screen.
+# Puts one-tap buttons for the spotter on the phone's home screen. Run by update.sh, or alone: sh shortcuts.sh
+# Install the Termux:Widget app from F-Droid once, and add its widget to the home screen.
 here="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$HOME/.shortcuts"
-for pair in "Spotter:ip.sh" "Spotter-Update:update.sh"; do
-    name="${pair%%:*}"; script="${pair##*:}"
-    printf '#!/bin/sh\nexec sh "%s/%s"\n' "$here" "$script" > "$HOME/.shortcuts/$name"
+rm -f "$HOME"/.shortcuts/Spotter*
+for pair in "Spotter:ip.sh" "Spotter-Quick:ip.sh quick" "Spotter-Stream:ip.sh stream" "Spotter-Stream-Quick:ip.sh stream quick" "Spotter-Update:update.sh"; do
+    name="${pair%%:*}"; cmd="${pair#*:}"
+    case "$cmd" in
+        *" "*) printf '#!/bin/sh\nexec sh "%s/%s" %s\n' "$here" "${cmd%% *}" "${cmd#* }" > "$HOME/.shortcuts/$name" ;;
+        *) printf '#!/bin/sh\nexec sh "%s/%s"\n' "$here" "$cmd" > "$HOME/.shortcuts/$name" ;;
+    esac
     chmod +x "$HOME/.shortcuts/$name"
 done
-echo "Made Spotter and Spotter-Update in ~/.shortcuts."
-echo "Next: install Termux:Widget from F-Droid, then add its widget to your home screen."
+echo "Home screen buttons: $(ls "$HOME/.shortcuts" | grep '^Spotter' | tr '\n' ' ')"

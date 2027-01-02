@@ -38,17 +38,19 @@ With `--sim`, add holes by opening `/sim/shoot?x=10&y=5` (millimeters from the c
 4. Open the camera app and start its server. Then run `sh ~/reloading-app/spotter/ip.sh`: it waits for the snapshot
    address (`http://127.0.0.1:4444/video/snapshot`) and starts the spotter, printing the address to open on the iPad or
    iPhone. (Termux can't open other apps on this phone, so the app is started by hand.)
-   Options: `sh ip.sh stream` reads the camera's video instead of taking stills (the newest frame, no waiting for a
-   still); `sh ip.sh quick` shows a shot one look sooner, with a few more false hits; `sh ip.sh keep` saves every still.
+   Options, which can be combined (`sh ip.sh stream quick`): `stream` reads the camera's video instead of taking stills
+   (the newest frame, less waiting); `quick` shows a shot one look sooner, with a few more false hits; `keep` saves every
+   still.
 5. On the page, press Find the target, step back and hold still through the countdown, check the marks, press Start.
 6. Keep the phone on external power and shaded.
 
 ### Updating the phone
-`sh update.sh` in the spotter folder (needs internet) pulls the latest from GitHub.
+`sh update.sh` in the spotter folder (needs internet) pulls the latest from GitHub and refreshes the home screen buttons.
 
 ### One-tap start
-Run `sh shortcuts.sh` once, install **Termux:Widget** from F-Droid, and add its widget to the home screen. It lists
-Spotter and Spotter-Update.
+Install **Termux:Widget** from F-Droid and add its widget to the home screen. `sh update.sh` makes the buttons (and
+refreshes them each time it runs): Spotter, Spotter-Quick, Spotter-Stream, Spotter-Stream-Quick and Spotter-Update.
+Run `sh update.sh` once to get them the first time.
 
 ## Using it
 Press "Find the target": a 5-second countdown (press it again to cancel) while you step back and stop moving the phone or target, then it frees the focus, lets it settle on the target, and locks it. It then finds the black disc. Check that the marks sit on its edge and press Start, or press Undo and tap the four edges yourself (top, right, bottom, left, phone upright). Scores only need the marks to be close, but the x and y positions in the export can be a few degrees turned if the marks were off. Keep shadows and other dark shapes away from the disc.
