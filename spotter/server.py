@@ -113,7 +113,7 @@ class Spotter:
                 "dropped": max(0, self.captured - self.stepped), "looks": self.looks, "frame": self.frame_size,
                 "fit": r(d.fit) if d else None, "change_pct": r(d.change_mean * 100, 2) if d and d.change_mean is not None else None,
                 "candidates": d.candidates if d else None, "pending": len(d.pending) if d else None,
-                "confirm": self.confirm, "paper_pct": r(d.paper.mean() * 100, 0) if d is not None and d.paper is not None else None,
+                "confirm": self.confirm, "paper_pct": r(d.inside.mean() * 100, 0) if d is not None and getattr(d, "inside", None) is not None else None,
                 "snap_px": r(self.snap, 1), "roll_deg": self.roll, "focus_age_s": r(time.time() - self.focused, 0) if self.focused else None,
                 "phase": self.phase, "detect": self.detect_state, "error": self.error or None}
 
@@ -283,6 +283,27 @@ def make_app(sp):
         if not sp.view:
             abort(404)
         return Response(sp.view, mimetype="image/jpeg", headers={"Cache-Control": "no-store"})
+
+    @app.route("/api/debug.jpg")
+    def debug_view():
+        """The straightened reference with the area being searched in green, what's left out dimmed red, and what changed
+        in the latest look in yellow."""
+        d = sp.det
+        if d is None or getattr(d, "ref", None) is None:
+            abort(404)
+        g = np.clip(d.ref, 0, 255)
+        rgb = np.stack([g, g, g], axis=-1)
+        used = d.inside
+        rgb[~used] = rgb[~used] * 0.35 + np.array([150, 0, 0]) * 0.65
+        rgb[used] = rgb[used] * 0.8 + np.array([0, 50, 0])
+        if d.change_map is not None:
+            rgb[d.change_map] = (255, 220, 0)
+        im = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8))
+        if im.width > 700:
+            im = im.resize((700, round(im.height * 700 / im.width)), Image.BILINEAR)
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=80)
+        return Response(buf.getvalue(), mimetype="image/jpeg", headers={"Cache-Control": "no-store"})
 
     @app.route("/api/setup", methods=["POST"])
     def setup():

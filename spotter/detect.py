@@ -393,7 +393,7 @@ class Detector:
         self.confirm = confirm
         self.ref = self.move = None
         self.paper = None
-        self.fit = self.change_mean = self.candidates = None
+        self.fit = self.change_mean = self.candidates = self.change_map = None
         self.frames, self.pending, self.stale = [], [], 0
         self.inside = np.hypot(plane.X, plane.Y) <= plane.view_r      # the corners of the square view are past the last ring
         self.known = np.zeros((plane.side,) * 2, bool)       # where there are holes already
@@ -430,6 +430,7 @@ class Detector:
         now = np.median(self.frames, axis=0).astype(np.float32)
         change, hidden, now = self._changes(now)
         self.change_mean = float(change.mean())
+        self.change_map = change
         if change.mean() > 0.04:
             self.pending = []
             return {"state": "blocked", "holes": [], "view": view}

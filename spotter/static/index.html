@@ -71,6 +71,7 @@ button:disabled{opacity:.4}
     <div class="row"><button class="alt" id="retake">New reference picture</button><button class="alt" id="back">Setup: tap the target again</button></div>
     <div class="hint" id="saved"></div>
     <label class="hint" style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="dbg" style="width:auto"> Show debug info</label>
+    <div id="dbgimgbox" hidden><img id="dbgimg" alt="Searched area" style="width:100%;border-radius:8px;margin-top:8px"><div class="hint">Green: searched for holes. Red: left out (wall, board, past the outer ring). Yellow: what changed in the latest look.</div></div>
     <pre id="dbgbox" hidden style="font-size:12px;line-height:1.45;white-space:pre-wrap;margin:8px 0 0;color:var(--dim)"></pre>
     <div class="hint"><a href="/api/export.tar">Download every saved string for the reloading app</a> (Upload Sessions takes it like a ShotMarker export).</div>
   </div>
@@ -173,6 +174,7 @@ $('new').onclick=async()=>{if(confirm('Clear the shots and start a new string? S
 $('retake').onclick=async()=>{if(confirm('Take a new reference picture? Use it after the target changes, with the phone not moved. If the phone moved, press Setup and tap the target again. Keep people out of the way.')){try{await api('/api/retake');lastView=-1;poll()}catch(e){fail(e)}}};
 $('back').onclick=async()=>{try{await api('/api/back');taps=[];poll()}catch(e){fail(e)}};
 
+let lastDbg=-1;
 function debugText(d){
   const f=(v,u='')=>v==null?'-':v+u;
   return [`look ${f(d.look_s,' s')}  (decode ${f(d.decode_s,' s')}, whole step ${f(d.step_s,' s')})`,
@@ -181,7 +183,7 @@ function debugText(d){
     `live looks ${d.looks}   frame ${d.frame?d.frame.join('x'):'-'}`,
     `alignment fit ${f(d.fit)} (blocked under 0.75)   changed ${f(d.change_pct,'%')} (blocked over 4%)`,
     `hole candidates ${f(d.candidates)}, waiting to confirm ${f(d.pending)}, confirm after ${d.confirm} looks`,
-    `paper used ${f(d.paper_pct,'%')}   taps moved ${f(d.snap_px,' px')}   focus locked ${f(d.focus_age_s,' s')} ago`,
+    `area searched ${f(d.paper_pct,'%')} of the view   taps moved ${f(d.snap_px,' px')}   focus locked ${f(d.focus_age_s,' s')} ago`,
     `${d.phase} / ${d.detect}${d.error?'   camera error: '+d.error:''}`].join('\n');
 }
 $('dbg').checked=localStorage.getItem('dbg')==='1';
@@ -197,7 +199,8 @@ function render(force){
     if(S.frame_rev&&S.frame_rev!==lastFrame){lastFrame=S.frame_rev;$('frame').src='/api/frame.jpg?r='+S.frame_rev}
     drawTaps(); return;
   }
-  $('dbgbox').hidden=!$('dbg').checked; if($('dbg').checked&&S.debug) $('dbgbox').textContent=debugText(S.debug);
+  $('dbgbox').hidden=$('dbgimgbox').hidden=!$('dbg').checked; if($('dbg').checked&&S.debug){$('dbgbox').textContent=debugText(S.debug);
+    if(S.debug.looks!==lastDbg&&S.phase==='live'){lastDbg=S.debug.looks;$('dbgimg').src='/api/debug.jpg?r='+S.debug.looks}}
   $('total').textContent=S.total; $('xs').textContent=S.xs?S.xs+'X':''; $('xs').hidden=!S.xs;
   $('sub').textContent=`${S.face_name}: ${S.counted} counted${S.shots.length>S.counted?', '+(S.shots.length-S.counted)+' sighter':''}`+(S.phase==='starting'?'. Hold still: taking the reference picture.':'')+(S.snap_px===0?' The taps could not be fitted to the printed rings, so scores rely on where you tapped: Press Setup and tap closer to the edge of the black.':'');
   if(S.view_rev!==lastView&&S.view_rev){lastView=S.view_rev;$('view').src='/api/view.jpg?r='+S.view_rev}

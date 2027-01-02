@@ -60,8 +60,8 @@ New string. Press "New reference picture" after a new target goes up with the ph
 
 ## Debug info
 Tick "Show debug info" at the bottom of the live page for the timing (how long a look takes, how old the picture is when it's
-done, pictures skipped), the alignment fit, how much changed, candidates waiting to confirm, the paper used, and the focus
-lock's age.
+done, pictures skipped), the alignment fit, how much changed, candidates waiting to confirm, the share of the view searched, and the focus
+lock's age, plus a picture of the searched area (green), what's left out (red) and what changed in the latest look (yellow).
 
 ## Getting strings into the reloading app
 Save a string, then use the "For the reloading app" link (one string) or "Download every saved string" (all of them).
