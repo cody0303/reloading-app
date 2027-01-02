@@ -4,7 +4,6 @@ It takes a still from the camera every couple of seconds, finds new bullet holes
 chosen face (faces.py) and serves a page for any phone or tablet on the same Wi-Fi.
 
   python server.py --camera http://127.0.0.1:8080/shot.jpg      # the IP Webcam app on the same phone
-  python server.py --termux-camera                               # Termux:API, no other camera app needed
   python server.py --folder stills/                              # replays saved stills, for trying it at home
   python server.py --sim NRA_MR31                                # made-up stills, to try the page with no camera
 """
@@ -398,28 +397,6 @@ def sources(args):
         base, headers, tls = camera_parts(args.camera)
         req = urllib.request.Request(base, headers=headers)
         return lambda: urllib.request.urlopen(req, timeout=8, context=tls).read(), None
-    if args.termux_camera is not None:
-        import subprocess, tempfile
-        path = os.path.join(tempfile.gettempdir(), "spotter-still.jpg")
-        def termux_still():
-            if os.path.exists(path):
-                os.remove(path)
-            # the command can keep running after the picture is written, so wait for the file, not for the command
-            proc = subprocess.Popen(["termux-camera-photo", "-c", str(args.termux_camera), path])
-            try:
-                size, end = -1, time.time() + 20
-                while time.time() < end:
-                    time.sleep(0.2)
-                    now = os.path.getsize(path) if os.path.exists(path) else 0
-                    if now and now == size:
-                        return open(path, "rb").read()
-                    size = now
-                raise RuntimeError("termux-camera-photo gave no picture in 20 s")
-            finally:
-                if proc.poll() is None:
-                    proc.kill()
-                proc.wait()
-        return termux_still, None
     if args.folder:
         files = sorted(os.path.join(args.folder, f) for f in os.listdir(args.folder) if f.lower().endswith((".jpg", ".jpeg", ".png")))
         pos = [0]
@@ -453,8 +430,6 @@ if __name__ == "__main__":
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--camera", help="URL that returns the current picture, e.g. http://127.0.0.1:8080/shot.jpg")
     ap.add_argument("--keep", metavar="DIR", help="also save every still in this folder, so a run can be replayed with --folder")
-    g.add_argument("--termux-camera", type=int, nargs="?", const=0, metavar="ID",
-                   help="take stills with Termux:API's termux-camera-photo; ID 0 is the back camera")
     g.add_argument("--folder", help="a folder of stills, replayed in name order")
     g.add_argument("--sim", metavar="FACE", help="made-up stills of a target face such as NRA_MR31")
     ap.add_argument("--data", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "data"))

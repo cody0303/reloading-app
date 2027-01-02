@@ -29,42 +29,30 @@ python server.py --folder my_stills/       # replay pictures you took of a real 
 ```
 With `--sim`, add holes by opening `/sim/shoot?x=10&y=5` (millimeters from the center).
 
-## On the phone (Android, Termux), not yet tried
-1. Install Termux and the IP Webcam app (from F-Droid, or the Play Store for IP Webcam).
-2. In Termux: `pkg install python python-numpy python-pillow`, then `pip install flask`. Copy this folder plus
-   `faces.js` (from the reloading app's `static/` folder) into it.
-3. In IP Webcam, turn on a fixed resolution, lock focus and exposure, and start the server. Find the address of a
-   single current picture on its web page (often `/shot.jpg`).
-4. `python server.py --camera http://127.0.0.1:8080/shot.jpg`
-5. On your iPhone or iPad, join the same Wi-Fi and open `http://<the phone's address>:5070`.
+## On the phone (Android), tried once
+1. Install **Termux** and **Android IP Camera** (both from F-Droid; no accounts).
+2. Get the code: `pkg install git python python-numpy python-pillow`, `pip install flask`, then
+   `git clone -b live-spotting https://github.com/cody0303/reloading-app` (in Termux's home, not in Download).
+3. In Android IP Camera, turn authentication off (or put the login in the address), and set the battery to Unrestricted for
+   both apps.
+4. `sh ~/reloading-app/spotter/ip.sh` opens the camera app, waits for its snapshot address
+   (`http://127.0.0.1:4444/video/snapshot`), and starts the spotter. It prints the address to open on the iPad or iPhone.
+   If the app doesn't start its server by itself, open it and start it.
+5. On the page, press Find the target, step back and hold still through the countdown, check the marks, press Start.
+6. Keep the phone on external power and shaded.
 
-**Android IP Camera (F-Droid, no account):** start its server, then run
-`python server.py --camera http://USER:PASSWORD@127.0.0.1:4444/video/snapshot`, with the username and password from its
-settings. It can lock focus. Self-signed `https://` addresses work too. Quoted from its README, not yet tried here.
+### Updating the phone
+`sh update.sh` in the spotter folder (needs internet) pulls the latest from GitHub.
 
-**No Play Store?** Use Termux:API instead of IP Webcam (both from F-Droid):
-1. Install the Termux:API app, then in Termux run `pkg install termux-api`. Allow the camera when asked.
-2. Check it works: `termux-camera-photo -c 0 test.jpg`. Open `test.jpg` and see that it's the back camera.
-3. Run `python server.py --termux-camera` (add `1` for the front camera).
-Each still takes a second or two, and there's no focus or exposure lock, so the picture may shift in brightness.
-
-6. Keep the phone on external power, shaded, with battery optimization turned off for Termux and IP Webcam.
+### One-tap start
+Run `sh shortcuts.sh` once, install **Termux:Widget** from F-Droid, and add its widget to the home screen. It lists
+Spotter and Spotter-Update.
 
 ## Using it
-Press "Find the target": a 5-second countdown (press it again to cancel) while you step back and stop moving the phone or target, then, with the Android IP Camera app, it frees the focus, lets it settle on the target, and locks it. It then finds the black disc. Check that the marks sit on its edge and press Start, or press Undo and tap the four edges yourself (top, right, bottom, left, phone upright). The focus lock only works with the IP Camera app. Scores only need the marks to be close, but the x and y positions in the export can be a few degrees turned if the marks were off. Keep shadows and other dark shapes away from the disc.
+Press "Find the target": a 5-second countdown (press it again to cancel) while you step back and stop moving the phone or target, then it frees the focus, lets it settle on the target, and locks it. It then finds the black disc. Check that the marks sit on its edge and press Start, or press Undo and tap the four edges yourself (top, right, bottom, left, phone upright). Scores only need the marks to be close, but the x and y positions in the export can be a few degrees turned if the marks were off. Keep shadows and other dark shapes away from the disc.
 
-Mount the camera rigidly, 2 to 3 feet from the target and a little off to one side. Tap the four edges of the black,
-press Start, and keep the target clear for the few seconds the reference takes. After each string, Save it, then
+Mount the camera rigidly, 2 to 3 feet from the target and a little off to one side. After Start, keep the target clear for the few seconds the reference takes. After each string, Save it, then
 New string. Press "New reference picture" after a new target goes up with the phone untouched. If the phone moved, press "Setup" and tap the target again.
-
-## Updating the phone
-`sh update.sh` (in the spotter folder, with internet) pulls the latest from GitHub. `sh go.sh` starts it on the Termux:API
-camera, with no internet needed. `sh ip.sh` does the same for the Android IP Camera app (start its server first); give it another address if yours differs.
-
-## One-tap start
-Run `sh shortcuts.sh` once on the phone, install **Termux:Widget** from F-Droid, and add its widget to the home screen. It
-lists Spotter (Termux camera), Spotter-IPCamera and Spotter-Update. Each start prints the address to open on the iPad, and
-keeps the phone awake while it runs.
 
 ## Getting strings into the reloading app
 Save a string, then use the "For the reloading app" link (one string) or "Download every saved string" (all of them).
