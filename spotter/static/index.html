@@ -80,7 +80,7 @@ let S=null, taps=[], tool='select', sel=null, lastView=-1, lastFrame=-1, lastJso
 const STEPS=['Tap the TOP edge of the black','Tap the RIGHT edge of the black','Tap the BOTTOM edge of the black','Tap the LEFT edge of the black','Check the marks, then press Start'];
 
 async function api(path,body,method){
-  const r=await fetch(path,body!==undefined||method?{method:method||'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})}:undefined);
+  const r=await fetch(path,{method:method||'POST',headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
   const d=await r.json().catch(()=>({}));
   if(!r.ok) throw new Error(d.error||'That did not work');
   return d;
@@ -149,9 +149,9 @@ $('b-del').onclick=async()=>{if(sel!=null)try{await api('/api/shots/'+sel,undefi
 $('save').onclick=async()=>{try{const d=await api('/api/save',{});$('saved').innerHTML='';
   $('saved').append(`Saved ${d.name}: ${d.counted} shots, ${d.total}. `);
   for(const [ext,label] of [['tar','For the reloading app'],['json','JSON']]){const a=document.createElement('a');a.href=`/api/strings/${d.id}.${ext}`;a.textContent=label;$('saved').append(a,' · ')}}catch(e){fail(e)}};
-$('new').onclick=async()=>{if(confirm('Clear the shots and start a new string? Save first if you want to keep this one.')){await api('/api/new');sel=null;poll()}};
-$('retake').onclick=async()=>{if(confirm('Take a new reference picture? Use it after the target changes, with the phone not moved. If the phone moved, press Setup and tap the target again. Keep people out of the way.')){await api('/api/retake');lastView=-1;poll()}};
-$('back').onclick=async()=>{await api('/api/back');taps=[];poll()};
+$('new').onclick=async()=>{if(confirm('Clear the shots and start a new string? Save first if you want to keep this one.')){try{await api('/api/new');sel=null;poll()}catch(e){fail(e)}}};
+$('retake').onclick=async()=>{if(confirm('Take a new reference picture? Use it after the target changes, with the phone not moved. If the phone moved, press Setup and tap the target again. Keep people out of the way.')){try{await api('/api/retake');lastView=-1;poll()}catch(e){fail(e)}}};
+$('back').onclick=async()=>{try{await api('/api/back');taps=[];poll()}catch(e){fail(e)}};
 
 function render(force){
   const live=S.phase!=='setup';
