@@ -23,7 +23,7 @@ check("lists the faces", any(f["key"] == "NRA_MR31" for f in c.get("/api/faces")
 check("setup needs four taps", c.post("/api/setup", json={"face": "NRA_MR31", "points": points[:3]}).status_code == 400)
 check("setup needs a real face", c.post("/api/setup", json={"face": "nope", "points": points}).status_code == 400)
 check("taps in a line are refused", c.post("/api/setup", json={"face": "NRA_MR31", "points": [[0, 0], [1, 1], [2, 2], [3, 3]]}).status_code == 400)
-check("setup accepted", c.post("/api/setup", json={"face": "NRA_MR31", "points": points, "bullet_mm": 5.69}).status_code == 200)
+check("setup accepted", c.post("/api/setup", json={"face": "NRA_MR31", "points": points, "bullet_mm": 5.69, "distance": 100, "dist_unit": "y"}).status_code == 200)
 
 check("taps snapped onto the target", sp.plane is not None and sp.ref_frames != [])
 for _ in range(4):
@@ -56,9 +56,14 @@ for _ in range(3):
     sp.step(sc.jpeg())                                    # the same target again: nothing new
 check("no repeats on later looks", len(c.get("/api/state").json["shots"]) == 3)
 
+check("nothing to export before a save", c.get("/api/export.tar").status_code == 404)
 doc = c.post("/api/save", json={"name": "Test"}).json
 check("save writes the string", os.path.exists(os.path.join(sp.data_dir, "strings", doc["id"] + ".json")) and doc["counted"] == 3)
 check("saved strings are listed and downloadable", c.get("/api/strings").json[0]["id"] == doc["id"] and c.get(f"/api/strings/{doc['id']}.json").json["shots"][0]["x_mm"] is not None)
+import tarfile
+tf = tarfile.open(fileobj=io.BytesIO(c.get("/api/export.tar").data))
+check("the export is a tar with archive.txt and the string", "archive.txt" in tf.getnames() and any(n.startswith("string-") for n in tf.getnames()), tf.getnames())
+check("a single string exports too", c.get(f"/api/strings/{doc['id']}.tar").status_code == 200)
 check("string ids can't climb out of the folder", c.get("/api/strings/..%2F..%2Fetc.json").status_code == 404)
 c.post("/api/new"); check("new string clears the shots", c.get("/api/state").json["shots"] == [])
 print("\n%d/%d passed" % (sum(results), len(results)))

@@ -42,6 +42,8 @@ button:disabled{opacity:.4}
   <div class="card">
     <label for="face">Target face</label><select id="face"></select>
     <label for="bul">Bullet diameter (inches)</label><input id="bul" type="number" step="0.001" value="0.224" inputmode="decimal">
+    <label for="dist">Distance</label>
+    <div class="row" style="margin-top:0"><input id="dist" type="number" step="any" value="100" inputmode="decimal"><select id="du"><option value="y">yards</option><option value="m">meters</option></select></div>
   </div>
   <div class="card">
     <div class="hint" id="step"></div>
@@ -67,6 +69,7 @@ button:disabled{opacity:.4}
     <div class="row"><button id="save">Save string</button><button class="alt" id="new">New string</button></div>
     <div class="row"><button class="alt" id="retake">Target changed: retake</button><button class="alt" id="back">Setup</button></div>
     <div class="hint" id="saved"></div>
+    <div class="hint"><a href="/api/export.tar">Download every saved string for the reloading app</a> (Upload Sessions takes it like a ShotMarker export).</div>
   </div>
 </section>
 </main>
@@ -91,6 +94,7 @@ fetch('/api/faces').then(r=>r.json()).then(fs=>{
   fs.forEach(f=>{const o=document.createElement('option');o.value=f.key;o.textContent=f.name;$('face').appendChild(o)});
   const keep=localStorage.getItem('face'); if(keep) $('face').value=keep;
   const b=localStorage.getItem('bullet'); if(b) $('bul').value=b;
+  const di=localStorage.getItem('dist'); if(di) $('dist').value=di; const u=localStorage.getItem('du'); if(u) $('du').value=u;
 });
 function drawTaps(){
   const svg=$('frame-svg'), [w,h]=S.frame_size||[1,1]; svg.setAttribute('viewBox',`0 0 ${w} ${h}`); svg.innerHTML='';
@@ -111,8 +115,8 @@ $('frame-stage').addEventListener('click',e=>{
 $('undo').onclick=()=>{taps.pop();drawTaps()};
 $('start').onclick=async()=>{
   const inch=parseFloat($('bul').value)||0.224;
-  localStorage.setItem('face',$('face').value); localStorage.setItem('bullet',$('bul').value);
-  try{ await api('/api/setup',{face:$('face').value,points:taps,bullet_mm:inch*25.4}); lastView=-1; sel=null; }catch(e){fail(e)}
+  localStorage.setItem('face',$('face').value); localStorage.setItem('bullet',$('bul').value); localStorage.setItem('dist',$('dist').value); localStorage.setItem('du',$('du').value);
+  try{ await api('/api/setup',{face:$('face').value,points:taps,bullet_mm:inch*25.4,distance:parseFloat($('dist').value)||100,dist_unit:$('du').value}); lastView=-1; sel=null; }catch(e){fail(e)}
 };
 
 // ---- live
@@ -143,7 +147,8 @@ $('t-select').onclick=()=>setTool('select'); $('t-add').onclick=()=>setTool('add
 $('b-sight').onclick=async()=>{const s=S.shots.find(s=>s.id===sel);if(s)try{await api('/api/shots/'+sel,{sighter:!s.sighter},'PATCH');poll()}catch(e){fail(e)}};
 $('b-del').onclick=async()=>{if(sel!=null)try{await api('/api/shots/'+sel,undefined,'DELETE');sel=null;poll()}catch(e){fail(e)}};
 $('save').onclick=async()=>{try{const d=await api('/api/save',{});$('saved').innerHTML='';
-  const a=document.createElement('a');a.href=`/api/strings/${d.id}.json`;a.textContent=`Saved ${d.name} (${d.counted} shots, ${d.total}). Download`;$('saved').appendChild(a)}catch(e){fail(e)}};
+  $('saved').append(`Saved ${d.name}: ${d.counted} shots, ${d.total}. `);
+  for(const [ext,label] of [['tar','For the reloading app'],['json','JSON']]){const a=document.createElement('a');a.href=`/api/strings/${d.id}.${ext}`;a.textContent=label;$('saved').append(a,' · ')}}catch(e){fail(e)}};
 $('new').onclick=async()=>{if(confirm('Clear the shots and start a new string? Save first if you want to keep this one.')){await api('/api/new');sel=null;poll()}};
 $('retake').onclick=async()=>{if(confirm('Take a new reference picture? Do it when the target is clear and nobody is in front of it.')){await api('/api/retake');lastView=-1;poll()}};
 $('back').onclick=async()=>{await api('/api/back');taps=[];poll()};

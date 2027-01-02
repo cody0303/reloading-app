@@ -18,7 +18,8 @@ an Android phone.
 - `server.py`: the service and its page (`static/index.html`).
 - `detect.py`: hole detection, numpy only. `faces.py`: faces and scoring.
 - `simulate.py`: made-up stills, for tests and for trying the page with no camera.
-- `test_detect.py` (detector, slow), `test_server.py` (service end to end). Both need numpy, pillow and flask.
+- `sm_export.py`: the ShotMarker-style export.
+- `test_detect.py` (detector, slow), `test_server.py` (service end to end), `test_export.py` (export, needs the app's code beside this folder).
 
 ## Try it on a computer first
 ```
@@ -43,10 +44,15 @@ Mount the camera rigidly, 2 to 3 feet from the target and a little off to one si
 press Start, and keep the target clear for the few seconds the reference takes. After each string, Save it, then
 New string. Press "Target changed" if you hang a new target.
 
+## Getting strings into the reloading app
+Save a string, then use the "For the reloading app" link (one string) or "Download every saved string" (all of them).
+The file is a ShotMarker-style export (`sm_export.py`), so in the app it goes through Upload Sessions like a range's
+ShotMarker export: pick the file, set the load and rifle, save. Shots carry no velocity. `test_export.py` checks the
+file with the app's own decoder and upload endpoint.
+
 ## Known limits
 - A shadow moving across the target can cause false hits. Use full sun or full shade.
 - A hole that straddles a printed number or ring line may be placed about 1 mm off, or split in two.
 - Hole positions in simulation: 0.1 to 1.3 mm from the truth, one 3.5 mm outlier seen in a browser run.
 - Speed: about 1 second a look on a desktop, slower on a phone. Not measured there.
 - No login. Anyone on the Wi-Fi can use it, so give the network a password.
-- Getting strings into the reloading app is not built yet (they save as JSON: face, bullet, shots in mm, scores).

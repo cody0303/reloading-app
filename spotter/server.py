@@ -14,6 +14,7 @@ from flask import Flask, abort, jsonify, request, send_from_directory, Response
 
 from detect import Detector, Plane, refine_points
 from faces import FACES, black_r, score as ring_score
+from sm_export import build_tar
 
 MAX_W = 1600                  # wider stills are shrunk: the page, the taps and the detector all use this size
 FRAMES_FOR_REFERENCE = 5
@@ -40,7 +41,7 @@ class Spotter:
         self.lock = threading.Lock()
         self.phase = "setup"            # setup -> starting (taking the reference) -> live
         self.face_key = self.plane = self.det = None
-        self.bullet = 5.69
+        self.bullet, self.distance, self.dist_unit, self.last_t = 5.69, 100.0, "y", 0.0
         self.shots, self.next_id = [], 1
         self.frame = self.frame_size = self.view = None
         self.frame_rev = self.view_rev = 0
@@ -102,8 +103,9 @@ class Spotter:
 
     # ---- shots
     def _add(self, x, y, auto):
+        self.last_t = max(time.time(), self.last_t + 0.001)                # every shot gets its own millisecond
         self.shots.append({"id": self.next_id, "x": round(float(x), 1), "y": round(float(y), 1), "sighter": False,
-                           "auto": auto, "t": time.time()})
+                           "auto": auto, "t": self.last_t})
         self.next_id += 1
 
     def face(self):
@@ -119,14 +121,14 @@ class Spotter:
                 if not s["sighter"] and face:
                     total, counted, xs = total + value(sc, face), counted + 1, xs + (sc == "X")
             return {"phase": self.phase, "face": self.face_key, "face_name": face["name"] if face else "",
-                    "bullet_mm": self.bullet, "frame_rev": self.frame_rev, "frame_size": self.frame_size,
+                    "bullet_mm": self.bullet, "distance": self.distance, "dist_unit": self.dist_unit, "frame_rev": self.frame_rev, "frame_size": self.frame_size,
                     "view_rev": self.view_rev, "view_r": self.plane.view_r if self.plane else None,
                     "rings": [{"r": r["r"], "dark": bool(r["dark"])} for r in face["rings"]] if face else [],
                     "detect": self.detect_state, "camera_ok": self.camera_ok, "error": self.error,
                     "look_seconds": round(self.last_look, 1), "shots": shots,
                     "total": total, "xs": xs, "counted": counted}
 
-    def set_up(self, face_key, points, bullet_mm):
+    def set_up(self, face_key, points, bullet_mm, distance=100.0, dist_unit="y"):
         face = FACES.get(face_key)
         if not face:
             raise ValueError("Pick a target face")
@@ -141,6 +143,7 @@ class Spotter:
         plane = Plane(taps, R, view_r)
         with self.lock:
             self.face_key, self.plane, self.bullet = face_key, plane, float(bullet_mm)
+            self.distance, self.dist_unit = float(distance), "m" if dist_unit == "m" else "y"
             # The picture the taps were snapped to is the first of the reference, so shots are measured in its pose
             self.det, self.shots, self.phase = None, [], "starting"
             self.ref_frames = [self.last_gray] if self.last_gray is not None else []
@@ -153,10 +156,11 @@ class Spotter:
         now = datetime.datetime.now()
         sid = now.strftime("%Y%m%d-%H%M%S")
         doc = {"source": "spotter", "id": sid, "name": name or "String " + sid, "saved": now.isoformat(timespec="seconds"),
-               "face_id": self.face_key, "face_name": st["face_name"], "bullet_mm": self.bullet,
+               "ts_ms": int(now.timestamp() * 1000), "face_id": self.face_key, "face_name": st["face_name"],
+               "bullet_mm": self.bullet, "distance": self.distance, "dist_unit": self.dist_unit,
                "total": st["total"], "xs": st["xs"], "counted": st["counted"],
                "shots": [{"n": s["n"], "x_mm": s["x"], "y_mm": s["y"], "score": s["score"], "sighter": s["sighter"],
-                          "auto": s["auto"], "ts": round(s["t"], 1)} for s in st["shots"]]}
+                          "auto": s["auto"], "ts": int(round(s["t"] * 1000))} for s in st["shots"]]}
         with open(os.path.join(self.data_dir, "strings", sid + ".json"), "w") as f:
             json.dump(doc, f, indent=1)
         if self.view:
@@ -203,7 +207,8 @@ def make_app(sp):
     def setup():
         d = request.get_json(silent=True) or {}
         try:
-            sp.set_up(d.get("face"), d.get("points") or [], d.get("bullet_mm") or 5.69)
+            sp.set_up(d.get("face"), d.get("points") or [], d.get("bullet_mm") or 5.69, d.get("distance") or 100.0,
+                      d.get("dist_unit") or "y")
         except (ValueError, TypeError) as e:
             return bad(str(e))
         return ok()
@@ -269,6 +274,31 @@ def make_app(sp):
                 j = json.load(open(os.path.join(d, f)))
                 out.append({k: j[k] for k in ("id", "name", "saved", "face_name", "total", "xs", "counted")})
         return jsonify(out)
+
+    def saved_docs(ids=None):
+        d = os.path.join(sp.data_dir, "strings")
+        names = sorted(f for f in os.listdir(d) if f.endswith(".json")) if os.path.isdir(d) else []
+        docs = [json.load(open(os.path.join(d, f))) for f in names]
+        return [x for x in docs if ids is None or x["id"] in ids]
+
+    @app.route("/api/export.tar")
+    def export_all():
+        """Every saved string, as one ShotMarker-style export for the reloading app's Upload Sessions."""
+        docs = saved_docs()
+        if not docs:
+            abort(404)
+        return Response(build_tar(docs), mimetype="application/x-tar",
+                        headers={"Content-Disposition": "attachment; filename=spotter-export.tar"})
+
+    @app.route("/api/strings/<sid>.tar")
+    def string_tar(sid):
+        if not sid.replace("-", "").isdigit():
+            abort(404)
+        docs = saved_docs({sid})
+        if not docs:
+            abort(404)
+        return Response(build_tar(docs), mimetype="application/x-tar",
+                        headers={"Content-Disposition": f"attachment; filename=spotter-{sid}.tar"})
 
     @app.route("/api/strings/<sid>.json")
     def string(sid):
