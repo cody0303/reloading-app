@@ -67,7 +67,7 @@ button:disabled{opacity:.4}
   <div class="card"><div id="list"></div></div>
   <div class="card">
     <div class="row"><button id="save">Save string</button><button class="alt" id="new">New string</button></div>
-    <div class="row"><button class="alt" id="retake">Target changed: retake</button><button class="alt" id="back">Setup</button></div>
+    <div class="row"><button class="alt" id="retake">New reference picture</button><button class="alt" id="back">Setup: tap the target again</button></div>
     <div class="hint" id="saved"></div>
     <div class="hint"><a href="/api/export.tar">Download every saved string for the reloading app</a> (Upload Sessions takes it like a ShotMarker export).</div>
   </div>
@@ -150,7 +150,7 @@ $('save').onclick=async()=>{try{const d=await api('/api/save',{});$('saved').inn
   $('saved').append(`Saved ${d.name}: ${d.counted} shots, ${d.total}. `);
   for(const [ext,label] of [['tar','For the reloading app'],['json','JSON']]){const a=document.createElement('a');a.href=`/api/strings/${d.id}.${ext}`;a.textContent=label;$('saved').append(a,' · ')}}catch(e){fail(e)}};
 $('new').onclick=async()=>{if(confirm('Clear the shots and start a new string? Save first if you want to keep this one.')){await api('/api/new');sel=null;poll()}};
-$('retake').onclick=async()=>{if(confirm('Take a new reference picture? Do it when the target is clear and nobody is in front of it.')){await api('/api/retake');lastView=-1;poll()}};
+$('retake').onclick=async()=>{if(confirm('Take a new reference picture? Use it after the target changes, with the phone not moved. If the phone moved, press Setup and tap the target again. Keep people out of the way.')){await api('/api/retake');lastView=-1;poll()}};
 $('back').onclick=async()=>{await api('/api/back');taps=[];poll()};
 
 function render(force){
@@ -165,7 +165,7 @@ function render(force){
     drawTaps(); return;
   }
   $('total').textContent=S.total; $('xs').textContent=S.xs?S.xs+'X':''; $('xs').hidden=!S.xs;
-  $('sub').textContent=`${S.face_name}: ${S.counted} counted${S.shots.length>S.counted?', '+(S.shots.length-S.counted)+' sighter':''}`+(S.phase==='starting'?'. Hold still: taking the reference picture.':'')+(S.snap_px===0?' The taps could not be fitted to the printed rings, so scores rely on where you tapped: Retake and tap closer to the edge of the black.':'');
+  $('sub').textContent=`${S.face_name}: ${S.counted} counted${S.shots.length>S.counted?', '+(S.shots.length-S.counted)+' sighter':''}`+(S.phase==='starting'?'. Hold still: taking the reference picture.':'')+(S.snap_px===0?' The taps could not be fitted to the printed rings, so scores rely on where you tapped: Press Setup and tap closer to the edge of the black.':'');
   if(S.view_rev!==lastView&&S.view_rev){lastView=S.view_rev;$('view').src='/api/view.jpg?r='+S.view_rev}
   if(S.view_r) ringsAndShots();
   $('bar').hidden=sel==null||!S.shots.some(s=>s.id===sel);

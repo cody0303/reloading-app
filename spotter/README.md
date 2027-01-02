@@ -53,7 +53,7 @@ Each still takes a second or two, and there's no focus or exposure lock, so the 
 ## Using it
 Mount the camera rigidly, 2 to 3 feet from the target and a little off to one side. Tap the four edges of the black,
 press Start, and keep the target clear for the few seconds the reference takes. After each string, Save it, then
-New string. Press "Target changed" if you hang a new target.
+New string. Press "New reference picture" after a new target goes up with the phone untouched. If the phone moved, press "Setup" and tap the target again.
 
 ## Getting strings into the reloading app
 Save a string, then use the "For the reloading app" link (one string) or "Download every saved string" (all of them).
