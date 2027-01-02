@@ -130,12 +130,12 @@ $('start').onclick=async()=>{
 function ringsAndShots(){
   const svg=$('view-svg'), R=S.view_r; svg.setAttribute('viewBox',`${-R} ${-R} ${2*R} ${2*R}`); svg.innerHTML='';
   const sw=R/260;
-  S.rings.forEach(r=>svg.appendChild(el('circle',{cx:0,cy:0,r:r.r,fill:'none',stroke:r.dark?'#5ee08a':'#1e8e3e','stroke-opacity':.7,'stroke-width':sw})));
+  S.rings.forEach(r=>svg.appendChild(el('circle',{cx:0,cy:0,r:r.r,fill:'none',stroke:r.dark?'#c4b5fd':'#7c3aed','stroke-opacity':.7,'stroke-width':sw})));
   svg.appendChild(el('path',{d:`M${-R/40} 0H${R/40}M0 ${-R/40}V${R/40}`,stroke:'#ffd60a','stroke-width':sw}));
   const rr=Math.max(S.bullet_mm/2,R/45);
   S.shots.forEach(s=>{
     const newest=s.id===Math.max(...S.shots.map(t=>t.id));
-    const c=s.id===sel?'#ffd60a':s.sighter?'#9aa3ad':newest?'#ff2bd6':s.auto?'#22d3ee':'#ff9f0a';
+    const c=s.id===sel?'#ffd60a':s.sighter?'#9aa3ad':newest?'#30d158':s.auto?'#22d3ee':'#ff9f0a';
     svg.appendChild(el('circle',{cx:s.x,cy:-s.y,r:rr,fill:'none',stroke:c,'stroke-width':sw*(newest?3.4:2.2)}));
     svg.appendChild(el('text',{x:s.x+rr*1.15,y:-s.y-rr*1.15,fill:c,'font-size':rr*1.9,'font-weight':700,stroke:'#000','stroke-width':sw*.5,'paint-order':'stroke'},String(s.n)));
   });
