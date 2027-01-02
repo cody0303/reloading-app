@@ -492,8 +492,8 @@ check("deleting a lands entry", len(call(ns["list_lands"], None, lr)) == 3)
 import json, math, re as _re
 FACES = ns["FACES"]
 page = open(os.path.join(ROOT, "static", "index.html"), encoding="utf-8").read()
-check("the face tables load from static/faces.js: 60 faces, each named, with rings or shapes",
-      len(FACES) == 60 and all(f.get("name") and (f.get("rings") or f.get("polys")) for f in FACES.values()), len(FACES))
+check("the face tables load from static/faces.js: 61 faces, each named, with rings or shapes",
+      len(FACES) == 61 and all(f.get("name") and (f.get("rings") or f.get("polys")) for f in FACES.values()), len(FACES))
 check("the page loads faces.js and carries no copy of its own", '<script src="/static/faces.js"></script>' in page and "const SM_FACES={" not in page)
 check("faces.js is the JS the page needs: it defines SM_FACES", open(os.path.join(ROOT, "static", "faces.js"), encoding="utf-8").read().count("const SM_FACES={") == 1)
 check("every face lists its rings from the inside out", all([r["r"] for r in f["rings"]] == sorted(r["r"] for r in f["rings"]) for f in FACES.values()))
