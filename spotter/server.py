@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image, ImageOps
 from flask import Flask, abort, jsonify, request, send_from_directory, Response
 
-from detect import Detector, Plane, refine_points
+from detect import Detector, Plane, find_black, refine_points
 from faces import FACES, black_r, score as ring_score
 from sm_export import build_tar
 
@@ -218,6 +218,14 @@ def make_app(sp):
         except (ValueError, TypeError) as e:
             return bad(str(e))
         return ok()
+
+    @app.route("/api/find", methods=["POST"])
+    def find():
+        g = sp.last_gray
+        pts = find_black(g) if g is not None else None
+        if not pts:
+            return bad("Couldn't find the target's black. Tap its edge instead.")
+        return jsonify({"points": [[round(x, 1), round(y, 1)] for x, y in pts]})
 
     @app.route("/api/back", methods=["POST"])
     def back():

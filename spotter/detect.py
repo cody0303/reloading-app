@@ -253,17 +253,13 @@ def erode_dilate(m):
     return box(n.astype(np.float32), 1) > 0.05
 
 
-def paper_mask(ref, plane, black_r):
-    """Where the paper is in the straightened view (True), so the wall, board and anything else around it is never
-    searched. Everything brighter than the wall counts as paper, and the rings and the black inside it are filled in.
-    Returns all True when the paper can't be told from its surroundings."""
-    c = box(ref, 1)[1::3, 1::3]
-    n = c.shape[0]
+def three_classes(c):
+    """Two brightness cuts that split a picture into black, mid (a wall, a board) and paper; None if it can't."""
     hist = np.histogram(c, bins=64, range=(0, 256))[0].astype(np.float64)
     p, m = hist / hist.sum(), np.arange(64) + 0.5
-    best, t2 = -1.0, None
     w0, mu0 = np.cumsum(p), np.cumsum(p * m)
-    for a in range(1, 62):                       # two cuts, three classes: black, wall, paper
+    best, cuts = -1.0, None
+    for a in range(1, 62):
         for b in range(a + 1, 63):
             w1, w2 = w0[b] - w0[a], 1 - w0[b]
             if w0[a] < 0.01 or w1 < 0.01 or w2 < 0.01:
@@ -271,7 +267,18 @@ def paper_mask(ref, plane, black_r):
             m0, m1, m2 = mu0[a] / w0[a], (mu0[b] - mu0[a]) / w1, (mu0[-1] - mu0[b]) / w2
             v = w0[a] * w1 * w2 * ((m0 - m1) ** 2 + (m1 - m2) ** 2 + (m0 - m2) ** 2)
             if v > best:
-                best, t2 = v, (b + 1) * 4.0
+                best, cuts = v, ((a + 1) * 4.0, (b + 1) * 4.0)
+    return cuts
+
+
+def paper_mask(ref, plane, black_r):
+    """Where the paper is in the straightened view (True), so the wall, board and anything else around it is never
+    searched. Everything brighter than the wall counts as paper, and the rings and the black inside it are filled in.
+    Returns all True when the paper can't be told from its surroundings."""
+    c = box(ref, 1)[1::3, 1::3]
+    n = c.shape[0]
+    cuts = three_classes(c)
+    t2 = cuts[1] if cuts else None
     allow = np.ones(ref.shape, bool)
     if t2 is None:
         return allow
@@ -307,6 +314,74 @@ def paper_mask(ref, plane, black_r):
     out = np.zeros(ref.shape, bool)
     out[:full.shape[0], :full.shape[1]] = full
     return out if out[int(ref.shape[0] / 2), int(ref.shape[1] / 2)] else allow
+
+
+def find_black(gray):
+    """Finds the target's black disc in a picture, with no taps. Returns the top, right, bottom and left of its edge as
+    four (x, y) points in picture pixels, taking the phone to be upright, or None when nothing disc-like is found.
+    The points only need to be close: refine_points snaps them onto the printed rings."""
+    h, w = gray.shape
+    k = max(1, w // 400)
+    c = gray[:h // k * k, :w // k * k].reshape(h // k, k, w // k, k).mean(axis=(1, 3))
+    cuts = three_classes(c)
+    if not cuts:
+        return None
+    dark = c < cuts[0]                                                  # the black, apart from the wall and the paper
+    n0, n1 = dark.shape
+    # the middle of the densest dark patch is on the black (a line or a shadow's edge is too thin to win); a patch that
+    # runs off the edge of the picture is a shadow or the wall, so it is set aside and the next one is tried
+    r = max(4, int(0.04 * n1))
+    closed = box(dark.astype(np.float32), 2) > 0.5                      # the printed ring lines and numbers don't split it
+    left = dark.copy()
+    region = None
+    for _ in range(5):
+        dens = box(left.astype(np.float32), r) * left
+        y0, x0 = np.unravel_index(int(np.argmax(dens)), dens.shape)
+        if dens[y0, x0] < 0.6:
+            return None
+        got = np.zeros_like(closed)
+        got[y0, x0] = True
+        for _ in range(max(n0, n1)):
+            q = np.pad(got, 1)
+            grown = (q[1:-1, 1:-1] | q[:-2, 1:-1] | q[2:, 1:-1] | q[1:-1, :-2] | q[1:-1, 2:]) & closed
+            if (grown == got).all():
+                break
+            got = grown
+        if not (got[0, :].any() or got[-1, :].any() or got[:, 0].any() or got[:, -1].any()):
+            region = got
+            break
+        left &= ~box(got.astype(np.float32), 1).astype(bool)
+    if region is None:
+        return None
+    outside = np.zeros_like(region)                                     # fill in the white bull and the holes
+    outside[0, :] = outside[-1, :] = outside[:, 0] = outside[:, -1] = True
+    outside &= ~region
+    for _ in range(max(n0, n1)):
+        q = np.pad(outside, 1)
+        grown = (q[1:-1, 1:-1] | q[:-2, 1:-1] | q[2:, 1:-1] | q[1:-1, :-2] | q[1:-1, 2:]) & ~region
+        if (grown == outside).all():
+            break
+        outside = grown
+    disc = ~outside
+    area = disc.sum()
+    if not 0.03 * n0 * n1 < area < 0.6 * n0 * n1:
+        return None
+    yy, xx = np.nonzero(disc)
+    cx, cy = xx.mean(), yy.mean()
+    cov = np.cov(np.vstack([xx - cx, yy - cy]))
+    ev, U = np.linalg.eigh(cov)
+    if ev[0] <= 0 or np.sqrt(ev[0] / ev[1]) < 0.45:                     # much flatter than a disc seen from a sane angle
+        return None
+    a, b = 2 * np.sqrt(ev[1]), 2 * np.sqrt(ev[0])
+    if not 0.85 < area / (np.pi * a * b) < 1.15:                        # not an ellipse: a shadow, a board's edge
+        return None
+    A = U @ np.diag([1 / b ** 2, 1 / a ** 2]) @ U.T                    # U's columns run from the short axis to the long
+    out = []
+    for d in ((0.0, -1.0), (1.0, 0.0), (0.0, 1.0), (-1.0, 0.0)):       # top, right, bottom, left in the picture
+        d = np.array(d)
+        t = 1 / np.sqrt(d @ A @ d)
+        out.append(((cx + 0.5 + t * d[0]) * k, (cy + 0.5 + t * d[1]) * k))
+    return out
 
 
 class Detector:

@@ -20,6 +20,9 @@ sp.step(sc.jpeg())                                        # the page shows a pic
 
 check("starts in setup", c.get("/api/state").json["phase"] == "setup")
 check("lists the faces", any(f["key"] == "NRA_MR31" for f in c.get("/api/faces").json))
+found = c.post("/api/find")
+pts = found.json.get("points") if found.status_code == 200 else None
+check("finds the black without taps", pts is not None and max(np.hypot(a[0] - b[0] * k, a[1] - b[1] * k) for a, b in zip(pts, sc.points)) < 0.05 * MAX_W, found.json)
 check("setup needs four taps", c.post("/api/setup", json={"face": "NRA_MR31", "points": points[:3]}).status_code == 400)
 check("setup needs a real face", c.post("/api/setup", json={"face": "nope", "points": points}).status_code == 400)
 check("taps in a line are refused", c.post("/api/setup", json={"face": "NRA_MR31", "points": [[0, 0], [1, 1], [2, 2], [3, 3]]}).status_code == 400)

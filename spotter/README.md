@@ -51,9 +51,15 @@ Each still takes a second or two, and there's no focus or exposure lock, so the 
 6. Keep the phone on external power, shaded, with battery optimization turned off for Termux and IP Webcam.
 
 ## Using it
+The page finds the black disc on its own, so check that the red marks sit on its edge and press Start (or press Undo and tap the four edges yourself: top, right, bottom, left, phone upright). Scores only need the marks to be close, but the x and y positions in the export can be a few degrees turned if the marks were off. Keep shadows and other dark shapes away from the disc.
+
 Mount the camera rigidly, 2 to 3 feet from the target and a little off to one side. Tap the four edges of the black,
 press Start, and keep the target clear for the few seconds the reference takes. After each string, Save it, then
 New string. Press "New reference picture" after a new target goes up with the phone untouched. If the phone moved, press "Setup" and tap the target again.
+
+## Updating the phone
+`sh update.sh` (in the spotter folder, with internet) pulls the latest from GitHub. `sh go.sh` starts it on the Termux:API
+camera, with no internet needed. The Android IP Camera app needs the full `python server.py --camera ...` command instead.
 
 ## Getting strings into the reloading app
 Save a string, then use the "For the reloading app" link (one string) or "Download every saved string" (all of them).
