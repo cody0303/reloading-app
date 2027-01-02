@@ -37,6 +37,13 @@ With `--sim`, add holes by opening `/sim/shoot?x=10&y=5` (millimeters from the c
    single current picture on its web page (often `/shot.jpg`).
 4. `python server.py --camera http://127.0.0.1:8080/shot.jpg`
 5. On your iPhone or iPad, join the same Wi-Fi and open `http://<the phone's address>:5070`.
+
+**No Play Store?** Use Termux:API instead of IP Webcam (both from F-Droid):
+1. Install the Termux:API app, then in Termux run `pkg install termux-api`. Allow the camera when asked.
+2. Check it works: `termux-camera-photo -c 0 test.jpg`. Open `test.jpg` and see that it's the back camera.
+3. Run `python server.py --termux-camera` (add `1` for the front camera).
+Each still takes a second or two, and there's no focus or exposure lock, so the picture may shift in brightness.
+
 6. Keep the phone on external power, shaded, with battery optimization turned off for Termux and IP Webcam.
 
 ## Using it
