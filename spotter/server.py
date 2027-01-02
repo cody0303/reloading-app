@@ -48,6 +48,9 @@ class Spotter:
         self.ref_frames, self.detect_state, self.last_gray = [], "ok", None
         self.camera_ok, self.error, self.looks, self.last_look = False, "", 0, 0.0
         self.source = None
+        self.stepped = self.captured = 0
+        self.decode_s = self.step_s = 0.0
+        self.age_s = self.capture_gap = None
         self.live_camera = False        # a camera thread is feeding stills (tests step by hand instead)
         self.focus = None               # set to a function that locks the camera's focus, when the camera app can
         self.focused = 0.0
@@ -62,9 +65,11 @@ class Spotter:
             im = im.resize((MAX_W, round(im.height * MAX_W / im.width)), Image.BILINEAR)
         return im, np.asarray(im.convert("L"), np.float32)
 
-    def step(self, raw):
-        """One still from the camera."""
+    def step(self, raw, arrived=None):
+        """One still from the camera (arrived: when it was taken, to measure how old it is when the look is done)."""
+        t_in = time.time()
         im, gray = self.decode(raw)
+        self.decode_s = time.time() - t_in
         self.last_gray = gray
         with self.lock:
             self.frame, self.frame_size, self.frame_rev = jpeg(im), im.size, self.frame_rev + 1
@@ -89,6 +94,24 @@ class Spotter:
                     if all(np.hypot(x - s["x"], y - s["y"]) > 0.6 * self.bullet for s in self.shots):
                         self._add(x, y, auto=True)
                 self._show(res["view"])
+        self._done(t_in, arrived)
+
+    def debug(self):
+        d = self.det
+        r = lambda v, n=2: None if v is None else round(float(v), n)
+        return {"look_s": r(self.last_look), "decode_s": r(self.decode_s), "step_s": r(self.step_s), "age_s": r(self.age_s),
+                "capture_gap_s": r(self.capture_gap), "captured": self.captured, "processed": self.stepped,
+                "dropped": max(0, self.captured - self.stepped), "looks": self.looks, "frame": self.frame_size,
+                "fit": r(d.fit) if d else None, "change_pct": r(d.change_mean * 100, 2) if d and d.change_mean is not None else None,
+                "candidates": d.candidates if d else None, "pending": len(d.pending) if d else None,
+                "confirm": self.confirm, "paper_pct": r(d.paper.mean() * 100, 0) if d is not None and d.paper is not None else None,
+                "snap_px": r(self.snap, 1), "focus_age_s": r(time.time() - self.focused, 0) if self.focused else None,
+                "phase": self.phase, "detect": self.detect_state, "error": self.error or None}
+
+    def _done(self, t_in, arrived):
+        self.stepped += 1
+        self.step_s = time.time() - t_in
+        self.age_s = time.time() - arrived if arrived else None
 
     def _show(self, view):
         self.view = jpeg(Image.fromarray(np.clip(view, 0, 255).astype(np.uint8)), 85)
@@ -97,7 +120,7 @@ class Spotter:
     def run(self, source):
         """The loop for the real thing. One thread keeps taking stills, another works on the newest one, so the camera's
         wait doesn't add to the work, and a slow look never falls behind: stills it missed are dropped."""
-        newest, wake = {"raw": None, "n": 0}, threading.Condition()
+        newest, wake = {"raw": None, "n": 0, "t": 0.0}, threading.Condition()
 
         def failed(e):
             with self.lock:
@@ -112,8 +135,13 @@ class Spotter:
                     failed(e)
                     time.sleep(2)
                     continue
+                now = time.time()
+                gap = now - newest["t"] if newest["t"] else None
+                if gap is not None:
+                    self.capture_gap = gap if self.capture_gap is None else 0.7 * self.capture_gap + 0.3 * gap
                 with wake:
-                    newest["raw"], newest["n"] = raw, newest["n"] + 1
+                    newest["raw"], newest["n"], newest["t"] = raw, newest["n"] + 1, now
+                    self.captured = newest["n"]
                     wake.notify()
                 time.sleep(max(0.0, self.interval - (time.time() - t)))
 
@@ -123,9 +151,9 @@ class Spotter:
             with wake:
                 while newest["n"] == done:
                     wake.wait()
-                raw, done = newest["raw"], newest["n"]
+                raw, done, arrived = newest["raw"], newest["n"], newest["t"]
             try:
-                self.step(raw)
+                self.step(raw, arrived)
             except Exception as e:                      # the camera sent something that isn't a picture
                 failed(e)
 
@@ -153,7 +181,7 @@ class Spotter:
                     "view_rev": self.view_rev, "view_r": self.plane.view_r if self.plane else None,
                     "rings": [{"r": r["r"], "dark": bool(r["dark"])} for r in face["rings"]] if face else [],
                     "detect": self.detect_state, "camera_ok": self.camera_ok, "error": self.error,
-                    "snap_px": round(float(self.snap), 1), "look_seconds": round(self.last_look, 1), "shots": shots,
+                    "debug": self.debug(), "snap_px": round(float(self.snap), 1), "look_seconds": round(self.last_look, 1), "shots": shots,
                     "total": total, "xs": xs, "counted": counted}
 
     def settle(self, release=False):

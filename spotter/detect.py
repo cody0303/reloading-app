@@ -391,6 +391,7 @@ class Detector:
         self.confirm = confirm
         self.ref = self.move = None
         self.paper = None
+        self.fit = self.change_mean = self.candidates = None
         self.frames, self.pending, self.stale = [], [], 0
         self.inside = np.hypot(plane.X, plane.Y) <= plane.view_r      # the corners of the square view are past the last ring
         self.known = np.zeros((plane.side,) * 2, bool)       # where there are holes already
@@ -416,6 +417,7 @@ class Detector:
         """One still. Returns {state, holes: [(x_mm, y_mm)], view}; state is 'ok', or 'blocked' while something big
         is in the way or the camera has been knocked."""
         self.move, self.fit = self.register(gray, self.move)
+        self.change_mean = self.candidates = None
         if self.fit < MIN_FIT:                                   # this still can't be lined up: leave it out
             self.move = None
             return {"state": "blocked", "holes": [], "view": self.plane.straighten(gray)}
@@ -425,10 +427,12 @@ class Detector:
             return {"state": "ok", "holes": [], "view": view}
         now = np.median(self.frames, axis=0).astype(np.float32)
         change, hidden, now = self._changes(now)
+        self.change_mean = float(change.mean())
         if change.mean() > 0.04:
             self.pending = []
             return {"state": "blocked", "holes": [], "view": view}
         cands, other = self._holes(change, hidden)
+        self.candidates = len(cands)
         kept = []
         for c in cands:
             was = next((p for p in self.pending if np.hypot(p[0] - c[0], p[1] - c[1]) < 0.4 * self.hole), None)

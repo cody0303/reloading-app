@@ -56,6 +56,11 @@ Press "Find the target": a 5-second countdown (press it again to cancel) while y
 Mount the camera rigidly, 2 to 3 feet from the target and a little off to one side. After Start, keep the target clear for the few seconds the reference takes. After each string, Save it, then
 New string. Press "New reference picture" after a new target goes up with the phone untouched. If the phone moved, press "Setup" and tap the target again.
 
+## Debug info
+Tick "Show debug info" at the bottom of the live page for the timing (how long a look takes, how old the picture is when it's
+done, pictures skipped), the alignment fit, how much changed, candidates waiting to confirm, the paper used, and the focus
+lock's age.
+
 ## Getting strings into the reloading app
 Save a string, then use the "For the reloading app" link (one string) or "Download every saved string" (all of them).
 The file is a ShotMarker-style export (`sm_export.py`), so in the app it goes through Upload Sessions like a range's
