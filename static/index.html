@@ -2080,6 +2080,7 @@ function tgtVals(){
     funit:v('tgt-funit').value,nra:v('tgt-nra').checked,cal:parseFloat(v('tgt-cal').value),paper:v('tgt-paper').value};
 }
 function tgtDraw(){
+  tgtReady(null);
   const o=tgtVals(),face=SM_FACES[o.face],c=tgtCalc(face,o.dist,o.unit,o.fdist,o.funit,o.nra,o.cal,o.paper);
   const reduced=c.scale<1;
   document.getElementById('tgt-nra-row').style.display=reduced?'flex':'none';
@@ -2111,6 +2112,16 @@ function tgtMake(){
   if(c.error){snack(c.error,'err');return}
   const q=new URLSearchParams({face:o.face,dist:o.dist,unit:o.unit,fdist:o.fdist,funit:o.funit,paper:o.paper,nra:c.shrink?'1':'0',cal:o.cal||0.308});
   const url='/api/target.pdf?'+q;
+  // iPhone and iPad: Chrome's Share → Print does nothing on a PDF in a tab, so the PDF goes to the system share
+  // sheet as a file instead. It's fetched first and handed over on a second tap: the share has to be part of a tap.
+  if(!tgtCanAutoPrint()&&isTouch()&&navigator.canShare){
+    const b=document.getElementById('tgt-make'); b.disabled=true;
+    fetch(url).then(r=>{if(!r.ok) throw new Error(); return r.blob()}).then(blob=>{
+      const file=new File([blob],`target_${o.face}_${o.dist}${o.unit}.pdf`,{type:'application/pdf'});
+      if(navigator.canShare({files:[file]})) tgtReady(file); else window.open(url,'_blank');
+    }).catch(()=>snack('The PDF couldn\'t be made','err')).finally(()=>{b.disabled=false});
+    return;
+  }
   if(!tgtCanAutoPrint()){window.open(url,'_blank');return}
   // On a computer, load the PDF out of sight and open the print dialog on it
   document.getElementById('tgt-print-frame')?.remove();
@@ -2124,6 +2135,18 @@ function tgtMake(){
 function tgtCanAutoPrint(){
   const ua=navigator.userAgent;
   return /Chrome|Firefox/.test(ua)&&!/Mobile|Android|iPhone|iPad|CriOS|FxiOS/.test(ua)&&!(navigator.maxTouchPoints>1&&/Macintosh/.test(ua));
+}
+// The Make PDF button, or once the PDF is ready on a phone or iPad, the button that hands it to the share sheet
+let tgtFile=null;
+function tgtReady(file){
+  tgtFile=file;
+  const b=document.getElementById('tgt-make'); if(!b) return;
+  b.innerHTML=file?'<span class="mi material-icons-round">print</span>Print…':'<span class="mi material-icons-round">picture_as_pdf</span>Make PDF';
+  b.onclick=file?tgtShare:tgtMake;
+}
+function tgtShare(){
+  if(!tgtFile) return tgtMake();
+  navigator.share({files:[tgtFile]}).catch(e=>{ if(e.name!=='AbortError') snack('Sharing the PDF didn\'t work','err'); });
 }
 function printLabel(id){window.open(`/api/loads/${id}/label?key=${encodeURIComponent(labelKey)}`,'_blank')}
 
