@@ -49,6 +49,9 @@ class Spotter:
         self.ref_frames, self.detect_state, self.last_gray = [], "ok", None
         self.camera_ok, self.error, self.looks, self.last_look = False, "", 0, 0.0
         self.source = None
+        self.live_camera = False        # a camera thread is feeding stills (tests step by hand instead)
+        self.focus = None               # set to a function that locks the camera's focus, when the camera app can
+        self.focused = 0.0
         self.snap = 0.0                 # how far the taps moved to sit on the printed target; 0 means they couldn't be snapped
 
     # ---- the camera side
@@ -130,10 +133,22 @@ class Spotter:
                     "snap_px": round(float(self.snap), 1), "look_seconds": round(self.last_look, 1), "shots": shots,
                     "total": total, "xs": xs, "counted": counted}
 
+    def settle(self, release=False):
+        """Locks the camera's focus on the target, if the camera app can (with release: after letting it refocus freely
+        first). True, False, or None when it can't."""
+        if not self.focus:
+            return None
+        ok = self.focus(release)
+        if ok:
+            self.focused = time.time()
+        return ok
+
     def set_up(self, face_key, points, bullet_mm, distance=100.0, dist_unit="y"):
         face = FACES.get(face_key)
         if not face:
             raise ValueError("Pick a target face")
+        if self.focus and time.time() - self.focused > 30:                # not locked a moment ago: do it before the reference
+            self.settle()
         if len(points) != 4 or any(len(p) != 2 for p in points):
             raise ValueError("Tap the four edges of the black")
         R = black_r(face)
@@ -221,11 +236,18 @@ def make_app(sp):
 
     @app.route("/api/find", methods=["POST"])
     def find():
+        """Frees the focus and locks it again on the target, takes fresh stills, then finds the black."""
+        rev = sp.frame_rev
+        focus = sp.settle(release=True)
+        if sp.live_camera:                               # wait for two stills taken after the focus settled
+            end = time.time() + 10
+            while sp.frame_rev < rev + 2 and time.time() < end:
+                time.sleep(0.2)
         g = sp.last_gray
         pts = find_black(g) if g is not None else None
         if not pts:
             return bad("Couldn't find the target's black. Tap its edge instead.")
-        return jsonify({"points": [[round(x, 1), round(y, 1)] for x, y in pts]})
+        return jsonify({"points": [[round(x, 1), round(y, 1)] for x, y in pts], "focus": focus})
 
     @app.route("/api/back", methods=["POST"])
     def back():
@@ -337,18 +359,44 @@ def my_address():
         return socket.gethostname()
 
 
+def camera_parts(url):
+    """(the address without a login, the headers to send with it, a TLS setting that accepts the phone's own certificate)"""
+    import base64, ssl, urllib.parse
+    u = urllib.parse.urlsplit(url)
+    headers = {}
+    if u.username:                                   # http://user:password@host:4444/video/snapshot
+        token = base64.b64encode(f"{urllib.parse.unquote(u.username)}:{urllib.parse.unquote(u.password or '')}".encode()).decode()
+        headers["Authorization"] = "Basic " + token
+        u = u._replace(netloc=u.netloc.rsplit("@", 1)[1])
+    return u.geturl(), headers, ssl._create_unverified_context()
+
+
+def focus_lock_for(url):
+    """A function that makes the Android IP Camera app scan for focus once on what it's pointed at and hold it, or None.
+    Its settings are query parameters on a plain GET to its root address."""
+    import urllib.parse
+    full, headers, tls = camera_parts(url)
+    u = urllib.parse.urlsplit(full)
+    base = f"{u.scheme}://{u.netloc}/"
+    def lock(release=False):
+        try:
+            if release:                                  # let continuous autofocus find the target afresh, then hold it
+                urllib.request.urlopen(urllib.request.Request(base + "?focus_lock=off", headers=headers), timeout=8, context=tls).read()
+                time.sleep(2.0)
+            for q in ("focus_lock=on", "focus_refocus=1"):
+                urllib.request.urlopen(urllib.request.Request(base + "?" + q, headers=headers), timeout=8, context=tls).read()
+            time.sleep(2.5)                              # the scan takes a moment, and stills wait for it anyway
+            return True
+        except Exception:
+            return False
+    return lock
+
+
 def sources(args):
     """(a function returning the next still's bytes, extra routes for the sim)"""
     if args.camera:
-        import base64, ssl, urllib.parse
-        u = urllib.parse.urlsplit(args.camera)
-        headers = {}
-        if u.username:                                   # http://user:password@host:4444/video/snapshot
-            token = base64.b64encode(f"{urllib.parse.unquote(u.username)}:{urllib.parse.unquote(u.password or '')}".encode()).decode()
-            headers["Authorization"] = "Basic " + token
-            u = u._replace(netloc=u.netloc.rsplit("@", 1)[1])
-        req = urllib.request.Request(u.geturl(), headers=headers)
-        tls = ssl._create_unverified_context()           # a phone on your own Wi-Fi signs its own certificate
+        base, headers, tls = camera_parts(args.camera)
+        req = urllib.request.Request(base, headers=headers)
         return lambda: urllib.request.urlopen(req, timeout=8, context=tls).read(), None
     if args.termux_camera is not None:
         import subprocess, tempfile
@@ -415,6 +463,8 @@ if __name__ == "__main__":
     a = ap.parse_args()
     sp = Spotter(a.data, a.interval)
     source, routes = sources(a)
+    if a.camera:
+        sp.focus = focus_lock_for(a.camera)
     if a.keep:
         os.makedirs(a.keep, exist_ok=True)
         grab, count = source, [0]
@@ -427,6 +477,7 @@ if __name__ == "__main__":
     app = make_app(sp)
     if routes:
         routes(app)
+    sp.live_camera = True
     threading.Thread(target=sp.run, args=(source,), daemon=True).start()
     print("\nOpen this on the iPad or iPhone (same Wi-Fi):  http://%s:%d\n" % (my_address(), a.port), flush=True)
     app.run(host="0.0.0.0", port=a.port, threaded=True)

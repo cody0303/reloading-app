@@ -51,7 +51,7 @@ Each still takes a second or two, and there's no focus or exposure lock, so the 
 6. Keep the phone on external power, shaded, with battery optimization turned off for Termux and IP Webcam.
 
 ## Using it
-The page finds the black disc on its own, so check that the red marks sit on its edge and press Start (or press Undo and tap the four edges yourself: top, right, bottom, left, phone upright). Scores only need the marks to be close, but the x and y positions in the export can be a few degrees turned if the marks were off. Keep shadows and other dark shapes away from the disc.
+Press "Find the target": a 5-second countdown (press it again to cancel) while you step back and stop moving the phone or target, then, with the Android IP Camera app, it frees the focus, lets it settle on the target, and locks it. It then finds the black disc. Check that the marks sit on its edge and press Start, or press Undo and tap the four edges yourself (top, right, bottom, left, phone upright). The focus lock only works with the IP Camera app. Scores only need the marks to be close, but the x and y positions in the export can be a few degrees turned if the marks were off. Keep shadows and other dark shapes away from the disc.
 
 Mount the camera rigidly, 2 to 3 feet from the target and a little off to one side. Tap the four edges of the black,
 press Start, and keep the target clear for the few seconds the reference takes. After each string, Save it, then

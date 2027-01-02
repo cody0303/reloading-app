@@ -48,7 +48,7 @@ button:disabled{opacity:.4}
   <div class="card">
     <div class="hint" id="step"></div>
     <div class="stage" id="frame-stage"><img id="frame" alt="Camera"><svg id="frame-svg"></svg></div>
-    <div class="row"><button class="alt" id="find">Find the target</button><button class="alt" id="undo">Undo</button><button id="start" disabled>Start</button></div>
+    <div class="row"><button id="find">Find the target</button><button class="alt" id="undo">Undo</button><button id="start" disabled>Start</button></div>
     <div class="hint" id="found"></div>
     <div class="hint">The red marks should sit on the edge of the black, at its top, right, bottom and left. If they don't, clear them with Undo and tap those four edges yourself, in that order, with the target upright. The phone must be upright too.</div>
   </div>
@@ -77,7 +77,7 @@ button:disabled{opacity:.4}
 
 <script>
 const $=id=>document.getElementById(id), NS='http://www.w3.org/2000/svg';
-let autoFound=false, S=null, taps=[], tool='select', sel=null, lastView=-1, lastFrame=-1, lastJson='';
+let S=null, taps=[], tool='select', sel=null, lastView=-1, lastFrame=-1, lastJson='';
 const STEPS=['Tap the TOP edge of the black','Tap the RIGHT edge of the black','Tap the BOTTOM edge of the black','Tap the LEFT edge of the black','Check the marks, then press Start'];
 
 async function api(path,body,method){
@@ -114,12 +114,22 @@ $('frame-stage').addEventListener('click',e=>{
   taps.push([(e.clientX-b.left)/b.width*S.frame_size[0],(e.clientY-b.top)/b.height*S.frame_size[1]]); drawTaps();
 });
 $('undo').onclick=()=>{taps.pop();drawTaps()};
-async function findTarget(quiet){
-  if(!S||!S.frame_size) return;
-  try{ const d=await api('/api/find'); taps=d.points; $('found').textContent='Found the black. Check the red marks, then press Start.'; drawTaps() }
-  catch(e){ $('found').textContent=quiet?'':e.message }
+let countdown=null, finding=false;
+function idleFind(){ if(countdown){clearInterval(countdown);countdown=null} $('find').textContent='Find the target'; $('find').disabled=false }
+async function findTarget(){
+  finding=true; $('find').disabled=true; $('found').textContent='Focusing on the target, keep still…';
+  try{ const d=await api('/api/find'); taps=d.points;
+    $('found').textContent='Found the black'+(d.focus===true?' and locked the focus':d.focus===false?' (the focus lock did not work)':'')+'. Check the marks, then press Start.'; drawTaps() }
+  catch(e){ $('found').textContent=e.message }
+  finding=false; idleFind();
 }
-$('find').onclick=()=>findTarget(false);
+$('find').onclick=()=>{
+  if(finding) return;
+  if(countdown){ idleFind(); $('found').textContent='Cancelled.'; return }      // the button is Cancel while counting
+  let n=5; $('find').textContent='Cancel'; $('found').textContent=`Stop moving the phone and target: ${n}`;
+  countdown=setInterval(()=>{ n--; if(n>0){ $('found').textContent=`Stop moving the phone and target: ${n}`; return }
+    clearInterval(countdown); countdown=null; findTarget() },1000);
+};
 $('start').onclick=async()=>{
   const inch=parseFloat($('bul').value)||0.224;
   localStorage.setItem('face',$('face').value); localStorage.setItem('bullet',$('bul').value); localStorage.setItem('dist',$('dist').value); localStorage.setItem('du',$('du').value);
@@ -170,10 +180,8 @@ function render(force){
   dt.textContent=S.phase==='starting'?'taking reference…':S.detect==='blocked'?'view blocked':'watching'; dt.className='chip '+(S.phase==='starting'?'warn':S.detect==='blocked'?'warn':'ok');
   if(!live){
     if(S.frame_rev&&S.frame_rev!==lastFrame){lastFrame=S.frame_rev;$('frame').src='/api/frame.jpg?r='+S.frame_rev}
-    if(!autoFound&&S.frame_size&&S.frame_rev){autoFound=true; if(!taps.length) findTarget(true)}
     drawTaps(); return;
   }
-  autoFound=false;
   $('total').textContent=S.total; $('xs').textContent=S.xs?S.xs+'X':''; $('xs').hidden=!S.xs;
   $('sub').textContent=`${S.face_name}: ${S.counted} counted${S.shots.length>S.counted?', '+(S.shots.length-S.counted)+' sighter':''}`+(S.phase==='starting'?'. Hold still: taking the reference picture.':'')+(S.snap_px===0?' The taps could not be fitted to the printed rings, so scores rely on where you tapped: Press Setup and tap closer to the edge of the black.':'');
   if(S.view_rev!==lastView&&S.view_rev){lastView=S.view_rev;$('view').src='/api/view.jpg?r='+S.view_rev}
