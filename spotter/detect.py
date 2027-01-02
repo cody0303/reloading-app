@@ -253,12 +253,69 @@ def erode_dilate(m):
     return box(n.astype(np.float32), 1) > 0.05
 
 
+def paper_mask(ref, plane, black_r):
+    """Where the paper is in the straightened view (True), so the wall, board and anything else around it is never
+    searched. Everything brighter than the wall counts as paper, and the rings and the black inside it are filled in.
+    Returns all True when the paper can't be told from its surroundings."""
+    c = box(ref, 1)[1::3, 1::3]
+    n = c.shape[0]
+    hist = np.histogram(c, bins=64, range=(0, 256))[0].astype(np.float64)
+    p, m = hist / hist.sum(), np.arange(64) + 0.5
+    best, t2 = -1.0, None
+    w0, mu0 = np.cumsum(p), np.cumsum(p * m)
+    for a in range(1, 62):                       # two cuts, three classes: black, wall, paper
+        for b in range(a + 1, 63):
+            w1, w2 = w0[b] - w0[a], 1 - w0[b]
+            if w0[a] < 0.01 or w1 < 0.01 or w2 < 0.01:
+                continue
+            m0, m1, m2 = mu0[a] / w0[a], (mu0[b] - mu0[a]) / w1, (mu0[-1] - mu0[b]) / w2
+            v = w0[a] * w1 * w2 * ((m0 - m1) ** 2 + (m1 - m2) ** 2 + (m0 - m2) ** 2)
+            if v > best:
+                best, t2 = v, (b + 1) * 4.0
+    allow = np.ones(ref.shape, bool)
+    if t2 is None:
+        return allow
+    paper = c > t2
+    ax = (np.arange(n) + 0.5) * 3 / plane.px - plane.view_r
+    rr = np.hypot(ax[None, :], -ax[:, None])
+    band = (rr > 1.1 * black_r) & (rr < 1.3 * black_r)
+    if paper[band].mean() < 0.6:                 # the paper should surround the black
+        return allow
+    # what the outside of the paper reaches from the edge of the view; everything else is paper, or inside it
+    outside = np.zeros_like(paper)
+    outside[0, :] = outside[-1, :] = outside[:, 0] = outside[:, -1] = True
+    outside &= ~paper
+    for _ in range(n):
+        q = np.pad(outside, 1)
+        grown = (q[1:-1, 1:-1] | q[:-2, 1:-1] | q[2:, 1:-1] | q[1:-1, :-2] | q[1:-1, 2:]) & ~paper
+        if (grown == outside).all():
+            break
+        outside = grown
+    inner = ~outside
+    inner = box((inner).astype(np.float32), 2) > 0.999        # keep 2 coarse px (a few mm) off the paper's edge
+    keep = np.zeros_like(inner)                                 # only the piece that holds the middle of the target
+    keep[n // 2 - 3:n // 2 + 4, n // 2 - 3:n // 2 + 4] = True
+    keep &= inner
+    for _ in range(n):
+        q = np.pad(keep, 1)
+        grown = (q[1:-1, 1:-1] | q[:-2, 1:-1] | q[2:, 1:-1] | q[1:-1, :-2] | q[1:-1, 2:]) & inner
+        if (grown == keep).all():
+            break
+        keep = grown
+    inner = keep
+    full = np.kron(inner, np.ones((3, 3), bool))[:ref.shape[0], :ref.shape[1]]
+    out = np.zeros(ref.shape, bool)
+    out[:full.shape[0], :full.shape[1]] = full
+    return out if out[int(ref.shape[0] / 2), int(ref.shape[1] / 2)] else allow
+
+
 class Detector:
-    def __init__(self, plane, bullet_mm, confirm=2):
-        self.plane, self.bullet = plane, bullet_mm
+    def __init__(self, plane, bullet_mm, confirm=2, black_r=None):
+        self.plane, self.bullet, self.black_r = plane, bullet_mm, black_r
         self.hole = bullet_mm * plane.px                     # px across
         self.confirm = confirm
         self.ref = self.move = None
+        self.paper = None
         self.frames, self.pending, self.stale = [], [], 0
         self.inside = np.hypot(plane.X, plane.Y) <= plane.view_r      # the corners of the square view are past the last ring
         self.known = np.zeros((plane.side,) * 2, bool)       # where there are holes already
@@ -275,6 +332,9 @@ class Detector:
         lined = [first] + [self.plane.straighten(g, m) for g, m, q in fits if q > MIN_FIT]
         self.ref = np.median(lined, axis=0).astype(np.float32)
         self.register = Register(self.plane, self.ref)
+        if self.black_r:
+            self.paper = paper_mask(self.ref, self.plane, self.black_r)
+            self.inside = self.inside & self.paper
         self.frames, self.pending, self.move, self.stale = [], [], None, 0
 
     def look(self, gray):

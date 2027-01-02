@@ -68,7 +68,7 @@ class Spotter:
         if phase == "starting":
             self.ref_frames.append(gray)
             if len(self.ref_frames) >= FRAMES_FOR_REFERENCE:
-                det = Detector(self.plane, self.bullet)
+                det = Detector(self.plane, self.bullet, black_r=black_r(self.face()))
                 det.start(self.ref_frames)
                 view = self.plane.straighten(self.ref_frames[0])
                 self.ref_frames = []
@@ -316,7 +316,16 @@ def make_app(sp):
 def sources(args):
     """(a function returning the next still's bytes, extra routes for the sim)"""
     if args.camera:
-        return lambda: urllib.request.urlopen(args.camera, timeout=8).read(), None
+        import base64, ssl, urllib.parse
+        u = urllib.parse.urlsplit(args.camera)
+        headers = {}
+        if u.username:                                   # http://user:password@host:4444/video/snapshot
+            token = base64.b64encode(f"{urllib.parse.unquote(u.username)}:{urllib.parse.unquote(u.password or '')}".encode()).decode()
+            headers["Authorization"] = "Basic " + token
+            u = u._replace(netloc=u.netloc.rsplit("@", 1)[1])
+        req = urllib.request.Request(u.geturl(), headers=headers)
+        tls = ssl._create_unverified_context()           # a phone on your own Wi-Fi signs its own certificate
+        return lambda: urllib.request.urlopen(req, timeout=8, context=tls).read(), None
     if args.termux_camera is not None:
         import subprocess, tempfile
         path = os.path.join(tempfile.gettempdir(), "spotter-still.jpg")

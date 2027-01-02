@@ -38,6 +38,10 @@ With `--sim`, add holes by opening `/sim/shoot?x=10&y=5` (millimeters from the c
 4. `python server.py --camera http://127.0.0.1:8080/shot.jpg`
 5. On your iPhone or iPad, join the same Wi-Fi and open `http://<the phone's address>:5070`.
 
+**Android IP Camera (F-Droid, no account):** start its server, then run
+`python server.py --camera http://USER:PASSWORD@127.0.0.1:4444/video/snapshot`, with the username and password from its
+settings. It can lock focus. Self-signed `https://` addresses work too. Quoted from its README, not yet tried here.
+
 **No Play Store?** Use Termux:API instead of IP Webcam (both from F-Droid):
 1. Install the Termux:API app, then in Termux run `pkg install termux-api`. Allow the camera when asked.
 2. Check it works: `termux-camera-photo -c 0 test.jpg`. Open `test.jpg` and see that it's the back camera.
@@ -58,6 +62,9 @@ ShotMarker export: pick the file, set the load and rifle, save. Shots carry no v
 file with the app's own decoder and upload endpoint.
 
 ## Known limits
+- It only looks for holes on the paper. The paper is found from the reference picture (brighter than the wall, around
+  the black), so a hole within a few millimeters of the paper's edge, or on a sheet that isn't lighter than what's
+  behind it, can be missed. If the paper can't be told from the wall it looks everywhere.
 - A shadow moving across the target can cause false hits. Use full sun or full shade.
 - A hole that straddles a printed number or ring line may be placed about 1 mm off, or split in two.
 - Hole positions in simulation: 0.1 to 1.3 mm from the truth, one 3.5 mm outlier seen in a browser run.
